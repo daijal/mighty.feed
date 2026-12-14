@@ -60,7 +60,7 @@ argued with.
 11. **No multi-device sync**, as the post suggests ("Worry about it later"). The data
     folder is the sync unit if you want to copy it somewhere.
 12. **Local app, not a hosted service**, per your choice. Browsers can't fetch most feeds
-    directly (CORS), so some server is unavoidable. This one is about 600 lines of stdlib Python.
+    directly (CORS), so some server is unavoidable. This one is about 850 lines of stdlib Python.
 
 ## Known gaps / not verified
 
