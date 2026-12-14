@@ -1,0 +1,735 @@
+// Calm Reader — client. See DESIGN.md for the reasoning behind each choice.
+// No build step, no dependencies. All state comes from the local server.
+
+const DAY = 86400e3;
+const main = document.getElementById('fr-main');
+let S = null;               // {feeds, posts, user}
+let byFeed = new Map();     // feedId -> posts sorted newest first
+let model = null;           // trained preference model (rebuilt on change)
+const contentCache = new Map();
+
+// ---------- tiny DOM helper (text is always set as text, never as HTML) ----------
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : String(kid));
+  return el;
+}
+const qs = (s, el = document) => el.querySelector(s);
+
+// ---------- server ----------
+async function api(method, path, body) {
+  const r = await fetch(path, {
+    method, headers: body ? { 'Content-Type': 'application/json' } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = r.headers.get('Content-Type')?.includes('json') ? await r.json() : await r.text();
+  if (!r.ok) throw new Error(data?.error || r.statusText);
+  return data;
+}
+let pendingOps = [], opTimer = null;
+function patchUser(path, value, { now = false } = {}) {
+  // apply locally, send to the server (batched)
+  let cur = S.user;
+  for (const p of path.slice(0, -1)) cur = cur[p] ??= {};
+  if (value === null) delete cur[path.at(-1)]; else cur[path.at(-1)] = value;
+  pendingOps.push({ path, value });
+  clearTimeout(opTimer);
+  opTimer = setTimeout(flushOps, now ? 0 : 800);
+}
+function flushOps(useBeacon) {
+  if (!pendingOps.length) return;
+  const ops = pendingOps; pendingOps = [];
+  if (useBeacon === true && navigator.sendBeacon) {
+    navigator.sendBeacon('/api/user', new Blob([JSON.stringify({ ops })], { type: 'application/json' }));
+  } else api('POST', '/api/user', { ops }).catch(e => toast('Could not save: ' + e.message));
+}
+addEventListener('pagehide', () => { saveProgress(); flushOps(true); });
+
+async function load() {
+  S = await api('GET', '/api/state');
+  reindex();
+}
+function reindex() {
+  byFeed = new Map(Object.keys(S.feeds).map(f => [f, []]));
+  for (const p of Object.values(S.posts)) byFeed.get(p.feed)?.push(p);
+  for (const arr of byFeed.values()) arr.sort((a, b) => b.date - a.date);
+  model = train();
+  updateBuckets();
+}
+
+// ---------- formatting ----------
+function ago(ts) {
+  if (!ts) return 'never';
+  const s = (Date.now() - ts * 1000) / 1000;
+  if (s < 3600) return Math.max(1, Math.round(s / 60)) + 'm ago';
+  if (s < 86400) return Math.round(s / 3600) + 'h ago';
+  if (s < 86400 * 30) return Math.round(s / 86400) + 'd ago';
+  if (s < 86400 * 365) return Math.round(s / 86400 / 30) + 'mo ago';
+  return (s / 86400 / 365).toFixed(1).replace(/\.0$/, '') + 'y ago';
+}
+const minutes = w => w < 120 ? 'short' : Math.max(1, Math.round(w / 230)) + ' min';
+const feedTitle = fid => S.feeds[fid]?.title || '(unknown blog)';
+const levelOf = fid => S.feeds[fid]?.level || 'normal';
+
+// ---------- preference model ----------
+// A tiny naive-Bayes-style scorer over simple features. It is deliberately
+// boring: it only needs to say "you probably won't read this Open Thread".
+const STOP = new Set('a an the and or of to in on for with is are was be by at from as it its this that your you my i we our how why what when not no new vs'.split(' '));
+function tokens(title) {
+  return (title || '').toLowerCase().replace(/[^\p{L}\p{N}\s'-]/gu, ' ').split(/\s+/)
+    .filter(t => t.length > 1 && !STOP.has(t) && !/^\d+$/.test(t));
+}
+const wbucket = w => w < 300 ? 'xs' : w < 1000 ? 's' : w < 2500 ? 'm' : w < 5000 ? 'l' : 'xl';
+function features(p) {
+  const t = tokens(p.title), f = [];
+  f.push('f:' + p.feed, 'w:' + wbucket(p.words), 'fw:' + p.feed + ':' + wbucket(p.words));
+  for (const x of t) f.push('t:' + x, 'ft:' + p.feed + ':' + x);
+  for (let i = 0; i + 1 < t.length; i++) f.push('fb:' + p.feed + ':' + t[i] + ' ' + t[i + 1]);
+  for (const c of p.tags || []) f.push('c:' + c.toLowerCase());
+  return f;
+}
+function fit(labels) {
+  const pos = Object.create(null), neg = Object.create(null);
+  for (const [p, y] of labels) for (const f of features(p)) {
+    if (y > 0) pos[f] = (pos[f] || 0) + y; else neg[f] = (neg[f] || 0) - y;
+  }
+  return { pos, neg, n: labels.length };
+}
+function predictWith(m, p) {
+  if (!m.n) return null;
+  let s = 0, ev = 0;
+  for (const f of features(p)) {
+    const a = m.pos[f] || 0, b = m.neg[f] || 0;
+    if (a + b === 0) continue;
+    s += Math.log((a + 0.5) / (b + 0.5)); ev += a + b;
+  }
+  if (ev === 0) return null;
+  return { p: 1 / (1 + Math.exp(-s / 3)), ev };
+}
+function train() {
+  const u = S.user, now = Date.now();
+  const explicit = [], implicit = [];
+  for (const [pid, y] of Object.entries(u.ratings || {})) if (S.posts[pid]) explicit.push([S.posts[pid], y]);
+  const engagedFeeds = new Set();
+  for (const [pid, r] of Object.entries(u.reads || {})) {
+    const p = S.posts[pid]; if (!p) continue;
+    engagedFeeds.add(p.feed);
+    if ((r.max || 0) >= 0.6) implicit.push([p, 1]);
+    else if ((r.max || 0) < 0.15 && now - (r.last || 0) > 3600e3) implicit.push([p, -0.5]);
+    else implicit.push([p, 0.3]);
+  }
+  // Posts from blogs you do read, left unopened for 3+ weeks: weak "not for me".
+  for (const fid of engagedFeeds) for (const p of byFeed.get(fid) || []) {
+    if (!u.reads[p.id] && now - p.date * 1000 > 21 * DAY && now - p.date * 1000 < 120 * DAY) implicit.push([p, -0.15]);
+  }
+  return { E: fit(explicit), I: fit(implicit) };
+}
+// Combined score in [0,1], or null if we know nothing. Slider: 0 = what you
+// actually read (more "engaging"), 1 = what you say you want (ratings).
+function score(p) {
+  const w = S.user.prefs.slider ?? 0.5;
+  const e = predictWith(model.E, p), i = predictWith(model.I, p);
+  if (!e && !i) return null;
+  if (!e) return { p: i.p, ev: i.ev };
+  if (!i) return { p: e.p, ev: e.ev };
+  return { p: w * e.p + (1 - w) * i.p, ev: e.ev + i.ev };
+}
+
+// ---------- buckets (how much you actually read each blog; updated slowly) ----------
+const BUCKETS = ['Read often', 'Read sometimes', 'Rarely read'];
+function engagement(fid) {
+  let e = 0; const now = Date.now();
+  for (const p of byFeed.get(fid) || []) {
+    const r = S.user.reads[p.id];
+    if (r?.opened) e += Math.max(r.max || 0, 0.2) * Math.exp(-(now - r.opened) / (30 * DAY));
+  }
+  return e;
+}
+function updateBuckets() {
+  const now = Date.now();
+  for (const fid of Object.keys(S.feeds)) {
+    const e = engagement(fid);
+    let target = e >= 1.5 ? 0 : e >= 0.3 ? 1 : 2;
+    if (target === 2 && now - (S.feeds[fid].added || 0) * 1000 < 14 * DAY) target = 1; // new blogs get a fair chance
+    const cur = S.user.buckets[fid];
+    if (!cur) { patchUser(['buckets', fid], { b: target }); continue; }
+    if (target === cur.b) { if (cur.pending != null) patchUser(['buckets', fid], { b: cur.b }); continue; }
+    if (cur.pending === target) {
+      if (now - cur.since > 7 * DAY) patchUser(['buckets', fid], { b: target }); // a week of consistent change
+    } else patchUser(['buckets', fid], { b: cur.b, pending: target, since: now });
+  }
+}
+const bucketOf = fid => S.user.buckets[fid]?.b ?? 1;
+
+// ---------- visibility: rules, levels, model ----------
+function ruleText(r) {
+  const v = r.value;
+  return { title: `title contains “${v}”`, minWords: `fewer than ${v} words`, maxWords: `more than ${v} words`,
+           tag: `tagged “${v}”` }[r.kind] || '?';
+}
+function ruleMatch(r, p) {
+  const v = String(r.value).toLowerCase();
+  switch (r.kind) {
+    case 'title': return p.title.toLowerCase().includes(v);
+    case 'minWords': return p.words < +r.value;
+    case 'maxWords': return p.words > +r.value;
+    case 'tag': return (p.tags || []).some(t => t.toLowerCase() === v);
+  }
+  return false;
+}
+const rulesFor = fid => (S.user.rules || []).filter(r => r.feed === fid || r.feed === '*');
+// Returns null if visible, else a short human reason.
+function hiddenWhy(p, { ignoreLevel = false } = {}) {
+  for (const r of rulesFor(p.feed)) if (ruleMatch(r, p)) return 'filter: ' + ruleText(r) + (r.feed === '*' ? ' (all blogs)' : '');
+  if (S.user.ratings[p.id] === 1 || S.user.reads[p.id]) return null; // never hide something you engaged with
+  const lvl = levelOf(p.feed);
+  if (!ignoreLevel && lvl === 'bookmark') return 'blog is set to Bookmark';
+  const picky = lvl === 'picky' || (lvl === 'normal' && bucketOf(p.feed) === 2);
+  if (picky) {
+    const s = score(p);
+    if (s && s.ev >= 3 && s.p < (lvl === 'picky' ? 0.45 : 0.3))
+      return `predicted not for you (${Math.round(s.p * 100)}%)` + (lvl === 'normal' ? ' — rarely-read blog' : '');
+  }
+  return null;
+}
+const visible = p => !hiddenWhy(p);
+const unfinished = p => { const r = S.user.reads[p.id]; return !r || (r.max || 0) < 0.9; };
+
+// ---------- shared post row ----------
+function rateButtons(p, onchange) {
+  const cur = S.user.ratings[p.id];
+  const mk = (y, sym, label) => h('button', {
+    class: 'fr-rate' + (cur === y ? ' on' : ''), title: label, 'aria-label': label, 'aria-pressed': String(cur === y),
+    onclick: (ev) => { ev.preventDefault(); rate(p, cur === y ? 0 : y); onchange?.(); },
+  }, sym);
+  return [mk(1, '☺', 'More like this'), mk(-1, '☹', 'Less like this')];
+}
+function postRow(p, opts = {}) {
+  const { showBlog = false, fade = false, explain = false } = opts;
+  const why = explain ? hiddenWhy(p, { ignoreLevel: true }) : null;
+  const r = S.user.reads[p.id];
+  const cls = ['fr-post'];
+  if (r?.opened) cls.push('seen');
+  if (fade) cls.push('old');
+  if (why) cls.push('fr-hidden');
+  const li = h('li', { class: cls.join(' ') },
+    h('a', { class: 'fr-t', href: '#/post/' + p.id, onmouseenter: () => prefetch(p.id) }, p.title),
+    why ? h('span', { class: 'fr-why' }, why) : null,
+    r?.pos > 0.03 && r.pos < 0.9 ? h('span', { class: 'fr-meta fr-resume', title: 'You stopped here; it will reopen at this point' }, Math.round(r.pos * 100) + '%') : null,
+    h('span', { class: 'fr-meta' }, (showBlog ? feedTitle(p.feed) + ' · ' : '') + ago(p.date) + ' · ' + minutes(p.words)),
+    ...rateButtons(p, () => li.replaceWith(postRow(p, opts))),
+  );
+  return li;
+}
+
+// ---------- views ----------
+function setNav(view) {
+  for (const a of document.querySelectorAll('.fr-nav a')) a.classList.toggle('on', a.dataset.view === view);
+}
+function emptyState() {
+  return h('div', { class: 'fr-empty' }, 'No subscriptions yet. ', h('a', { href: '#/subs' }, 'Add a blog'), '.');
+}
+
+// Home: the "hybrid" from the post. Blogs sorted by their latest *visible*
+// post, last N posts each. No counts. Pinned blogs with unfinished posts on top.
+function viewHome() {
+  setNav('home');
+  const n = S.user.prefs.perBlog || 3, now = Date.now();
+  const rows = [];
+  for (const [fid, posts] of byFeed) {
+    const lvl = levelOf(fid);
+    if (lvl === 'bookmark') continue;
+    const vis = posts.filter(visible).slice(0, n);
+    if (!vis.length) continue;
+    const pinnedTop = lvl === 'pin' && vis.some(p => unfinished(p) && now - p.date * 1000 < 60 * DAY);
+    rows.push({ fid, vis, key: vis[0].date, pinnedTop });
+  }
+  rows.sort((a, b) => (b.pinnedTop - a.pinnedTop) || (b.key - a.key));
+  main.replaceChildren(
+    rows.length ? '' : emptyState(),
+    ...rows.map(({ fid, vis, pinnedTop }) => h('section', { class: 'fr-blog' },
+      h('div', { class: 'fr-blog-head' },
+        h('a', { class: 'fr-blog-name', href: '#/feed/' + fid }, feedTitle(fid)),
+        pinnedTop ? h('span', { class: 'fr-hint', title: 'Pinned: stays on top until you finish its recent posts' }, 'pinned') : null,
+        h('span', { class: 'fr-when' }, 'posted ' + ago(vis[0].date))),
+      h('ul', { class: 'fr-posts' }, vis.map(p => postRow(p, {
+        fade: levelOf(fid) !== 'pin' && now - p.date * 1000 > 14 * DAY })))))
+  );
+}
+
+// Blogs: bucketed by how much you read them, alphabetical inside, plus search.
+function viewBlogs(query = '') {
+  setNav('blogs');
+  const input = h('input', { class: 'fr-search', type: 'search', placeholder: 'Search your blogs…', value: query,
+    'aria-label': 'Search your blogs', autocomplete: 'off' });
+  const list = h('div');
+  const render = () => {
+    const q = input.value.trim().toLowerCase();
+    const feeds = Object.values(S.feeds);
+    let groups;
+    if (q) {
+      const scored = feeds.map(f => {
+        const t = f.title.toLowerCase(), site = (f.site || f.url).toLowerCase();
+        const words = t.split(/[^\p{L}\p{N}]+/u);
+        const rank = t.startsWith(q) ? 0 : words.some(w => w.startsWith(q)) ? 1 : t.includes(q) ? 2 : site.includes(q) ? 3 : 9;
+        return { f, rank };
+      }).filter(x => x.rank < 9);
+      scored.sort((a, b) => a.rank - b.rank || bucketOf(a.f.id) - bucketOf(b.f.id) || a.f.title.localeCompare(b.f.title));
+      groups = [[scored.length ? null : 'Nothing matches', scored.map(x => x.f)]];
+    } else {
+      groups = BUCKETS.map((name, i) => [name, feeds.filter(f => bucketOf(f.id) === i)
+        .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }))]);
+    }
+    list.replaceChildren(...groups.filter(([, fs]) => fs.length || q).flatMap(([name, fs]) => [
+      name ? h('h2', {}, name) : null,
+      ...fs.map(f => {
+        const latest = (byFeed.get(f.id) || []).find(visible) || (byFeed.get(f.id) || [])[0];
+        const tip = (byFeed.get(f.id) || []).slice(0, 5).find(p => !S.user.reads[p.id] && visible(p) && (score(p)?.p ?? 0) > 0.7
+          && Date.now() - p.date * 1000 < 21 * DAY);
+        return h('div', { class: 'fr-row' },
+          h('a', { class: 'fr-grow', href: '#/feed/' + f.id }, f.title),
+          tip ? h('span', { class: 'fr-hint', title: '“' + tip.title + '” looks like your kind of thing' }, '● maybe this') : null,
+          levelOf(f.id) !== 'normal' ? h('span', { class: 'fr-why' }, LEVEL_NAMES[levelOf(f.id)]) : null,
+          h('span', { class: 'fr-when' }, latest ? 'posted ' + ago(latest.date) : 'no posts'));
+      }),
+    ]));
+  };
+  input.addEventListener('input', render);
+  main.replaceChildren(input, Object.keys(S.feeds).length ? list : emptyState());
+  render();
+  input.focus();
+}
+
+// Chef's choice: not comprehensive. A few recent things the model thinks you
+// shouldn't miss, at most two per blog.
+function viewChef() {
+  setNav('chef');
+  const now = Date.now();
+  const trained = model.E.n + model.I.n;
+  const cands = Object.values(S.posts).filter(p => levelOf(p.feed) !== 'bookmark' && !S.user.reads[p.id]
+    && now - p.date * 1000 < 21 * DAY && visible(p))
+    .map(p => ({ p, s: score(p) })).filter(x => x.s && x.s.p >= 0.55)
+    .sort((a, b) => b.s.p - a.s.p);
+  const perFeed = {}, picks = [];
+  for (const x of cands) { if ((perFeed[x.p.feed] = (perFeed[x.p.feed] || 0) + 1) <= 2) picks.push(x); if (picks.length >= 7) break; }
+  main.replaceChildren(
+    h('h1', {}, "Chef's choice"),
+    h('p', { class: 'fr-sub' }, 'A few recent posts you probably shouldn’t miss. Not everything, on purpose.'),
+    trained < 5 ? h('div', { class: 'fr-banner' }, 'The chef doesn’t know you yet. Read a few posts, or tap ☺ / ☹ next to titles, and suggestions will show up here.') : null,
+    picks.length ? h('div', {}, picks.map(({ p, s }) => h('div', { class: 'fr-card' },
+      h('ul', { class: 'fr-posts' }, postRow(p, { showBlog: true })),
+      p.excerpt ? h('p', { class: 'fr-excerpt' }, p.excerpt.slice(0, 220) + (p.excerpt.length > 220 ? '…' : '')) : null)))
+      : trained >= 5 ? h('p', { class: 'fr-empty' }, 'Nothing stands out right now. That’s fine.') : null,
+  );
+}
+
+// Everything: the flat firehose. Offered (6th law), never the default (2nd law).
+function viewAll() {
+  setNav('all');
+  const now = Date.now();
+  const posts = Object.values(S.posts).filter(p => now - p.date * 1000 < 30 * DAY && visible(p))
+    .sort((a, b) => b.date - a.date).slice(0, 300);
+  main.replaceChildren(
+    h('h1', {}, 'Everything'),
+    h('div', { class: 'fr-banner' }, 'Every visible post from the last 30 days, newest first. Your filters and blog settings still apply. For a calmer view, use Home.'),
+    posts.length ? h('ul', { class: 'fr-posts' }, posts.map(p => postRow(p, { showBlog: true }))) : emptyState(),
+  );
+}
+
+// One blog: ALL posts, including filtered ones, with the reason. Filters are
+// built and removed right here, and the list updates instantly.
+function viewFeed(fid) {
+  setNav('');
+  const f = S.feeds[fid];
+  if (!f) { main.replaceChildren(h('p', { class: 'fr-empty' }, 'That blog is not in your subscriptions.')); return; }
+  const listEl = h('ul', { class: 'fr-posts' });
+  const rulesEl = h('div');
+  const renderList = () => {
+    const posts = byFeed.get(fid) || [];
+    listEl.replaceChildren(...posts.map(p => postRow(p, { explain: true })));
+    if (!posts.length) listEl.replaceChildren(h('li', { class: 'fr-empty' }, 'No posts fetched yet.'));
+  };
+  const renderRules = () => {
+    const rs = rulesFor(fid);
+    const nHidden = (byFeed.get(fid) || []).filter(p => hiddenWhy(p, { ignoreLevel: true })).length;
+    rulesEl.replaceChildren(
+      rs.length ? h('div', {}, rs.map(r => h('span', { class: 'fr-rule' }, 'Hide if ' + ruleText(r) + (r.feed === '*' ? ' (all blogs)' : ''),
+        h('button', { title: 'Remove this filter', 'aria-label': 'Remove filter', onclick: () => { removeRule(r.id); refresh(); } }, '×')))) : null,
+      h('p', { class: 'fr-sub' }, nHidden ? `${nHidden} post${nHidden > 1 ? 's are' : ' is'} hidden from Home; they stay listed here with the reason.` : 'Nothing from this blog is hidden.'),
+    );
+  };
+  const refresh = () => { renderRules(); renderList(); };
+  const kind = h('select', { 'aria-label': 'Filter type' },
+    h('option', { value: 'title' }, 'title contains'), h('option', { value: 'minWords' }, 'has fewer words than'),
+    h('option', { value: 'maxWords' }, 'has more words than'), h('option', { value: 'tag' }, 'is tagged'));
+  const val = h('input', { type: 'text', placeholder: 'e.g. Open Thread', 'aria-label': 'Filter value' });
+  kind.addEventListener('change', () => { val.type = kind.value.endsWith('Words') ? 'number' : 'text'; val.placeholder = kind.value.endsWith('Words') ? '1000' : kind.value === 'tag' ? 'e.g. podcast' : 'e.g. Open Thread'; });
+  const add = (ev) => { ev.preventDefault(); const v = val.value.trim(); if (!v) return; addRule({ feed: fid, kind: kind.value, value: v }); val.value = ''; refresh(); };
+  main.replaceChildren(
+    h('h1', {}, f.title),
+    h('p', { class: 'fr-sub' }, f.site ? h('a', { href: f.site, target: '_blank', rel: 'noopener noreferrer' }, f.site.replace(/^https?:\/\//, '')) : f.url,
+      f.lastError ? h('span', { class: 'fr-err' }, ' · last fetch failed: ' + f.lastError) : null),
+    h('div', { class: 'fr-form' }, levelSeg(fid, refresh),
+      h('button', { class: 'fr-btn link', onclick: () => unsubscribe(fid) }, 'Unsubscribe')),
+    h('h2', {}, 'Filters'),
+    h('form', { class: 'fr-form', onsubmit: add }, 'Hide posts whose', kind, val, h('button', { class: 'fr-btn' }, 'Add')),
+    rulesEl,
+    h('h2', {}, 'All posts'),
+    listEl,
+  );
+  refresh();
+}
+
+const LEVEL_NAMES = { pin: 'Pin', normal: 'Normal', picky: 'Picky', bookmark: 'Bookmark' };
+const LEVEL_HELP = {
+  pin: 'Show everything, and keep the blog at the top of Home until you’ve finished its recent posts.',
+  normal: 'Show new posts; they gently fade with age. If you stop reading the blog, the reader starts quietly skipping posts it’s confident you won’t want.',
+  picky: 'Only show posts the reader thinks you’ll like. Everything is still listed on the blog’s own page.',
+  bookmark: 'Never put posts anywhere. The blog stays in your list and search, one click away.',
+};
+function levelSeg(fid, after) {
+  const seg = h('div', { class: 'fr-seg', role: 'group', 'aria-label': 'How much of this blog to show' });
+  for (const lv of Object.keys(LEVEL_NAMES)) seg.append(h('button', {
+    class: levelOf(fid) === lv ? 'on' : '', title: LEVEL_HELP[lv], 'aria-pressed': String(levelOf(fid) === lv),
+    onclick: async () => {
+      S.feeds[fid].level = lv;
+      for (const b of seg.children) { b.classList.toggle('on', b.textContent === LEVEL_NAMES[lv]); b.setAttribute('aria-pressed', String(b.textContent === LEVEL_NAMES[lv])); }
+      after?.();
+      await api('POST', '/api/feeds/' + fid, { level: lv }).catch(e => toast(e.message));
+    },
+  }, LEVEL_NAMES[lv]));
+  return seg;
+}
+
+// Subscriptions: add a blog, and see/adjust every blog's level on one screen.
+function viewSubs(params) {
+  setNav('subs');
+  const input = h('input', { type: 'text', placeholder: 'A blog’s address, e.g. dynomight.net', 'aria-label': 'Blog address' });
+  const status = h('span', { class: 'fr-sub' });
+  const doAdd = async (url) => {
+    if (!url) return;
+    status.textContent = 'Looking for a feed…';
+    try {
+      const r = await api('POST', '/api/subscribe', { url });
+      await load();
+      status.textContent = '';
+      toast(r.existed ? `You already follow ${r.feed.title}.` : `Subscribed to ${r.feed.title}.`);
+      location.hash = '#/feed/' + r.feed.id;
+    } catch (e) { status.textContent = ''; toast('Couldn’t subscribe: ' + e.message); }
+  };
+  const bm = `javascript:location.href='${location.origin}/add?url='+encodeURIComponent(location.href)`;
+  const feeds = Object.values(S.feeds).sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
+  const file = h('input', { type: 'file', accept: '.opml,.xml,text/xml', 'aria-label': 'OPML file', onchange: async () => {
+    const text = await file.files[0].text();
+    try { const r = await api('POST', '/api/opml', { text }); toast(`Importing ${r.queued} blogs in the background. Reload in a minute.`); }
+    catch (e) { toast('Import failed: ' + e.message); }
+  } });
+  main.replaceChildren(
+    h('h1', {}, 'Subscriptions'),
+    h('div', { class: 'fr-banner' }, 'Easiest way: drag ', h('a', { href: bm, class: 'fr-btn', onclick: e => { e.preventDefault(); toast('Drag this button to your bookmarks bar, then click it while you’re on any blog.'); } }, '+ Calm Reader'),
+      ' to your bookmarks bar. Then, on any blog, click it to subscribe — no feed addresses needed.'),
+    h('form', { class: 'fr-form', onsubmit: e => { e.preventDefault(); doAdd(input.value.trim()); } },
+      input, h('button', { class: 'fr-btn primary' }, 'Subscribe'), status),
+    h('p', { class: 'fr-sub' }, 'Paste the blog’s normal web address; the reader finds the feed itself.'),
+    h('h2', {}, 'How much of each blog to show'),
+    h('dl', { class: 'fr-levels' }, Object.entries(LEVEL_NAMES).flatMap(([k, v]) => [h('dt', {}, v), h('dd', {}, LEVEL_HELP[k])])),
+    feeds.length ? h('div', {}, feeds.map(f => h('div', { class: 'fr-row' },
+      h('a', { class: 'fr-grow', href: '#/feed/' + f.id }, f.title, f.lastError ? h('span', { class: 'fr-err', title: f.lastError }, ' · fetch failing') : null),
+      levelSeg(f.id)))) : emptyState(),
+    h('h2', {}, 'Import / export'),
+    h('div', { class: 'fr-form' }, h('label', {}, 'Import OPML from another reader: ', file),
+      h('a', { class: 'fr-btn', href: '/api/opml', download: 'subscriptions.opml' }, 'Export OPML')),
+    h('div', { class: 'fr-form' }, h('button', { class: 'fr-btn', onclick: async (e) => {
+      e.target.disabled = true; e.target.textContent = 'Checking all blogs…';
+      try { const r = await api('POST', '/api/refresh', {}); await load(); toast(r.new ? `${r.new} new post${r.new > 1 ? 's' : ''}.` : 'Nothing new.'); viewSubs(); }
+      catch (err) { toast(err.message); e.target.disabled = false; }
+    } }, 'Check all blogs now')),
+  );
+  const pre = params?.get('add');
+  if (pre) { input.value = pre; history.replaceState(null, '', '#/subs'); doAdd(pre); }
+}
+
+function viewSettings() {
+  setNav('settings');
+  const p = S.user.prefs;
+  const slider = h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: p.slider ?? 0.5, 'aria-label': 'Balance between reading behaviour and ratings' });
+  slider.addEventListener('change', () => { patchUser(['prefs', 'slider'], +slider.value); model = train(); });
+  const per = h('input', { type: 'number', min: 1, max: 10, value: p.perBlog || 3 });
+  per.addEventListener('change', () => patchUser(['prefs', 'perBlog'], Math.min(10, Math.max(1, +per.value || 3))));
+  const every = h('input', { type: 'number', min: 5, max: 1440, value: p.refreshMinutes || 60 });
+  every.addEventListener('change', () => patchUser(['prefs', 'refreshMinutes'], Math.max(5, +every.value || 60)));
+  const nr = Object.keys(S.user.ratings).length, nread = Object.keys(S.user.reads).length;
+  main.replaceChildren(
+    h('h1', {}, 'Settings'),
+    h('label', { class: 'fr-field' }, h('strong', {}, 'What should “you’ll probably like this” mean?'),
+      h('p', { class: 'fr-sub' }, 'This only affects Picky blogs, rarely-read Normal blogs, Chef’s choice and the “maybe this” hints. Nothing is ever reordered on Home by it.'),
+      slider, h('div', { class: 'fr-ends' }, h('span', {}, '← What I actually read'), h('span', {}, 'What I say I want (☺/☹) →'))),
+    h('p', { class: 'fr-sub' }, `The reader has learned from ${nread} post${nread === 1 ? '' : 's'} you opened and ${nr} rating${nr === 1 ? '' : 's'}.`,
+      nr ? h('button', { class: 'fr-btn link', onclick: () => { if (confirm('Forget all ☺/☹ ratings?')) { for (const k of Object.keys(S.user.ratings)) patchUser(['ratings', k], null); model = train(); viewSettings(); } } }, ' Forget ratings') : null),
+    h('label', { class: 'fr-field' }, h('strong', {}, 'Posts per blog on Home '), per),
+    h('label', { class: 'fr-field' }, h('strong', {}, 'Check blogs every '), every, ' minutes'),
+    h('h2', {}, 'Global filters'),
+    h('p', { class: 'fr-sub' }, 'Filters for a single blog live on that blog’s page. These apply everywhere:'),
+    globalRules(),
+    h('h2', {}, 'Keys'),
+    h('p', { class: 'fr-sub' }, h('kbd', {}, '/'), ' search blogs · ', h('kbd', {}, 'g'), ' then ', h('kbd', {}, 'h'), '/', h('kbd', {}, 'b'), '/', h('kbd', {}, 'c'), ' go to Home/Blogs/Chef · ',
+      h('kbd', {}, 'Esc'), ' back · in a post: ', h('kbd', {}, '+'), ' ☺, ', h('kbd', {}, '-'), ' ☹, ', h('kbd', {}, 'o'), ' open original'),
+    h('h2', {}, 'Your data'),
+    h('p', { class: 'fr-sub' }, 'Everything is in the data folder next to reader.py: state.json (subscriptions, ratings, reading positions, filters) and one HTML file per post. Copy that folder to move or back it up.'),
+  );
+}
+function globalRules() {
+  const box = h('div');
+  const kind = h('select', {}, h('option', { value: 'title' }, 'title contains'), h('option', { value: 'minWords' }, 'has fewer words than'),
+    h('option', { value: 'maxWords' }, 'has more words than'), h('option', { value: 'tag' }, 'is tagged'));
+  const val = h('input', { type: 'text', 'aria-label': 'Filter value' });
+  const render = () => box.replaceChildren(
+    ...(S.user.rules || []).filter(r => r.feed === '*').map(r => h('span', { class: 'fr-rule' }, 'Hide if ' + ruleText(r),
+      h('button', { 'aria-label': 'Remove filter', onclick: () => { removeRule(r.id); render(); } }, '×'))),
+    h('form', { class: 'fr-form', onsubmit: e => { e.preventDefault(); if (!val.value.trim()) return; addRule({ feed: '*', kind: kind.value, value: val.value.trim() }); val.value = ''; render(); } },
+      'Hide posts whose', kind, val, h('button', { class: 'fr-btn' }, 'Add')));
+  render();
+  return box;
+}
+
+// ---------- reader ----------
+let reading = null; // {pid, el, max}
+function prefetch(pid) {
+  if (!contentCache.has(pid)) contentCache.set(pid, api('GET', '/api/content/' + pid).then(r => r.html).catch(() => null));
+  return contentCache.get(pid);
+}
+function scrollFraction() {
+  const el = reading?.el; if (!el) return 0;
+  const top = el.getBoundingClientRect().top + scrollY, height = el.offsetHeight;
+  if (scrollY + innerHeight >= top + height - 40) return 1;          // the end is on screen
+  return Math.min(1, Math.max(0, (scrollY + innerHeight * 0.3 - top) / height));
+}
+let lastSave = 0;
+function saveProgress(force) {
+  if (!reading) return;
+  const f = scrollFraction();
+  reading.max = Math.max(reading.max, f >= 0.97 ? 1 : f);
+  if (!force && Date.now() - lastSave < 2500) return;
+  lastSave = Date.now();
+  const prev = S.user.reads[reading.pid] || {};
+  patchUser(['reads', reading.pid], { ...prev, pos: f >= 0.97 ? 0 : f, max: reading.max, last: Date.now() });
+}
+addEventListener('scroll', () => saveProgress(), { passive: true });
+
+async function viewPost(pid) {
+  setNav('');
+  const p = S.posts[pid];
+  if (!p) { main.replaceChildren(h('p', { class: 'fr-empty' }, 'That post is no longer stored.')); return; }
+  const prev = S.user.reads[pid] || {};
+  patchUser(['reads', pid], { ...prev, opened: prev.opened || Date.now(), last: Date.now(), max: prev.max || 0, pos: prev.pos || 0 });
+  const article = h('article', { class: 'fr-article' });
+  const actions = h('span', {}, ...rateButtons(p, () => actions.replaceChildren(...rateButtons(p, null))));
+  main.replaceChildren(
+    h('div', { class: 'fr-reader-head' },
+      h('a', { class: 'fr-crumb', href: '#/feed/' + p.feed }, '← ' + feedTitle(p.feed)),
+      h('h1', {}, p.title),
+      h('div', { class: 'fr-actions' },
+        h('span', {}, [p.author, new Date(p.date * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }), minutes(p.words)].filter(Boolean).join(' · ')),
+        actions,
+        p.link ? h('a', { href: p.link, target: '_blank', rel: 'noopener noreferrer', id: 'fr-orig' }, 'Original ↗') : null)),
+    article,
+    h('div', { class: 'fr-end' }, 'Liked it?', ...rateButtons(p, () => viewPost(pid)),
+      h('a', { href: '#/feed/' + p.feed }, 'More from ' + feedTitle(p.feed)),
+      h('a', { href: '#/home' }, 'Home')),
+  );
+  const html = await prefetch(pid);
+  if (location.hash !== '#/post/' + pid) return;
+  article.innerHTML = html ?? '<p>Content unavailable. Use “Original”.</p>'; // sanitised by the server; CSP blocks scripts
+  enhanceArticle(article, p);
+  reading = { pid, el: article, max: prev.max || 0 };
+  const restore = () => {
+    if (!(prev.pos > 0.02)) return;
+    const top = article.getBoundingClientRect().top + scrollY;
+    scrollTo(0, top + prev.pos * article.offsetHeight - innerHeight * 0.3);
+  };
+  restore();
+  // images change the layout as they load: restore again once they have
+  if (prev.pos > 0.02) Promise.all([...article.querySelectorAll('img')].slice(0, 30).map(img => img.complete ? 0 : new Promise(r => { img.onload = img.onerror = r; setTimeout(r, 2500); }))).then(() => {
+    if (reading?.pid === pid && Math.abs(scrollFraction() - prev.pos) > 0.03 && Date.now() - lastSave > 2000) restore();
+  });
+  else scrollTo(0, 0);
+}
+
+// Footnotes: any in-article link to "#something" whose target exists in the
+// article gets a popover (click or hover), regardless of the blog's markup.
+function enhanceArticle(article, post) {
+  for (const a of article.querySelectorAll('a[href]')) {
+    const href = a.getAttribute('href');
+    if (href.startsWith('#')) {
+      const id = decodeURIComponent(href.slice(1));
+      const target = id && (article.querySelector(`[id="${CSS.escape(id)}"]`) || article.querySelector(`[name="${CSS.escape(id)}"]`));
+      if (target) {
+        a.dataset.frFn = '1';
+        a.addEventListener('click', e => { e.preventDefault(); showFootnote(a, target); });
+        a.addEventListener('mouseenter', () => { if (matchMedia('(hover: hover)').matches) showFootnote(a, target); });
+      } else {
+        a.addEventListener('click', e => { e.preventDefault(); if (post.link) open(post.link + href, '_blank', 'noopener'); });
+      }
+    } else {
+      a.target = '_blank';
+    }
+  }
+}
+const pop = document.getElementById('fr-pop');
+function showFootnote(anchor, target) {
+  const node = (target.closest('li') && target.closest('li').contains(target) && target.tagName !== 'LI' && target.closest('li').closest('article') ? target.closest('li') : target).cloneNode(true);
+  // drop the "↩" back-links and the anchor itself if it's empty
+  for (const b of node.querySelectorAll('a')) if (/^#/.test(b.getAttribute('href') || '') && /[↩⤴↑^]|back/i.test(b.textContent)) b.remove();
+  if (!node.textContent.trim()) {
+    // the anchor might be an empty <a name> just before the text: use its parent block
+    const blk = target.parentElement?.cloneNode(true); if (blk) node.replaceChildren(...blk.childNodes);
+  }
+  node.removeAttribute?.('id');
+  for (const el of node.querySelectorAll('[id]')) el.removeAttribute('id');
+  pop.replaceChildren(...(node.tagName === 'LI' ? node.childNodes : [node]));
+  for (const a of pop.querySelectorAll('a[href]')) if (!a.getAttribute('href').startsWith('#')) a.target = '_blank';
+  pop.hidden = false;
+  const r = anchor.getBoundingClientRect();
+  const w = pop.offsetWidth;
+  pop.style.left = Math.max(8, Math.min(scrollX + r.left - w / 2, scrollX + innerWidth - w - 8)) + 'px';
+  const below = r.bottom + 8 + pop.offsetHeight < innerHeight;
+  pop.style.top = (below ? scrollY + r.bottom + 8 : scrollY + r.top - pop.offsetHeight - 8) + 'px';
+  pop.dataset.anchor = '1';
+  anchor.addEventListener('mouseleave', () => setTimeout(() => { if (!pop.matches(':hover')) pop.hidden = true; }, 350), { once: true });
+}
+pop.addEventListener('mouseleave', () => { pop.hidden = true; });
+document.addEventListener('click', e => { if (!pop.hidden && !pop.contains(e.target) && !e.target.closest('a[data-fr-fn]')) pop.hidden = true; });
+
+// ---------- ratings, rules, rule suggestions ----------
+function rate(p, y) {
+  patchUser(['ratings', p.id], y || null, { now: true });
+  model = train();
+  if (y === -1) suggestRule(p.feed);
+}
+function addRule(r) {
+  const rules = [...(S.user.rules || []), { id: Math.random().toString(36).slice(2, 10), ...r }];
+  patchUser(['rules'], rules, { now: true });
+}
+function removeRule(id) { patchUser(['rules'], (S.user.rules || []).filter(r => r.id !== id), { now: true }); }
+
+// "You've ☹-ed 3 posts from Alice with 'Open Thread' in the title. Filter those?"
+function suggestRule(fid) {
+  const posts = byFeed.get(fid) || [];
+  const bad = posts.filter(p => S.user.ratings[p.id] === -1), good = posts.filter(p => S.user.ratings[p.id] === 1);
+  if (bad.length < 3) return;
+  const grams = new Map();
+  for (const p of bad) {
+    const words = p.title.toLowerCase().replace(/[^\p{L}\p{N}\s'-]/gu, ' ').split(/\s+/).filter(Boolean);
+    const seen = new Set();
+    for (let i = 0; i < words.length; i++) {
+      for (const g of [words[i], words[i] + ' ' + (words[i + 1] || '')]) {
+        const gg = g.trim();
+        if (!gg || seen.has(gg) || STOP.has(gg) || gg.length < 3 || /^[\divxlcdm]+$/.test(gg)) continue;
+        seen.add(gg); grams.set(gg, (grams.get(gg) || 0) + 1);
+      }
+    }
+  }
+  const existing = new Set(rulesFor(fid).filter(r => r.kind === 'title').map(r => r.value.toLowerCase()));
+  const best = [...grams].filter(([g, c]) => c >= 3 && !good.some(p => p.title.toLowerCase().includes(g))
+      && !existing.has(g) && !S.user.dismissed[fid + '|' + g])
+    .sort((a, b) => b[1] - a[1] || b[0].split(' ').length - a[0].split(' ').length || b[0].length - a[0].length)[0];
+  if (best) {
+    const [g, c] = best;
+    const show = bad.map(p => { const i = p.title.toLowerCase().indexOf(g); return i >= 0 ? p.title.slice(i, i + g.length) : null; }).find(Boolean) || g;
+    toast(`You’ve ☹-ed ${c} posts from ${feedTitle(fid)} with “${show}” in the title. Hide those?`, [
+      ['Hide them', () => { addRule({ feed: fid, kind: 'title', value: show }); toast(`Done. They’re still listed (greyed) on ${feedTitle(fid)}’s page.`); }],
+      ['No thanks', () => patchUser(['dismissed', fid + '|' + g], 1)],
+    ]);
+    return;
+  }
+  // length-based suggestion, e.g. paywalled stubs that are always short
+  if (bad.length >= 4 && good.length + (posts.filter(p => (S.user.reads[p.id]?.max || 0) > 0.6).length) >= 2) {
+    const liked = posts.filter(p => S.user.ratings[p.id] === 1 || (S.user.reads[p.id]?.max || 0) > 0.6);
+    const maxBad = Math.max(...bad.map(p => p.words)), minLiked = Math.min(...liked.map(p => p.words));
+    const key = fid + '|minWords';
+    if (maxBad < minLiked && maxBad < 800 && !S.user.dismissed[key]) {
+      const n = Math.ceil((maxBad + 1) / 50) * 50;
+      toast(`The ${bad.length} posts you ☹-ed from ${feedTitle(fid)} were all under ${n} words. Hide short posts from this blog?`, [
+        ['Hide them', () => addRule({ feed: fid, kind: 'minWords', value: String(n) })],
+        ['No thanks', () => patchUser(['dismissed', key], 1)],
+      ]);
+    }
+  }
+}
+
+// ---------- toast ----------
+const toastEl = document.getElementById('fr-toast');
+let toastTimer;
+function toast(msg, buttons = []) {
+  toastEl.replaceChildren(msg, ...buttons.map(([label, fn]) => h('button', { onclick: () => { hideToast(); fn(); route(); } }, label)));
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, buttons.length ? 15000 : 4000);
+}
+function hideToast() { toastEl.classList.remove('show'); }
+
+async function unsubscribe(fid) {
+  if (!confirm(`Unsubscribe from ${feedTitle(fid)}? Its stored posts, filters and reading history go too. (Consider “Bookmark” instead: it keeps the blog but never shows posts.)`)) return;
+  await api('POST', '/api/feeds/' + fid, { delete: true });
+  await load();
+  location.hash = '#/subs';
+}
+
+// ---------- routing & keys ----------
+let lastRoute = '';
+function route() {
+  if (reading) { saveProgress(true); reading = null; }
+  pop.hidden = true;
+  const [path, query] = (location.hash.slice(1) || '/home').split('?');
+  const params = new URLSearchParams(query || '');
+  const [, view, arg] = path.split('/');
+  if (path !== lastRoute && !path.startsWith('/post/')) scrollTo(0, 0);
+  lastRoute = path;
+  switch (view) {
+    case 'blogs': return viewBlogs(params.get('q') || '');
+    case 'chef': return viewChef();
+    case 'all': return viewAll();
+    case 'subs': return viewSubs(params);
+    case 'settings': return viewSettings();
+    case 'feed': return viewFeed(arg);
+    case 'post': return viewPost(arg);
+    default: return viewHome();
+  }
+}
+addEventListener('hashchange', route);
+let gPending = false;
+addEventListener('keydown', e => {
+  if (e.target.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) {
+    if (e.key === 'Escape') e.target.blur();
+    return;
+  }
+  const inPost = location.hash.startsWith('#/post/');
+  if (gPending) {
+    gPending = false;
+    const to = { h: '#/home', b: '#/blogs', c: '#/chef', e: '#/all', s: '#/subs' }[e.key];
+    if (to) { location.hash = to; e.preventDefault(); }
+    return;
+  }
+  if (e.key === 'g') { gPending = true; setTimeout(() => gPending = false, 1200); return; }
+  if (e.key === '/') { e.preventDefault(); location.hash = '#/blogs'; }
+  else if (e.key === 'Escape') { if (!pop.hidden) pop.hidden = true; else if (inPost) history.back(); }
+  else if (inPost && (e.key === '+' || e.key === '=' || e.key === '-')) {
+    const p = S.posts[location.hash.slice(7)]; if (!p) return;
+    const y = e.key === '-' ? -1 : 1; rate(p, S.user.ratings[p.id] === y ? 0 : y); route();
+  } else if (inPost && e.key === 'o') qs('#fr-orig')?.click();
+});
+
+// Refresh what's shown when you come back to the tab (no reload needed).
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState === 'visible' && !location.hash.startsWith('#/post/')) {
+    try { await load(); route(); } catch { /* server not running; keep what we have */ }
+  }
+});
+
+load().then(route).catch(e => main.replaceChildren(h('p', { class: 'fr-err' }, 'Could not reach the Calm Reader server: ' + e.message)));

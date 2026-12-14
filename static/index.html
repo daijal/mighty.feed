@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calm Reader</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<meta name="color-scheme" content="light dark">
+</head>
+<body>
+<header class="fr-top">
+  <a class="fr-brand" href="#/home">Calm Reader</a>
+  <nav class="fr-nav" aria-label="Views">
+    <a href="#/home" data-view="home">Home</a>
+    <a href="#/blogs" data-view="blogs">Blogs</a>
+    <a href="#/chef" data-view="chef">Chef's choice</a>
+    <a href="#/all" data-view="all">Everything</a>
+    <a href="#/subs" data-view="subs">Subscriptions</a>
+    <a href="#/settings" data-view="settings">Settings</a>
+  </nav>
+</header>
+<main id="fr-main" tabindex="-1"></main>
+<div id="fr-toast" role="status" aria-live="polite"></div>
+<div id="fr-pop" role="note" hidden></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

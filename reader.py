@@ -1,0 +1,841 @@
+#!/usr/bin/env python3
+"""
+Calm Reader: a small, local feed reader built around the design "laws" in
+dynomight's "Feed readers have colossal screaming design issues"
+(https://dynomight.net/feed-readers/, Dec 2026).
+
+Python 3.9+ standard library only. Run:   python3 reader.py
+then open  http://127.0.0.1:8765
+
+All state lives in ./data (plain JSON + one HTML file per post), so it is
+yours to back up, inspect, or move.
+"""
+import argparse
+import hashlib
+import html
+import json
+import os
+import re
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+import zlib
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+from html.entities import name2codepoint
+from html.parser import HTMLParser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+STATIC = os.path.join(HERE, "static")
+UA = "CalmReader/0.1 (self-hosted feed reader)"
+MAX_BYTES = 15 * 1024 * 1024
+KEEP_PER_FEED = 300
+LEVELS = ("pin", "normal", "picky", "bookmark")
+
+
+# --------------------------------------------------------------------------
+# Fetching
+# --------------------------------------------------------------------------
+
+def _inflate(raw, wbits):
+    d = zlib.decompressobj(wbits)
+    out = d.decompress(raw, MAX_BYTES + 1)
+    if len(out) > MAX_BYTES:
+        raise ValueError("response too large")
+    return out
+
+
+def fetch(url, etag=None, modified=None):
+    req = urllib.request.Request(url, headers={
+        "User-Agent": UA,
+        "Accept": "application/atom+xml, application/rss+xml, application/feed+json, "
+                  "application/xml;q=0.9, text/xml;q=0.9, text/html;q=0.8, */*;q=0.5",
+        "Accept-Encoding": "gzip, deflate",
+    })
+    if etag:
+        req.add_header("If-None-Match", etag)
+    if modified:
+        req.add_header("If-Modified-Since", modified)
+    try:
+        with urllib.request.urlopen(req, timeout=25) as r:
+            raw = r.read(MAX_BYTES + 1)
+            if len(raw) > MAX_BYTES:
+                raise ValueError("response too large")
+            enc = (r.headers.get("Content-Encoding") or "").lower()
+            if enc == "gzip":
+                raw = _inflate(raw, 31)
+            elif enc == "deflate":
+                try:
+                    raw = _inflate(raw, 15)
+                except zlib.error:
+                    raw = _inflate(raw, -15)
+            return {"status": r.status, "body": raw, "url": r.geturl(),
+                    "etag": r.headers.get("ETag"), "modified": r.headers.get("Last-Modified")}
+    except urllib.error.HTTPError as e:
+        if e.code == 304:
+            return {"status": 304}
+        raise
+
+
+# --------------------------------------------------------------------------
+# HTML sanitising (feed content is untrusted)
+# --------------------------------------------------------------------------
+
+ALLOWED = set("""a abbr b bdi blockquote br caption cite code col colgroup dd del details dfn div dl dt
+em figcaption figure h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p picture pre q s samp section
+aside small source span strong sub summary sup table tbody td tfoot th thead time tr u ul var wbr
+video audio track math mi mo mn ms mtext mspace mrow mfrac msqrt mroot msub msup msubsup munder mover
+munderover mtable mtr mtd mstyle mpadded mphantom semantics annotation menclose""".split())
+VOID = {"br", "hr", "img", "source", "wbr", "col", "track"}
+DROP_WITH_CONTENT = {"script", "style", "object", "embed", "template", "form", "button",
+                     "select", "textarea", "svg", "noembed", "head", "title", "canvas"}
+ATTRS = {"href", "src", "srcset", "alt", "title", "id", "name", "colspan", "rowspan", "width",
+         "height", "open", "datetime", "cite", "start", "reversed", "type", "media", "sizes",
+         "controls", "poster", "class", "lang", "dir", "scope", "headers", "span", "display",
+         "mathvariant", "encoding", "columnalign", "stretchy", "fence", "separator", "accent",
+         "lspace", "rspace", "notation", "kind", "srclang", "label"}
+URL_ATTRS = {"href", "src", "poster", "cite"}
+TEXT_BREAK = {"p", "br", "li", "div", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "blockquote", "pre"}
+
+
+def safe_url(value, base):
+    value = (value or "").strip()
+    if not value:
+        return None
+    if value.startswith("#"):
+        return value  # keep fragment links (footnotes) as they are
+    u = urllib.parse.urljoin(base or "", value)
+    scheme = urllib.parse.urlsplit(u).scheme.lower()
+    if scheme in ("http", "https", "mailto"):
+        if base and u.startswith(base.split("#")[0] + "#"):
+            return "#" + u.split("#", 1)[1]  # absolute link to a fragment of this very post
+        return u
+    if scheme == "data" and u.lower().startswith("data:image/") and "svg" not in u[:20].lower():
+        return u
+    return None
+
+
+class Sanitizer(HTMLParser):
+    def __init__(self, base):
+        super().__init__(convert_charrefs=True)
+        self.base = base
+        self.out = []
+        self.text = []
+        self.skip_tag = None
+        self.skip_depth = 0
+        self.tables = 0
+
+    def _attrs(self, tag, attrs):
+        d = {k.lower(): (v if v is not None else "") for k, v in attrs}
+        if tag == "img":
+            for lazy in ("data-src", "data-lazy-src", "data-original"):
+                if d.get(lazy) and (not d.get("src") or d["src"].startswith("data:")):
+                    d["src"] = d[lazy]
+            if d.get("data-srcset") and not d.get("srcset"):
+                d["srcset"] = d["data-srcset"]
+        out = []
+        for k, v in d.items():
+            if k not in ATTRS:
+                continue
+            if k in URL_ATTRS:
+                v = safe_url(v, self.base)
+                if v is None:
+                    continue
+            elif k == "srcset":
+                parts = []
+                for cand in v.split(","):
+                    bits = cand.strip().split()
+                    if not bits:
+                        continue
+                    u = safe_url(bits[0], self.base)
+                    if u and not u.startswith("#"):
+                        parts.append(" ".join([u] + bits[1:]))
+                if not parts:
+                    continue
+                v = ", ".join(parts)
+            out.append(f' {k}="{html.escape(v, quote=True)}"')
+        if tag == "img":
+            out.append(' loading="lazy"')
+        if tag == "a":
+            out.append(' rel="noopener noreferrer"')
+        return "".join(out)
+
+    def handle_starttag(self, tag, attrs):
+        tag = tag.lower()
+        if self.skip_tag:
+            if tag == self.skip_tag:
+                self.skip_depth += 1
+            return
+        if tag == "iframe":
+            src = safe_url(dict(attrs).get("src"), self.base)
+            if src and not src.startswith("#"):
+                self.out.append(f'<p class="fr-embed"><a href="{html.escape(src, quote=True)}" '
+                                f'rel="noopener noreferrer">Embedded content (opens on its own site)</a></p>')
+            self.skip_tag, self.skip_depth = "iframe", 1
+            return
+        if tag in DROP_WITH_CONTENT:
+            if tag not in VOID:
+                self.skip_tag, self.skip_depth = tag, 1
+            return
+        if tag in TEXT_BREAK:
+            self.text.append(" ")
+        if tag not in ALLOWED:
+            return
+        if tag == "table":
+            self.out.append('<div class="fr-table">')
+            self.tables += 1
+        self.out.append(f"<{tag}{self._attrs(tag, attrs)}>")
+
+    def handle_startendtag(self, tag, attrs):
+        tag = tag.lower()
+        if self.skip_tag:
+            return
+        if tag in ALLOWED and tag in VOID:
+            self.out.append(f"<{tag}{self._attrs(tag, attrs)}>")
+        elif tag in ALLOWED:
+            self.out.append(f"<{tag}{self._attrs(tag, attrs)}></{tag}>")
+
+    def handle_endtag(self, tag):
+        tag = tag.lower()
+        if self.skip_tag:
+            if tag == self.skip_tag:
+                self.skip_depth -= 1
+                if self.skip_depth <= 0:
+                    self.skip_tag = None
+            return
+        if tag in ALLOWED and tag not in VOID:
+            self.out.append(f"</{tag}>")
+            if tag == "table" and self.tables > 0:
+                self.out.append("</div>")
+                self.tables -= 1
+
+    def handle_data(self, data):
+        if self.skip_tag:
+            return
+        self.out.append(html.escape(data, quote=False))
+        self.text.append(data)
+
+    def result(self):
+        self.close()
+        self.out.append("</div>" * self.tables)
+        text = re.sub(r"\s+", " ", "".join(self.text)).strip()
+        return "".join(self.out), text
+
+
+def sanitize(raw_html, base):
+    s = Sanitizer(base)
+    try:
+        s.feed(raw_html or "")
+        return s.result()
+    except Exception:
+        t = html.escape(re.sub(r"<[^>]+>", " ", raw_html or ""))
+        return f"<p>{t}</p>", t
+
+
+def plain(s):
+    s = re.sub(r"<[^>]+>", " ", s or "")
+    return re.sub(r"\s+", " ", html.unescape(s)).strip()
+
+
+# --------------------------------------------------------------------------
+# Feed parsing: RSS 0.9x/2.0, RSS 1.0 (RDF), Atom, JSON Feed
+# --------------------------------------------------------------------------
+
+def _local(tag):
+    return tag.rsplit("}", 1)[-1] if isinstance(tag, str) else ""
+
+
+def _strip_ns(root):
+    for el in root.iter():
+        if isinstance(el.tag, str):
+            el.tag = _local(el.tag)
+        for k in list(el.attrib):
+            lk = _local(k)
+            if lk != k:
+                el.attrib[lk] = el.attrib.pop(k)
+
+
+def _txt(el):
+    return (el.text or "").strip() if el is not None else ""
+
+
+def _inner(el):
+    parts = [html.escape(el.text or "", quote=False)]
+    for c in el:
+        parts.append(ET.tostring(c, encoding="unicode", method="html"))
+    return "".join(parts)
+
+
+def parse_date(s):
+    s = (s or "").strip()
+    if not s:
+        return None
+    try:
+        d = parsedate_to_datetime(s)
+    except (TypeError, ValueError, IndexError):
+        d = None
+    if d is None:
+        try:
+            d = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        except ValueError:
+            m = re.match(r"(\d{4})-(\d{2})-(\d{2})", s)
+            if not m:
+                return None
+            d = datetime(int(m[1]), int(m[2]), int(m[3]))
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=timezone.utc)
+    return d.timestamp()
+
+
+_XML_ENTS = {"amp", "lt", "gt", "quot", "apos"}
+
+
+def _fix_entities(data):
+    """Feeds often use HTML entities (&nbsp;) that XML doesn't know; make them numeric."""
+    def rep(m):
+        name = m.group(1).decode("ascii")
+        if name in _XML_ENTS or name not in name2codepoint:
+            return m.group(0)
+        return b"&#%d;" % name2codepoint[name]
+    return re.sub(rb"&([A-Za-z][A-Za-z0-9]*);", rep, data)
+
+
+def _atom_text(el):
+    if el is None:
+        return ""
+    typ = (el.get("type") or "text").lower()
+    if typ in ("xhtml",):
+        div = el.find("div")
+        return _inner(div if div is not None else el)
+    if typ in ("html", "text/html"):
+        return el.text or ""
+    return html.escape(el.text or "", quote=False)
+
+
+def parse_feed(body):
+    """Return {'title','site','items':[...]} or None if body is not a feed."""
+    body = body.lstrip(b"\xef\xbb\xbf \t\r\n")
+    if body[:1] == b"{":
+        return _parse_json_feed(body)
+    if body[:1] != b"<":
+        return None
+    try:
+        root = ET.fromstring(body)
+    except ET.ParseError:
+        try:
+            root = ET.fromstring(_fix_entities(body))
+        except ET.ParseError:
+            return None
+    _strip_ns(root)
+    if root.tag == "rss":
+        ch = root.find("channel")
+        return _parse_rss(ch, ch.findall("item") if ch is not None else []) if ch is not None else None
+    if root.tag == "RDF":
+        return _parse_rss(root.find("channel"), root.findall("item"))
+    if root.tag == "feed":
+        return _parse_atom(root)
+    return None
+
+
+def _parse_rss(ch, items):
+    out = {"title": plain(_txt(ch.find("title"))) if ch is not None else "",
+           "site": _txt(ch.find("link")) if ch is not None else "", "items": []}
+    for it in items:
+        link = _txt(it.find("link"))
+        guid_el = it.find("guid")
+        guid = _txt(guid_el)
+        if not link and guid and guid.startswith("http") and (guid_el.get("isPermaLink") or "true") != "false":
+            link = guid
+        body = _txt(it.find("encoded")) or (it.find("description").text if it.find("description") is not None else "") or ""
+        out["items"].append({
+            "guid": guid or link, "title": plain(_txt(it.find("title"))), "link": link,
+            "date": parse_date(_txt(it.find("pubDate")) or _txt(it.find("date")) or _txt(it.find("published"))),
+            "html": body,
+            "tags": [plain(c.text) for c in it.findall("category") if c.text and c.text.strip()],
+            "author": plain(_txt(it.find("creator")) or _txt(it.find("author"))),
+        })
+    return out
+
+
+def _atom_link(el):
+    best = None
+    for l in el.findall("link"):
+        rel = l.get("rel") or "alternate"
+        if rel == "alternate" and (l.get("type") or "text/html").startswith("text/html"):
+            return l.get("href") or ""
+        if rel == "alternate" and best is None:
+            best = l.get("href")
+    return best or ""
+
+
+def _parse_atom(root):
+    out = {"title": plain(_atom_text(root.find("title"))), "site": _atom_link(root), "items": []}
+    for e in root.findall("entry"):
+        content = e.find("content")
+        body = _atom_text(content) if content is not None and not content.get("src") else _atom_text(e.find("summary"))
+        author = e.find("author")
+        out["items"].append({
+            "guid": _txt(e.find("id")) or _atom_link(e), "title": plain(_atom_text(e.find("title"))),
+            "link": _atom_link(e),
+            "date": parse_date(_txt(e.find("published")) or _txt(e.find("updated")) or _txt(e.find("issued"))),
+            "html": body,
+            "tags": [c.get("term") or c.get("label") for c in e.findall("category") if c.get("term") or c.get("label")],
+            "author": plain(_txt(author.find("name"))) if author is not None else "",
+        })
+    return out
+
+
+def _parse_json_feed(body):
+    try:
+        d = json.loads(body.decode("utf-8", "replace"))
+    except ValueError:
+        return None
+    if not isinstance(d, dict) or "jsonfeed" not in str(d.get("version", "")):
+        return None
+    out = {"title": str(d.get("title", "")), "site": str(d.get("home_page_url", "")), "items": []}
+    for it in d.get("items", []) or []:
+        if not isinstance(it, dict):
+            continue
+        body = it.get("content_html") or html.escape(it.get("content_text") or it.get("summary") or "")
+        authors = it.get("authors") or ([it["author"]] if it.get("author") else [])
+        out["items"].append({
+            "guid": str(it.get("id") or it.get("url") or ""), "title": plain(str(it.get("title") or "")),
+            "link": str(it.get("url") or ""),
+            "date": parse_date(it.get("date_published") or it.get("date_modified")),
+            "html": body, "tags": [str(t) for t in (it.get("tags") or [])],
+            "author": ", ".join(str(a.get("name", "")) for a in authors if isinstance(a, dict)),
+        })
+    return out
+
+
+class _LinkFinder(HTMLParser):
+    TYPES = ("application/rss+xml", "application/atom+xml", "application/feed+json", "application/json")
+
+    def __init__(self):
+        super().__init__()
+        self.links = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in ("link", "a"):
+            return
+        a = {k.lower(): (v or "") for k, v in attrs}
+        rel = a.get("rel", "").lower().split()
+        typ = a.get("type", "").lower()
+        if tag == "link" and "alternate" in rel and typ in self.TYPES and a.get("href"):
+            if "comments" not in a.get("title", "").lower():
+                self.links.append(a["href"])
+
+
+def discover(url):
+    """Given a blog page or feed URL, return (feed_url, parsed_feed, fetch_result)."""
+    url = url.strip()
+    if not re.match(r"^https?://", url, re.I):
+        url = "https://" + url
+    r = fetch(url)
+    parsed = parse_feed(r["body"])
+    if parsed is not None:
+        return r["url"], parsed, r
+    finder = _LinkFinder()
+    try:
+        finder.feed(r["body"].decode("utf-8", "replace"))
+    except Exception:
+        pass
+    base = r["url"]
+    cands = [urllib.parse.urljoin(base, h) for h in finder.links]
+    root = urllib.parse.urljoin(base, "/")
+    for p in ("feed.xml", "feed", "rss.xml", "atom.xml", "index.xml", "rss", "feed/", "blog/feed", "blog/rss.xml"):
+        cands.append(urllib.parse.urljoin(base if base.endswith("/") else base + "/", p))
+        cands.append(urllib.parse.urljoin(root, p))
+    seen = set()
+    for c in cands:
+        if c in seen:
+            continue
+        seen.add(c)
+        try:
+            rr = fetch(c)
+        except Exception:
+            continue
+        pp = parse_feed(rr.get("body") or b"")
+        if pp is not None:
+            return rr["url"], pp, rr
+    raise ValueError("Couldn't find a feed at that address. Try the blog's home page, or its feed link.")
+
+
+# --------------------------------------------------------------------------
+# Storage
+# --------------------------------------------------------------------------
+
+def sha(s, n):
+    return hashlib.sha1(s.encode("utf-8")).hexdigest()[:n]
+
+
+DEFAULT_USER = {
+    "prefs": {"perBlog": 3, "slider": 0.5, "refreshMinutes": 60},
+    "rules": [], "ratings": {}, "reads": {}, "buckets": {}, "dismissed": {},
+}
+USER_KEYS = set(DEFAULT_USER)
+
+
+class Store:
+    def __init__(self, data_dir):
+        self.dir = data_dir
+        self.cdir = os.path.join(data_dir, "content")
+        os.makedirs(self.cdir, exist_ok=True)
+        self.path = os.path.join(data_dir, "state.json")
+        self.lock = threading.RLock()
+        if os.path.exists(self.path):
+            with open(self.path, encoding="utf-8") as f:
+                self.d = json.load(f)
+        else:
+            self.d = {"version": 1, "feeds": {}, "posts": {}, "user": {}}
+        for k, v in DEFAULT_USER.items():
+            self.d["user"].setdefault(k, json.loads(json.dumps(v)))
+        for k, v in DEFAULT_USER["prefs"].items():
+            self.d["user"]["prefs"].setdefault(k, v)
+
+    def save(self):
+        with self.lock:
+            tmp = self.path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(self.d, f, ensure_ascii=False, separators=(",", ":"))
+            os.replace(tmp, self.path)
+
+    def content_path(self, pid):
+        if not re.fullmatch(r"[0-9a-f]{16}", pid):
+            raise KeyError(pid)
+        return os.path.join(self.cdir, pid + ".html")
+
+    # -- feeds --
+    def merge(self, fid, parsed):
+        now = time.time()
+        feed = self.d["feeds"][fid]
+        base_site = parsed.get("site") or feed.get("site") or feed["url"]
+        fresh = []
+        for it in parsed["items"]:
+            key = it["guid"] or it["link"] or it["title"]
+            if not key:
+                continue
+            pid = sha(fid + "|" + key, 16)
+            safe, text = sanitize(it["html"], it["link"] or base_site)
+            old = self.d["posts"].get(pid)
+            post = {
+                "id": pid, "feed": fid, "title": it["title"] or (text[:80] + "…" if text else "(untitled)"),
+                "link": it["link"], "date": it["date"] or (old or {}).get("date") or now,
+                "seen": (old or {}).get("seen") or now, "words": len(text.split()),
+                "excerpt": text[:280], "tags": [t for t in it["tags"] if t][:20], "author": it["author"],
+            }
+            if post["date"] > now + 86400:
+                post["date"] = now  # future-dated posts would pin themselves to the top
+            self.d["posts"][pid] = post
+            with open(self.content_path(pid), "w", encoding="utf-8") as f:
+                f.write(safe)
+            if not old:
+                fresh.append(pid)
+        if parsed.get("title") and not feed.get("customTitle"):
+            feed["title"] = parsed["title"]
+        if parsed.get("site"):
+            feed["site"] = parsed["site"]
+        self._prune(fid)
+        dates = [p["date"] for p in self.d["posts"].values() if p["feed"] == fid]
+        feed["lastPost"] = max(dates) if dates else None
+        return fresh
+
+    def _prune(self, fid):
+        u = self.d["user"]
+        mine = sorted((p for p in self.d["posts"].values() if p["feed"] == fid), key=lambda p: -p["date"])
+        for p in mine[KEEP_PER_FEED:]:
+            if p["id"] in u["ratings"] or p["id"] in u["reads"]:
+                continue  # keep posts the model learned from
+            self.d["posts"].pop(p["id"], None)
+            try:
+                os.remove(self.content_path(p["id"]))
+            except OSError:
+                pass
+
+    def remove_feed(self, fid):
+        self.d["feeds"].pop(fid, None)
+        for pid in [p for p, v in self.d["posts"].items() if v["feed"] == fid]:
+            self.d["posts"].pop(pid, None)
+            try:
+                os.remove(self.content_path(pid))
+            except OSError:
+                pass
+        u = self.d["user"]
+        u["rules"] = [r for r in u["rules"] if r.get("feed") != fid]
+        u["buckets"].pop(fid, None)
+
+
+STORE = None
+
+
+def subscribe(url, title=None):
+    feed_url, parsed, r = discover(url)
+    fid = sha(feed_url, 12)
+    with STORE.lock:
+        existed = fid in STORE.d["feeds"]
+        f = STORE.d["feeds"].setdefault(fid, {
+            "id": fid, "url": feed_url, "title": title or parsed.get("title") or feed_url,
+            "site": parsed.get("site") or "", "level": "normal", "added": time.time(),
+        })
+        f.update({"lastFetch": time.time(), "lastError": None, "etag": r.get("etag"), "modified": r.get("modified")})
+        STORE.merge(fid, parsed)
+        STORE.save()
+        return f, existed
+
+
+def refresh_feed(fid):
+    with STORE.lock:
+        f = dict(STORE.d["feeds"].get(fid) or {})
+    if not f:
+        return 0
+    try:
+        r = fetch(f["url"], f.get("etag"), f.get("modified"))
+        parsed = None if r["status"] == 304 else parse_feed(r["body"])
+        if r["status"] != 304 and parsed is None:
+            raise ValueError("the address no longer returns a feed")
+    except Exception as e:  # noqa: BLE001 - report any failure on the feed
+        with STORE.lock:
+            if fid in STORE.d["feeds"]:
+                STORE.d["feeds"][fid].update({"lastFetch": time.time(), "lastError": str(e)[:200]})
+        return 0
+    with STORE.lock:
+        if fid not in STORE.d["feeds"]:
+            return 0
+        feed = STORE.d["feeds"][fid]
+        feed.update({"lastFetch": time.time(), "lastError": None})
+        if r["status"] == 304:
+            return 0
+        feed.update({"etag": r.get("etag"), "modified": r.get("modified")})
+        return len(STORE.merge(fid, parsed))
+
+
+def refresh_all():
+    with STORE.lock:
+        fids = list(STORE.d["feeds"])
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        n = sum(ex.map(refresh_feed, fids))
+    STORE.save()
+    return n
+
+
+def refresher():
+    while True:
+        try:
+            refresh_all()
+        except Exception as e:  # noqa: BLE001
+            print("refresh error:", e)
+        with STORE.lock:
+            mins = STORE.d["user"]["prefs"].get("refreshMinutes") or 60
+        time.sleep(max(5, float(mins)) * 60)
+
+
+# --------------------------------------------------------------------------
+# OPML
+# --------------------------------------------------------------------------
+
+def to_opml():
+    out = ['<?xml version="1.0" encoding="UTF-8"?>', '<opml version="2.0"><head><title>Calm Reader subscriptions</title></head><body>']
+    with STORE.lock:
+        for f in sorted(STORE.d["feeds"].values(), key=lambda f: f["title"].lower()):
+            out.append('<outline type="rss" text="{0}" title="{0}" xmlUrl="{1}" htmlUrl="{2}" calmLevel="{3}"/>'.format(
+                html.escape(f["title"], True), html.escape(f["url"], True), html.escape(f.get("site") or "", True), f.get("level", "normal")))
+    out.append("</body></opml>")
+    return "\n".join(out)
+
+
+def import_opml(text):
+    root = ET.fromstring(text.encode("utf-8"))
+    entries = [(o.get("xmlUrl"), o.get("title") or o.get("text")) for o in root.iter("outline") if o.get("xmlUrl")]
+
+    def work():
+        for url, title in entries:
+            try:
+                subscribe(url, title)
+            except Exception as e:  # noqa: BLE001
+                print("OPML import failed for", url, e)
+    threading.Thread(target=work, daemon=True).start()
+    return len(entries)
+
+
+# --------------------------------------------------------------------------
+# HTTP
+# --------------------------------------------------------------------------
+
+STATIC_FILES = {"/": ("index.html", "text/html; charset=utf-8"),
+                "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+                "/style.css": ("style.css", "text/css; charset=utf-8"),
+                "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
+                "/icon.svg": ("icon.svg", "image/svg+xml")}
+CSP = ("default-src 'self'; img-src * data:; media-src *; style-src 'self' 'unsafe-inline'; "
+       "script-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'")
+
+
+def apply_patch(user, ops):
+    for op in ops:
+        path, value = op.get("path"), op.get("value")
+        if (not isinstance(path, list) or not path or len(path) > 4 or path[0] not in USER_KEYS
+                or not all(isinstance(p, (str, int)) for p in path)):
+            raise ValueError("bad path")
+        cur = user
+        for p in path[:-1]:
+            cur = cur.setdefault(p, {}) if isinstance(cur, dict) else cur[p]
+        if value is None and isinstance(cur, dict):
+            cur.pop(path[-1], None)
+        else:
+            cur[path[-1]] = value
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "CalmReader"
+    allowed_hosts = set()
+
+    def log_message(self, fmt, *args):
+        if os.environ.get("CALM_DEBUG"):
+            super().log_message(fmt, *args)
+
+    def _host_ok(self):
+        host = (self.headers.get("Host") or "").lower()
+        if host not in self.allowed_hosts:
+            self._send(403, {"error": "unexpected Host header"})
+            return False
+        origin = self.headers.get("Origin")
+        if self.command != "GET" and origin and urllib.parse.urlsplit(origin).netloc.lower() not in self.allowed_hosts:
+            self._send(403, {"error": "cross-origin request refused"})
+            return False
+        return True
+
+    def _send(self, code, obj=None, ctype="application/json", body=None, headers=None):
+        if body is None:
+            body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        if ctype.startswith("text/html"):
+            self.send_header("Content-Security-Policy", CSP)
+        for k, v in (headers or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _json(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > 20 * 1024 * 1024:
+            raise ValueError("body too large")
+        raw = self.rfile.read(n) if n else b""
+        if "json" not in (self.headers.get("Content-Type") or ""):
+            raise ValueError("expected JSON")
+        return json.loads(raw or b"{}")
+
+    def do_GET(self):
+        if not self._host_ok():
+            return
+        u = urllib.parse.urlsplit(self.path)
+        p = u.path
+        if p in STATIC_FILES:
+            name, ctype = STATIC_FILES[p]
+            with open(os.path.join(STATIC, name), "rb") as f:
+                return self._send(200, ctype=ctype, body=f.read())
+        if p == "/add":
+            q = urllib.parse.parse_qs(u.query)
+            target = (q.get("url") or [""])[0]
+            if not target:  # Android's share sheet often puts the link in "text"
+                m = re.search(r"https?://\S+", (q.get("text") or [""])[0])
+                target = m.group(0) if m else ""
+            return self._send(302, {}, headers={"Location": "/#/subs?add=" + urllib.parse.quote(target, safe="")})
+        if p == "/api/state":
+            with STORE.lock:
+                body = json.dumps(STORE.d, ensure_ascii=False).encode("utf-8")
+            return self._send(200, body=body)
+        m = re.fullmatch(r"/api/content/([0-9a-f]{16})", p)
+        if m:
+            try:
+                with open(STORE.content_path(m[1]), encoding="utf-8") as f:
+                    return self._send(200, {"html": f.read()})
+            except (OSError, KeyError):
+                return self._send(404, {"error": "no content stored for this post"})
+        if p == "/api/opml":
+            return self._send(200, ctype="text/x-opml; charset=utf-8", body=to_opml().encode("utf-8"),
+                              headers={"Content-Disposition": 'attachment; filename="subscriptions.opml"'})
+        self._send(404, {"error": "not found"})
+
+    def do_POST(self):
+        if not self._host_ok():
+            return
+        p = urllib.parse.urlsplit(self.path).path
+        try:
+            body = self._json()
+            if p == "/api/subscribe":
+                f, existed = subscribe(str(body.get("url", "")))
+                return self._send(200, {"feed": f, "existed": existed})
+            if p == "/api/refresh":
+                n = refresh_all()
+                return self._send(200, {"new": n})
+            if p == "/api/opml":
+                return self._send(200, {"queued": import_opml(str(body.get("text", "")))})
+            if p == "/api/user":
+                with STORE.lock:
+                    apply_patch(STORE.d["user"], body.get("ops") or [])
+                    STORE.save()
+                return self._send(200, {"ok": True})
+            m = re.fullmatch(r"/api/feeds/([0-9a-f]{12})", p)
+            if m:
+                with STORE.lock:
+                    f = STORE.d["feeds"].get(m[1])
+                    if not f:
+                        return self._send(404, {"error": "no such feed"})
+                    if body.get("delete"):
+                        STORE.remove_feed(m[1])
+                    else:
+                        if body.get("level") in LEVELS:
+                            f["level"] = body["level"]
+                        if isinstance(body.get("title"), str) and body["title"].strip():
+                            f["title"], f["customTitle"] = body["title"].strip()[:200], True
+                    STORE.save()
+                return self._send(200, {"ok": True})
+            self._send(404, {"error": "not found"})
+        except (ValueError, KeyError, ET.ParseError, urllib.error.URLError, OSError) as e:
+            self._send(400, {"error": str(getattr(e, "reason", None) or e)[:300]})
+
+
+def main():
+    global STORE
+    ap = argparse.ArgumentParser(description="Calm Reader: a local feed reader")
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--host", default="127.0.0.1", help="interface to listen on (default: only this computer)")
+    ap.add_argument("--data", default=os.path.join(HERE, "data"), help="where subscriptions and reading state live")
+    ap.add_argument("--no-seed", action="store_true", help="on first run, don't subscribe to dynomight.net")
+    ap.add_argument("--no-refresh", action="store_true", help="don't fetch feeds in the background")
+    a = ap.parse_args()
+    first_run = not os.path.exists(os.path.join(a.data, "state.json"))
+    STORE = Store(a.data)
+    if first_run and not a.no_seed:
+        def seed():
+            try:
+                subscribe("https://dynomight.net/feed.xml")
+            except Exception as e:  # noqa: BLE001
+                print("couldn't add the starter subscription:", e)
+        threading.Thread(target=seed, daemon=True).start()
+    Handler.allowed_hosts = {f"127.0.0.1:{a.port}", f"localhost:{a.port}", f"{a.host}:{a.port}".lower()}
+    if not a.no_refresh:
+        threading.Thread(target=refresher, daemon=True).start()
+    srv = ThreadingHTTPServer((a.host, a.port), Handler)
+    print(f"Calm Reader on http://{'127.0.0.1' if a.host in ('0.0.0.0', '') else a.host}:{a.port}  (data: {a.data})")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        STORE.save()
+
+
+if __name__ == "__main__":
+    main()
