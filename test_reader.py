@@ -38,6 +38,37 @@ class Parse(unittest.TestCase):
         self.assertIsNone(reader.parse_feed(b"<!DOCTYPE html><html><body>hi</body></html>"))
 
 
+class Summaries(unittest.TestCase):
+    def test_substack_style_subtitle_and_cover(self):
+        feed = b"""<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>
+        <title>S</title><link>https://s.substack.com</link><description>A newsletter about things</description>
+        <image><url>https://cdn/s/logo.png</url></image>
+        <item><title>T</title><link>https://s.substack.com/p/t</link><guid>t</guid>
+        <description>The subtitle the author wrote for this post.</description>
+        <enclosure url="https://cdn/s/cover.jpg" length="0" type="image/jpeg"/>
+        <content:encoded><![CDATA[<p>Body text.</p>]]></content:encoded></item></channel></rss>"""
+        p = reader.parse_feed(feed)
+        it = p["items"][0]
+        self.assertEqual((p["subtitle"], p["icon"]), ("A newsletter about things", "https://cdn/s/logo.png"))
+        self.assertEqual(it["image"], "https://cdn/s/cover.jpg")
+        self.assertEqual(reader.make_summary(it["summary"], ["Body text."], "T"), "The subtitle the author wrote for this post.")
+
+    def test_summary_from_first_real_paragraph_and_first_real_image(self):
+        body = ('<p>Subscribe now</p><figure><img src="/px.gif" width="1" height="1"><figcaption>A caption that is long enough to be mistaken for text.</figcaption></figure>'
+                '<p><img src="/hero.png">We, as a civilization, have issues. Tiny snippets of text can’t deal, because stuff is complicated. '
+                'Formal papers can deal, but they’re slow and kind of boring. So blogs are good. ' + 'More words here. ' * 30 + '</p>')
+        _, _, paras, img = reader.sanitize(body, "https://d.example/post/", details=True)
+        self.assertEqual(img, "https://d.example/hero.png")
+        summary = reader.make_summary("", paras, "Title")
+        self.assertTrue(summary.startswith("We, as a civilization"))
+        self.assertLessEqual(len(summary), 261)
+        self.assertTrue(summary.endswith((".", "…")))
+
+    def test_trailing_wordpress_junk_removed(self):
+        self.assertEqual(reader.clip("A fine opening sentence that says something. [&hellip;]"), "A fine opening sentence that says something.")
+        self.assertEqual(reader.clip("A fine opening sentence. The post X appeared first on Y."), "A fine opening sentence.")
+
+
 class Sanitize(unittest.TestCase):
     def test_removes_scripts_handlers_and_js_urls(self):
         out, text = reader.sanitize('<p onclick="x()">a<script>bad()</script><a href="javascript:x">l</a>'

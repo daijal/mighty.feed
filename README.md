@@ -33,13 +33,22 @@ Tests: `python3 -m unittest test_reader`
 
 | View | What it is |
 |---|---|
-| **Home** | Every blog, sorted by its latest *visible* post, showing the last 3 posts each. Viewed posts change colour; old posts fade; nothing is counted. |
+| **Home** | A card per blog, sorted by its latest *visible* post. The newest post shows large, with a short summary and cover image, and the next two sit underneath. Viewed posts change colour; old posts fade; nothing is counted. Prefer bare titles? Settings → Home layout → *Titles only*. |
 | **Blogs** | Search as you type (`/`). Blogs are grouped by how much you actually read them, alphabetical within each group. A group only changes after a week of consistently different reading. |
 | **Chef's choice** | At most 7 recent posts the reader thinks you shouldn't miss, no more than 2 per blog. Deliberately incomplete. |
-| **Everything** | The flat firehose, for people who want it. Your filters still apply. |
+| **Everything** | The flat firehose (title, summary, thumbnail, blog), for people who want it. Your filters still apply. |
 | **A blog's page** | *All* its posts, including hidden ones, each with the reason it's hidden. Add or remove filters here and the list updates instantly. |
 | **Subscriptions** | Add a blog by its normal web address, set every blog's level on one screen, import/export OPML. |
 | **Settings** | The "engagement slider", posts per blog, refresh interval, global filters. |
+
+**Summaries** are taken from the post itself, not written by an AI. If the feed has a subtitle or
+description (Substack posts' subtitles arrive this way), that's used. Otherwise it's the post's first real
+paragraph, cut at a sentence. Cover images come from the feed's media/enclosure tags,
+or else the first real image in the post. Blogs show their own icon if the feed has one,
+otherwise a coloured initial.
+
+**Privacy note:** thumbnails and blog icons load straight from each blog's server, just as
+opening the post would. Your browser sends no referrer, but those servers do see your IP address.
 
 **Subscription levels:** Pin (keep at top until finished) · Normal (show; fades;
 quietly skips likely-unwanted posts only if you've stopped reading the blog) ·

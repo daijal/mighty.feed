@@ -101,6 +101,7 @@ ATTRS = {"href", "src", "srcset", "alt", "title", "id", "name", "colspan", "rows
          "lspace", "rspace", "notation", "kind", "srclang", "label"}
 URL_ATTRS = {"href", "src", "poster", "cite"}
 TEXT_BREAK = {"p", "br", "li", "div", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "blockquote", "pre"}
+ASIDE = {"figure", "figcaption", "pre", "blockquote", "table", "h1", "h2", "h3", "h4", "h5", "h6", "aside", "details"}
 
 
 def safe_url(value, base):
@@ -129,6 +130,9 @@ class Sanitizer(HTMLParser):
         self.skip_tag = None
         self.skip_depth = 0
         self.tables = 0
+        self.blocks, self.cur = [], []   # paragraph texts, for the summary
+        self.aside = 0                   # depth inside figure/pre/blockquote/table/headings
+        self.image = None                # first image that looks like real content
 
     def _attrs(self, tag, attrs):
         d = {k.lower(): (v if v is not None else "") for k, v in attrs}
@@ -165,12 +169,42 @@ class Sanitizer(HTMLParser):
             out.append(' rel="noopener noreferrer"')
         return "".join(out)
 
+    def _flush(self):
+        t = re.sub(r"\s+", " ", "".join(self.cur)).strip()
+        if t:
+            self.blocks.append(t)
+        self.cur = []
+
+    def _note_image(self, attrs):
+        if self.image:
+            return
+        d = {k.lower(): (v or "") for k, v in attrs}
+        src = d.get("src", "")
+        if not src or src.startswith("data:"):
+            src = d.get("data-src") or d.get("data-lazy-src") or ""
+        if not src and d.get("srcset"):
+            src = d["srcset"].split(",")[0].split()[0]
+        src = safe_url(src, self.base) or ""
+        if not src.startswith("http") or BAD_IMG.search(src):
+            return
+        for dim in ("width", "height"):
+            v = re.match(r"\d+", d.get(dim, ""))
+            if v and int(v.group(0)) < 80:
+                return  # icons, emoji, tracking pixels
+        self.image = src
+
     def handle_starttag(self, tag, attrs):
         tag = tag.lower()
         if self.skip_tag:
             if tag == self.skip_tag:
                 self.skip_depth += 1
             return
+        if tag in TEXT_BREAK or tag in ASIDE:
+            self._flush()
+        if tag in ASIDE:
+            self.aside += 1
+        if tag == "img":
+            self._note_image(attrs)
         if tag == "iframe":
             src = safe_url(dict(attrs).get("src"), self.base)
             if src and not src.startswith("#"):
@@ -195,6 +229,8 @@ class Sanitizer(HTMLParser):
         tag = tag.lower()
         if self.skip_tag:
             return
+        if tag == "img":
+            self._note_image(attrs)
         if tag in ALLOWED and tag in VOID:
             self.out.append(f"<{tag}{self._attrs(tag, attrs)}>")
         elif tag in ALLOWED:
@@ -208,6 +244,10 @@ class Sanitizer(HTMLParser):
                 if self.skip_depth <= 0:
                     self.skip_tag = None
             return
+        if tag in TEXT_BREAK or tag in ASIDE:
+            self._flush()
+        if tag in ASIDE and self.aside > 0:
+            self.aside -= 1
         if tag in ALLOWED and tag not in VOID:
             self.out.append(f"</{tag}>")
             if tag == "table" and self.tables > 0:
@@ -219,22 +259,63 @@ class Sanitizer(HTMLParser):
             return
         self.out.append(html.escape(data, quote=False))
         self.text.append(data)
+        if not self.aside:
+            self.cur.append(data)
 
     def result(self):
         self.close()
+        self._flush()
         self.out.append("</div>" * self.tables)
         text = re.sub(r"\s+", " ", "".join(self.text)).strip()
         return "".join(self.out), text
 
 
-def sanitize(raw_html, base):
+def sanitize(raw_html, base, details=False):
+    """Clean feed HTML. With details=True also return (paragraphs, first_image)."""
     s = Sanitizer(base)
     try:
         s.feed(raw_html or "")
-        return s.result()
+        out, text = s.result()
+        extra = (s.blocks, s.image)
     except Exception:
-        t = html.escape(re.sub(r"<[^>]+>", " ", raw_html or ""))
-        return f"<p>{t}</p>", t
+        text = plain(raw_html)
+        out, extra = f"<p>{html.escape(text)}</p>", ([text], None)
+    return (out, text, *extra) if details else (out, text)
+
+
+# A "light summary" is extractive, not generated: the feed's own subtitle or
+# description when it has one (Substack's subtitle arrives this way), otherwise
+# the first real paragraph of the post, cut at a sentence boundary.
+BOILER = re.compile(r"^(subscribe|share|thanks for reading|read more|continue reading|listen now|watch now|"
+                    r"leave a comment|this post|the post .{0,200} appeared first|originally published|"
+                    r"\[?(audio|video|image)\]?:?|photo:|source:|update:|edit:|cross-?posted)", re.I)
+TRAILING = re.compile(r"(\s*(\[(…|\.\.\.|&hellip;)\]|continue reading.*|read more.*|"
+                      r"the post .{0,200} appeared first on .*))+$", re.I)
+
+
+def clip(t, limit=260):
+    t = TRAILING.sub("", re.sub(r"\s+", " ", t)).strip()
+    if len(t) <= limit:
+        return t
+    cut = t[:limit]
+    end = max(cut.rfind(". "), cut.rfind("? "), cut.rfind("! "))
+    if end > limit * 0.45:
+        return cut[:end + 1]
+    return cut[:cut.rfind(" ")].rstrip(",;:—–-") + "…"
+
+
+def make_summary(given, paragraphs, title=""):
+    g = clip(plain(given or ""))
+    if len(g) >= 25 and g.lower() != (title or "").lower():
+        return g
+    for p in paragraphs:
+        if len(p) >= 60 and not BOILER.match(p):
+            return clip(p)
+    return clip(" ".join(paragraphs)) if paragraphs else ""
+
+
+BAD_IMG = re.compile(r"(pixel|tracker|/beacon|feeds\.feedburner|gravatar\.com|/emoji/|smilies|"
+                     r"/avatar|badge|button|\.ico(\?|$)|substackcdn\.com/image/fetch/[^ ]*w_32)", re.I)
 
 
 def plain(s):
@@ -342,17 +423,44 @@ def parse_feed(body):
     return None
 
 
+IMG_EXT = re.compile(r"\.(jpe?g|png|webp|gif|avif)(\?|$)", re.I)
+
+
+def _media_image(el):
+    """Explicit cover image from media:thumbnail/content, an image enclosure or itunes:image."""
+    for m in el.iter():
+        tag, url = m.tag, m.get("url") or m.get("href") or ""
+        if not url.startswith("http"):
+            continue
+        typ, medium = (m.get("type") or "").lower(), (m.get("medium") or "").lower()
+        if (tag == "thumbnail"
+                or (tag == "content" and (medium == "image" or typ.startswith("image/") or IMG_EXT.search(url)))
+                or (tag == "enclosure" and typ.startswith("image/"))
+                or (tag == "image" and m.get("href"))):
+            return url
+    return ""
+
+
 def _parse_rss(ch, items):
+    icon = ""
+    if ch is not None:
+        img = ch.find("image")
+        icon = _txt(img.find("url")) if img is not None and img.find("url") is not None else (img.get("href") if img is not None else "") or ""
     out = {"title": plain(_txt(ch.find("title"))) if ch is not None else "",
-           "site": _txt(ch.find("link")) if ch is not None else "", "items": []}
+           "site": _txt(ch.find("link")) if ch is not None else "",
+           "subtitle": clip(plain(_txt(ch.find("description"))), 160) if ch is not None else "",
+           "icon": icon, "items": []}
     for it in items:
         link = _txt(it.find("link"))
         guid_el = it.find("guid")
         guid = _txt(guid_el)
         if not link and guid and guid.startswith("http") and (guid_el.get("isPermaLink") or "true") != "false":
             link = guid
-        body = _txt(it.find("encoded")) or (it.find("description").text if it.find("description") is not None else "") or ""
+        desc = (it.find("description").text if it.find("description") is not None else "") or ""
+        encoded = _txt(it.find("encoded"))
+        body = encoded or desc
         out["items"].append({
+            "summary": desc if encoded else "", "image": _media_image(it),
             "guid": guid or link, "title": plain(_txt(it.find("title"))), "link": link,
             "date": parse_date(_txt(it.find("pubDate")) or _txt(it.find("date")) or _txt(it.find("published"))),
             "html": body,
@@ -374,12 +482,16 @@ def _atom_link(el):
 
 
 def _parse_atom(root):
-    out = {"title": plain(_atom_text(root.find("title"))), "site": _atom_link(root), "items": []}
+    out = {"title": plain(_atom_text(root.find("title"))), "site": _atom_link(root),
+           "subtitle": clip(plain(_atom_text(root.find("subtitle"))), 160),
+           "icon": _txt(root.find("icon")) or _txt(root.find("logo")), "items": []}
     for e in root.findall("entry"):
         content = e.find("content")
         body = _atom_text(content) if content is not None and not content.get("src") else _atom_text(e.find("summary"))
         author = e.find("author")
+        has_content = content is not None and not content.get("src")
         out["items"].append({
+            "summary": _atom_text(e.find("summary")) if has_content else "", "image": _media_image(e),
             "guid": _txt(e.find("id")) or _atom_link(e), "title": plain(_atom_text(e.find("title"))),
             "link": _atom_link(e),
             "date": parse_date(_txt(e.find("published")) or _txt(e.find("updated")) or _txt(e.find("issued"))),
@@ -397,13 +509,16 @@ def _parse_json_feed(body):
         return None
     if not isinstance(d, dict) or "jsonfeed" not in str(d.get("version", "")):
         return None
-    out = {"title": str(d.get("title", "")), "site": str(d.get("home_page_url", "")), "items": []}
+    out = {"title": str(d.get("title", "")), "site": str(d.get("home_page_url", "")),
+           "subtitle": clip(str(d.get("description") or ""), 160), "icon": str(d.get("icon") or d.get("favicon") or ""), "items": []}
     for it in d.get("items", []) or []:
         if not isinstance(it, dict):
             continue
         body = it.get("content_html") or html.escape(it.get("content_text") or it.get("summary") or "")
         authors = it.get("authors") or ([it["author"]] if it.get("author") else [])
         out["items"].append({
+            "summary": str(it.get("summary") or "") if it.get("content_html") or it.get("content_text") else "",
+            "image": str(it.get("image") or it.get("banner_image") or ""),
             "guid": str(it.get("id") or it.get("url") or ""), "title": plain(str(it.get("title") or "")),
             "link": str(it.get("url") or ""),
             "date": parse_date(it.get("date_published") or it.get("date_modified")),
@@ -475,7 +590,7 @@ def sha(s, n):
 
 
 DEFAULT_USER = {
-    "prefs": {"perBlog": 3, "slider": 0.5, "refreshMinutes": 60},
+    "prefs": {"perBlog": 3, "slider": 0.5, "refreshMinutes": 60, "layout": "cards"},
     "rules": [], "ratings": {}, "reads": {}, "buckets": {}, "dismissed": {},
 }
 USER_KEYS = set(DEFAULT_USER)
@@ -497,6 +612,27 @@ class Store:
             self.d["user"].setdefault(k, json.loads(json.dumps(v)))
         for k, v in DEFAULT_USER["prefs"].items():
             self.d["user"]["prefs"].setdefault(k, v)
+        self._backfill()
+
+    def _backfill(self):
+        """Give posts saved by older versions a summary and image (from stored content)."""
+        changed = False
+        for p in self.d["posts"].values():
+            if "summary" in p:
+                continue
+            try:
+                with open(self.content_path(p["id"]), encoding="utf-8") as f:
+                    _, _, paras, img = sanitize(f.read(), p.get("link") or "", details=True)
+            except (OSError, KeyError):
+                paras, img = [p.get("excerpt", "")], None
+            p["summary"], p["image"] = make_summary("", paras, p.get("title")), img
+            changed = True
+        for f in self.d["feeds"].values():
+            if "subtitle" not in f:  # saved before blog subtitles/icons existed: force one full fetch
+                f.update({"subtitle": "", "etag": None, "modified": None})
+                changed = True
+        if changed:
+            self.save()
 
     def save(self):
         with self.lock:
@@ -521,13 +657,15 @@ class Store:
             if not key:
                 continue
             pid = sha(fid + "|" + key, 16)
-            safe, text = sanitize(it["html"], it["link"] or base_site)
+            safe, text, paras, first_img = sanitize(it["html"], it["link"] or base_site, details=True)
+            image = safe_url(it.get("image"), it["link"] or base_site) or first_img
             old = self.d["posts"].get(pid)
             post = {
                 "id": pid, "feed": fid, "title": it["title"] or (text[:80] + "…" if text else "(untitled)"),
                 "link": it["link"], "date": it["date"] or (old or {}).get("date") or now,
                 "seen": (old or {}).get("seen") or now, "words": len(text.split()),
-                "excerpt": text[:280], "tags": [t for t in it["tags"] if t][:20], "author": it["author"],
+                "excerpt": text[:280], "summary": make_summary(it.get("summary"), paras, it["title"]),
+                "image": image if image and image.startswith("http") else None, "tags": [t for t in it["tags"] if t][:20], "author": it["author"],
             }
             if post["date"] > now + 86400:
                 post["date"] = now  # future-dated posts would pin themselves to the top
@@ -540,6 +678,11 @@ class Store:
             feed["title"] = parsed["title"]
         if parsed.get("site"):
             feed["site"] = parsed["site"]
+        if parsed.get("subtitle"):
+            feed["subtitle"] = parsed["subtitle"]
+        icon = safe_url(parsed.get("icon"), base_site)
+        if icon and icon.startswith("http"):
+            feed["icon"] = icon
         self._prune(fid)
         dates = [p["date"] for p in self.d["posts"].values() if p["feed"] == fid]
         feed["lastPost"] = max(dates) if dates else None

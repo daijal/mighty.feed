@@ -62,6 +62,27 @@ argued with.
 12. **Local app, not a hosted service**, per your choice. Browsers can't fetch most feeds
     directly (CORS), so some server is unavoidable. This one is about 850 lines of stdlib Python.
 
+## Visual design (added 15 Dec)
+
+- **Look:** warm paper background, ink-dark serif headlines, sans-serif metadata, one muted green
+  accent, rounded cards with soft shadows, and a dark mode. System fonts only, so nothing loads from
+  font CDNs and it works offline. The aim was a magazine or newsletter feel without
+  attention-grabbing devices: no badges, no red, no motion beyond small hover states.
+- **Substack-like posts:** title, a one-to-three-line summary, a cover thumbnail, then quiet metadata
+  (date · reading time · resume point). On Home only the newest post per blog gets the large
+  treatment, so a blog that publishes a lot still takes up one card.
+- **Summaries are extractive, not generated.** Subtitle/description if the feed provides one
+  (as Substack's does), else the first paragraph that isn't boilerplate ("Subscribe now", captions,
+  quotes, headings). This is cheap, needs no AI, and never puts words in an author's mouth. But
+  first paragraphs are often weak summaries: dynomight-style openings work, "Housekeeping
+  notes:" openings don't. A real summariser (a local model, say) could be added later as an
+  opt-in. I left it out because it would add a dependency and a cost, and the
+  summary would no longer be the author's own words.
+- **The reader** shows the summary as a subtitle (dek) under the title, but only when it isn't just
+  the first paragraph repeated. A thin progress line runs along the top.
+- **Titles-only layout** stays available (Settings), for those who find images and summaries noisy.
+  That's the 6th law again.
+
 ## Known gaps / not verified
 
 - **Tested only against dynomight.net and synthetic fixture feeds.** The build
@@ -78,7 +99,8 @@ argued with.
 
 ## Open questions (yours to decide)
 
-- Should Home show a post excerpt, or are titles enough?
+- Do summaries make Home feel like a "menu of delightful options", or more like a wall of text?
+  (Fewer posts per blog, e.g. 2, might help.)
 - Is "fade old posts" calming, or just low-contrast?
 - Should Chef's choice be at the top of Home instead of a separate tab?
 - Should ☺/☹ be visible all the time (currently hover-only on desktop, always on touch)?
