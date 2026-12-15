@@ -584,3 +584,9 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 [data-theme=light] .fr-item.old .fr-meta { color: var(--muted); }
 .fr-skip:not(:focus) { clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; padding: 0; top: 0; }
 .fr-skip:focus { top: .6rem; }
+
+/* mark as read / unread */
+.fr-rate.read:hover { color: var(--up); background: var(--surface-2); }
+.fr-rate.read.on { color: var(--up); }
+.fr-rate.read.on svg circle { fill: currentColor; }
+.fr-rate.read.on svg .tick { stroke: var(--paper); fill: none; }

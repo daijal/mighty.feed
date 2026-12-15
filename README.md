@@ -57,7 +57,7 @@ Tests: `python3 -m unittest test_reader`
 | **Subscriptions** | Add a blog by its normal web address, set every blog's level on one screen, import/export OPML. |
 | **Settings** | Theme (dark, light, or match your device), accent colour, the "engagement slider", posts per blog, refresh interval, global filters. |
 
-**Buttons on each post:** star (favourite), bookmark (read later), and the ^ / ⌄ arrows, which tell
+**Buttons on each post:** tick (mark as read / unread), star (favourite), bookmark (read later), and the ^ / ⌄ arrows, which tell
 the reader "more like this" / "less like this". After you vote
 down three posts from one blog that share a phrase, it offers to hide that phrase for you.
 
@@ -88,7 +88,7 @@ as a PWA on a phone that can reach the server, it also registers as a share targ
 That part is untested (see DESIGN.md).
 
 **Keys:** `/` search · `g h`/`g b`/`g c`/`g e`/`g s` switch views · `Esc` back ·
-in a post: `+` vote up, `-` vote down, `s` favourite, `l` read later, `o` open original. `g f` opens Saved.
+in a post: `+` vote up, `-` vote down, `s` favourite, `l` read later, `m` read / unread, `o` open original. `g f` opens Saved.
 
 See [DESIGN.md](DESIGN.md) for why each choice was made and what's still open.
 

@@ -145,3 +145,10 @@ you mostly save things to read *later*, it slightly over-weights them.
 - Dates and reading times are slightly larger and brighter; the quiet icons use `--muted` instead of `--faint`.
 - Settings → Theme: Dark (default), Light, or Match my device. In light mode the accent colours are darkened so links and buttons stay readable.
 - Not done: testing with a real screen reader (NVDA, VoiceOver, TalkBack). Automated checks catch perhaps a third of real problems.
+
+## Mark as read / unread (Dec 15)
+
+- A tick button on every post and in the reader (key `m`). Read posts turn grey and show "Read"; nothing is counted, so this doesn't bring back unread counts (1st law).
+- Marking unread forgets the reading position and stops the open post from marking itself read again.
+- A manual "mark as read" on a post you never opened is stored with `manual: true` and ignored by the preference model and the blog buckets: clearing something away isn't the same as liking it.
+- Open question: a "mark all from this blog as read" button. Left out for now; it pulls toward inbox-zero thinking.

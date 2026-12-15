@@ -162,7 +162,7 @@ function train() {
   for (const [pid, y] of Object.entries(u.ratings || {})) if (S.posts[pid]) explicit.push([S.posts[pid], y]);
   const engagedFeeds = new Set();
   for (const [pid, r] of Object.entries(u.reads || {})) {
-    const p = S.posts[pid]; if (!p) continue;
+    const p = S.posts[pid]; if (!p || r.manual) continue;   // "mark as read" without opening says nothing about taste
     engagedFeeds.add(p.feed);
     if ((r.max || 0) >= 0.6) implicit.push([p, 1]);
     else if ((r.max || 0) < 0.15 && now - (r.last || 0) > 3600e3) implicit.push([p, -0.5]);
@@ -193,7 +193,7 @@ function engagement(fid) {
   let e = 0; const now = Date.now();
   for (const p of byFeed.get(fid) || []) {
     const r = S.user.reads[p.id];
-    if (r?.opened) e += Math.max(r.max || 0, 0.2) * Math.exp(-(now - r.opened) / (30 * DAY));
+    if (r?.opened && !r.manual) e += Math.max(r.max || 0, 0.2) * Math.exp(-(now - r.opened) / (30 * DAY));
   }
   return e;
 }
@@ -341,6 +341,38 @@ function bodyText(html) {
     .filter(el => !(el.children.length === 1 && el.firstElementChild.tagName === 'EM' && el.textContent.trim() === el.firstElementChild.textContent.trim()))
     .map(el => el.textContent.trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ').slice(0, 700);
 }
+const isRead = p => (S.user.reads[p.id]?.max || 0) >= 0.9;
+function checkIcon() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('width', '1em'); svg.setAttribute('height', '1em');
+  svg.setAttribute('aria-hidden', 'true');
+  const c = document.createElementNS(NS, 'circle');
+  c.setAttribute('cx', '8'); c.setAttribute('cy', '8'); c.setAttribute('r', '6.2');
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', 'M5.2 8.3 7.2 10.2 10.9 6'); path.setAttribute('class', 'tick');
+  svg.append(c, path);
+  return svg;
+}
+// Mark as read / unread. A manual mark is remembered as such, so it never
+// teaches the reader that you liked the post.
+function toggleRead(p) {
+  if (isRead(p)) {
+    if (reading?.pid === p.id) reading = null;   // stop the open post from re-marking itself
+    patchUser(['reads', p.id], null, { now: true });
+  } else {
+    const prev = S.user.reads[p.id];
+    patchUser(['reads', p.id], prev?.opened ? { ...prev, max: 1, pos: 0, last: Date.now() }
+      : { opened: Date.now(), last: Date.now(), max: 1, pos: 0, manual: true }, { now: true });
+  }
+  model = train();
+}
+function readButton(p, onchange) {
+  const on = isRead(p);
+  return h('button', { class: 'fr-rate read' + (on ? ' on' : ''), title: on ? 'Read (click to mark unread)' : 'Mark as read',
+    'aria-label': 'Read', 'aria-pressed': String(on),
+    onclick: (ev) => { ev.preventDefault(); toggleRead(p); onchange?.(); } }, checkIcon());
+}
 function progressNote(p) {
   const r = S.user.reads[p.id];
   if (r?.pos > 0.03 && r.pos < 0.9) return h('span', { class: 'fr-resume', title: 'You stopped here; it reopens at this point' }, 'Resume · ' + Math.round(r.pos * 100) + '%');
@@ -366,7 +398,7 @@ function postItem(p, opts = {}) {
   const rerender = () => el.replaceWith(postItem(p, opts));
   const title = h('a', { class: 'fr-t', href: '#/post/' + p.id, onmouseenter: () => prefetch(p.id), onfocus: () => prefetch(p.id) }, p.title);
   const blogLine = showBlog ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null;
-  const rates = h('span', { class: 'fr-rates' }, saveButton(p, rerender), laterButton(p, rerender), h('i', { class: 'fr-vsep', 'aria-hidden': 'true' }), ...rateButtons(p, rerender));
+  const rates = h('span', { class: 'fr-rates' }, readButton(p, rerender), saveButton(p, rerender), laterButton(p, rerender), h('i', { class: 'fr-vsep', 'aria-hidden': 'true' }), ...rateButtons(p, rerender));
   const underImg = img && (variant === 'mini' || variant === 'row' || variant === 'lead');
   const meta = h('div', { class: 'fr-meta' },
     showBlog && variant !== 'lead' ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null,
@@ -781,7 +813,7 @@ function viewSettings() {
     globalRules(),
     h('h2', {}, 'Keys'),
     h('p', { class: 'fr-sub' }, h('kbd', {}, '/'), ' search blogs · ', h('kbd', {}, 'g'), ' then ', h('kbd', {}, 'h'), '/', h('kbd', {}, 'b'), '/', h('kbd', {}, 'c'), ' go to Home/Blogs/Muse’s Pick · ',
-      h('kbd', {}, 'Esc'), ' back · in a post: ', h('kbd', {}, '+'), ' vote up, ', h('kbd', {}, '-'), ' vote down, ', h('kbd', {}, 's'), ' favourite, ', h('kbd', {}, 'l'), ' read later, ', h('kbd', {}, 'o'), ' open original'),
+      h('kbd', {}, 'Esc'), ' back · in a post: ', h('kbd', {}, '+'), ' vote up, ', h('kbd', {}, '-'), ' vote down, ', h('kbd', {}, 's'), ' favourite, ', h('kbd', {}, 'l'), ' read later, ', h('kbd', {}, 'm'), ' read / unread, ', h('kbd', {}, 'o'), ' open original'),
     h('h2', {}, 'Your data'),
     h('p', { class: 'fr-sub' }, 'Everything is in the data folder next to reader.py: state.json (subscriptions, ratings, reading positions, filters) and one HTML file per post. Copy that folder to move or back it up.'),
   );
@@ -836,7 +868,7 @@ async function viewPost(pid) {
   patchUser(['reads', pid], { ...prev, opened: prev.opened || Date.now(), last: Date.now(), max: prev.max || 0, pos: prev.pos || 0 });
   const article = h('article', { class: 'fr-article' });
   const dek = p.summary ? h('p', { class: 'fr-dek' }, p.summary) : null;
-  const actionButtons = () => [saveButton(p, () => fill(actions, ...actionButtons())), laterButton(p, () => fill(actions, ...actionButtons())), ...rateButtons(p, () => fill(actions, ...actionButtons()))];
+  const actionButtons = () => [readButton(p, () => fill(actions, ...actionButtons())), saveButton(p, () => fill(actions, ...actionButtons())), laterButton(p, () => fill(actions, ...actionButtons())), ...rateButtons(p, () => fill(actions, ...actionButtons()))];
   const actions = h('span', {}, ...actionButtons());
   fill(main, 
     h('div', { id: 'fr-progress', 'aria-hidden': 'true' }),
@@ -1039,6 +1071,7 @@ addEventListener('keydown', e => {
     const p = S.posts[location.hash.slice(7)]; if (!p) return;
     const y = e.key === '-' ? -1 : 1; rate(p, S.user.ratings[p.id] === y ? 0 : y); route();
   } else if (inPost && e.key === 'o') qs('#fr-orig')?.click();
+  else if (inPost && e.key === 'm') { const b = qs('.fr-actions .fr-rate.read'); if (b) { b.click(); toast(b.getAttribute('aria-pressed') === 'true' ? 'Marked as unread.' : 'Marked as read.'); } }
   else if (inPost && e.key === 'l') { const p = S.posts[location.hash.slice(7)]; if (p) { toggleLater(p); route(); } }
   else if (inPost && e.key === 's') { const p = S.posts[location.hash.slice(7)]; if (p) { toggleSave(p); route(); } }
 });
