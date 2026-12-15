@@ -76,7 +76,18 @@ function ago(ts) {
   return (s / 86400 / 365).toFixed(1).replace(/\.0$/, '') + 'y ago';
 }
 const minutes = w => w < 120 ? 'short' : Math.max(1, Math.round(w / 230)) + ' min';
-const feedTitle = fid => S.feeds[fid]?.title || '(unknown blog)';
+const feedTitle = (fid, pid) => S.feeds[fid]?.title || (pid && S.user.saved?.[pid]?.feedTitle) || '(blog no longer followed)';
+// What a blog is about, best source first: your own note, then how the site
+// describes itself, then the feed's tagline.
+function aboutOf(fid) {
+  const f = S.feeds[fid] || {};
+  if (f.note) return f.note;
+  const site = f.siteDescription || '', tag = f.subtitle || '';
+  if (!site) return tag;
+  if (!tag || site.toLowerCase().includes(tag.toLowerCase().slice(0, 40))) return site;
+  return tag.length >= site.length ? tag : site;
+}
+const catChips = fid => (S.feeds[fid]?.categories || []).map(c => h('span', { class: 'fr-chip cat' }, c));
 const levelOf = fid => S.feeds[fid]?.level || 'normal';
 
 // ---------- preference model ----------
@@ -126,6 +137,8 @@ function train() {
     else if ((r.max || 0) < 0.15 && now - (r.last || 0) > 3600e3) implicit.push([p, -0.5]);
     else implicit.push([p, 0.3]);
   }
+  // Saving a post says you value it, even if you haven't read it yet.
+  for (const pid of Object.keys(u.saved || {})) if (S.posts[pid] && !u.reads[pid]) implicit.push([S.posts[pid], 1]);
   // Posts from blogs you do read, left unopened for 3+ weeks: weak "not for me".
   for (const fid of engagedFeeds) for (const p of byFeed.get(fid) || []) {
     if (!u.reads[p.id] && now - p.date * 1000 > 21 * DAY && now - p.date * 1000 < 120 * DAY) implicit.push([p, -0.15]);
@@ -189,7 +202,7 @@ const rulesFor = fid => (S.user.rules || []).filter(r => r.feed === fid || r.fee
 // Returns null if visible, else a short human reason.
 function hiddenWhy(p, { ignoreLevel = false } = {}) {
   for (const r of rulesFor(p.feed)) if (ruleMatch(r, p)) return 'filter: ' + ruleText(r) + (r.feed === '*' ? ' (all blogs)' : '');
-  if (S.user.ratings[p.id] === 1 || S.user.reads[p.id]) return null; // never hide something you engaged with
+  if (S.user.ratings[p.id] === 1 || S.user.reads[p.id] || isSaved(p)) return null; // never hide something you engaged with
   const lvl = levelOf(p.feed);
   if (!ignoreLevel && lvl === 'bookmark') return 'blog is set to Bookmark';
   const picky = lvl === 'picky' || (lvl === 'normal' && bucketOf(p.feed) === 2);
@@ -224,13 +237,48 @@ function thumb(p, size) {
     onerror: () => { a.closest('.has-img')?.classList.remove('has-img'); a.remove(); } }));
   return a;
 }
+// Vote arrows (inline SVG, so they look the same on every system). Outlined
+// when not chosen, filled when chosen.
+function arrow(dir) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('width', '1em'); svg.setAttribute('height', '1em');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', dir === 'up' ? 'M8 2.5 13.5 8.5H10.25V13.5H5.75V8.5H2.5Z' : 'M8 13.5 2.5 7.5H5.75V2.5H10.25V7.5H13.5Z');
+  path.setAttribute('stroke-linejoin', 'round');
+  svg.append(path);
+  return svg;
+}
+function starIcon() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('width', '1em'); svg.setAttribute('height', '1em');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', 'M8 1.8 9.9 5.7 14.2 6.3 11.1 9.3 11.8 13.6 8 11.6 4.2 13.6 4.9 9.3 1.8 6.3 6.1 5.7Z');
+  path.setAttribute('stroke-linejoin', 'round');
+  svg.append(path);
+  return svg;
+}
+const isSaved = p => !!S.user.saved?.[p.id];
+function toggleSave(p) {
+  if (isSaved(p)) patchUser(['saved', p.id], null, { now: true });
+  else patchUser(['saved', p.id], { at: Date.now(), feedTitle: feedTitle(p.feed) }, { now: true });
+  model = train();
+}
+function saveButton(p, onchange) {
+  const on = isSaved(p), label = on ? 'Remove from Saved' : 'Save to favourites';
+  return h('button', { class: 'fr-rate star' + (on ? ' on' : ''), title: label, 'aria-label': label, 'aria-pressed': String(on),
+    onclick: (ev) => { ev.preventDefault(); toggleSave(p); toast(isSaved(p) ? 'Saved. Find it under Saved.' : 'Removed from Saved.'); onchange?.(); } }, starIcon());
+}
 function rateButtons(p, onchange) {
   const cur = S.user.ratings[p.id];
-  const mk = (y, sym, label) => h('button', {
-    class: 'fr-rate' + (cur === y ? ' on' : ''), title: label, 'aria-label': label, 'aria-pressed': String(cur === y),
+  const mk = (y, dir, label) => h('button', {
+    class: 'fr-rate ' + dir + (cur === y ? ' on' : ''), title: label, 'aria-label': label, 'aria-pressed': String(cur === y),
     onclick: (ev) => { ev.preventDefault(); rate(p, cur === y ? 0 : y); onchange?.(); },
-  }, sym);
-  return [mk(1, '☺', 'More like this'), mk(-1, '☹', 'Less like this')];
+  }, arrow(dir));
+  return [mk(1, 'up', 'Vote up: more like this'), mk(-1, 'down', 'Vote down: less like this')];
 }
 function progressNote(p) {
   const r = S.user.reads[p.id];
@@ -255,12 +303,12 @@ function postItem(p, opts = {}) {
   const el = h(variant === 'compact' ? 'li' : 'article', { class: cls.join(' ') });
   const rerender = () => el.replaceWith(postItem(p, opts));
   const title = h('a', { class: 'fr-t', href: '#/post/' + p.id, onmouseenter: () => prefetch(p.id), onfocus: () => prefetch(p.id) }, p.title);
-  const blogLine = showBlog ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed)) : null;
+  const blogLine = showBlog ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null;
   const meta = h('div', { class: 'fr-meta' },
-    showBlog && variant !== 'lead' ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed)) : null,
+    showBlog && variant !== 'lead' ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null,
     h('span', {}, ago(p.date)), h('span', {}, minutes(p.words)), progressNote(p),
     why ? h('span', { class: 'fr-why' }, why) : null,
-    h('span', { class: 'fr-rates' }, ...rateButtons(p, rerender)));
+    h('span', { class: 'fr-rates' }, saveButton(p, rerender), ...rateButtons(p, rerender)));
   if (variant === 'compact') { el.append(title, meta); return el; }
   const sum = p.summary || p.excerpt || '';
   el.append(h('div', { class: 'fr-item-text' }, variant === 'lead' ? blogLine : null, title, sum ? h('p', { class: 'fr-sum' }, sum) : null, meta));
@@ -311,9 +359,10 @@ function viewHome() {
           avatar(fid),
           h('div', { class: 'fr-blog-id' },
             h('a', { class: 'fr-blog-name', href: '#/feed/' + fid }, feedTitle(fid)),
-            f.subtitle && cards ? h('span', { class: 'fr-blog-sub' }, f.subtitle) : null),
+            !cards && f.subtitle ? h('span', { class: 'fr-blog-sub' }, f.subtitle) : null),
           pinnedTop ? h('span', { class: 'fr-chip accent', title: 'Pinned: stays on top until you finish its recent posts' }, 'Pinned') : null,
           h('span', { class: 'fr-when' }, ago(vis[0].date))),
+        cards && aboutOf(fid) ? h('p', { class: 'fr-about' }, aboutOf(fid)) : null,
         cards
           ? [postItem(vis[0], { variant: 'lead', fade: isOld(vis[0]) }),
              vis.length > 1 ? h('div', { class: 'fr-more' }, vis.slice(1).map(p => postItem(p, { variant: 'mini', fade: isOld(p) }))) : null]
@@ -354,7 +403,9 @@ function viewBlogs(query = '') {
         return h('a', { class: 'fr-blogrow', href: '#/feed/' + f.id },
           avatar(f.id),
           h('span', { class: 'fr-blog-id' }, h('span', { class: 'fr-blog-name' }, f.title),
-            h('span', { class: 'fr-blog-sub' }, latest ? latest.title : (f.subtitle || 'No posts yet'))),
+            aboutOf(f.id) ? h('span', { class: 'fr-about' }, aboutOf(f.id)) : null,
+            h('span', { class: 'fr-blog-latest' }, latest ? 'Latest: ' + latest.title : 'No posts yet'),
+            f.categories?.length ? h('span', { class: 'fr-cats' }, catChips(f.id)) : null),
           tip ? h('span', { class: 'fr-chip accent', title: '“' + tip.title + '” looks like your kind of thing' }, 'Maybe this') : null,
           levelOf(f.id) !== 'normal' ? h('span', { class: 'fr-chip' }, LEVEL_NAMES[levelOf(f.id)]) : null,
           h('span', { class: 'fr-when' }, latest ? ago(latest.date) : ''));
@@ -381,10 +432,34 @@ function viewChef() {
   for (const x of cands) { if ((perFeed[x.p.feed] = (perFeed[x.p.feed] || 0) + 1) <= 2) picks.push(x); if (picks.length >= 7) break; }
   fill(main, 
     pageHead("Chef's choice", 'A few recent posts you probably shouldn’t miss. Not everything, on purpose.'),
-    trained < 5 ? h('div', { class: 'fr-banner' }, 'The chef doesn’t know you yet. Read a few posts, or tap ☺ / ☹ next to titles, and suggestions will show up here.') : null,
+    trained < 5 ? h('div', { class: 'fr-banner' }, 'The chef doesn’t know you yet. Read a few posts, or vote with the ↑ / ↓ arrows next to titles, and suggestions will show up here.') : null,
     picks.length ? h('div', { class: 'fr-grid' }, picks.map(({ p }) => h('div', { class: 'fr-card' }, postItem(p, { variant: 'lead', showBlog: true }))))
       : trained >= 5 ? h('p', { class: 'fr-empty' }, 'Nothing stands out right now. That’s fine.') : null,
   );
+}
+
+// Saved: your favourites, most recently saved first. Kept forever (even if you
+// unsubscribe from the blog) and exportable as Markdown.
+function viewSaved() {
+  setNav('saved');
+  const saved = S.user.saved || {};
+  const posts = Object.keys(saved).map(pid => S.posts[pid]).filter(Boolean)
+    .sort((a, b) => (saved[b.id].at || 0) - (saved[a.id].at || 0));
+  const exportMd = () => {
+    const lines = ['# Saved posts', '', `Exported from MightyFeed on ${new Date().toISOString().slice(0, 10)}.`, ''];
+    for (const p of posts) {
+      lines.push(`- [${p.title.replace(/[\[\]]/g, '')}](${p.link || ''}) — ${feedTitle(p.feed, p.id)}, ${new Date(p.date * 1000).toISOString().slice(0, 10)}`);
+      if (p.summary) lines.push(`  ${p.summary}`);
+    }
+    const a = h('a', { href: URL.createObjectURL(new Blob([lines.join('\n') + '\n'], { type: 'text/markdown' })), download: 'saved-posts.md' });
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+  fill(main,
+    pageHead('Saved', 'Posts you starred. They stay here, and stay stored, until you un-star them.'),
+    posts.length ? h('div', { class: 'fr-toolbar' }, h('button', { class: 'fr-btn', onclick: exportMd }, 'Export as Markdown')) : null,
+    posts.length ? h('div', { class: 'fr-card fr-list' }, posts.map(p => postItem(p, { variant: 'row', showBlog: true })))
+      : h('div', { class: 'fr-empty' }, h('div', { class: 'fr-empty-mark', 'aria-hidden': 'true' }, starIcon()),
+          h('p', {}, 'Nothing saved yet. Tap the star next to any post to keep it here.')));
 }
 
 // Everything: the flat firehose. Offered (6th law), never the default (2nd law).
@@ -434,6 +509,11 @@ function viewFeed(fid) {
       h('div', {},
         h('h1', {}, f.title),
         f.subtitle ? h('p', { class: 'fr-blog-sub big' }, f.subtitle) : null,
+        f.siteDescription && !(f.subtitle || '').toLowerCase().includes(f.siteDescription.toLowerCase().slice(0, 40))
+          && !f.siteDescription.toLowerCase().includes((f.subtitle || '~~').toLowerCase().slice(0, 40))
+          ? h('p', { class: 'fr-about big' }, f.siteDescription) : (!f.subtitle && f.siteDescription ? h('p', { class: 'fr-about big' }, f.siteDescription) : null),
+        noteBox(fid),
+        f.categories?.length ? h('p', { class: 'fr-cats' }, catChips(fid)) : null,
         h('p', { class: 'fr-sub small' }, f.site ? h('a', { href: f.site, target: '_blank', rel: 'noopener noreferrer' }, f.site.replace(/^https?:\/\//, '').replace(/\/$/, '') + ' ↗') : f.url,
           f.lastError ? h('span', { class: 'fr-err' }, ' · last fetch failed: ' + f.lastError) : null))),
     h('div', { class: 'fr-toolbar' }, levelSeg(fid, refresh),
@@ -446,6 +526,29 @@ function viewFeed(fid) {
     listEl,
   );
   refresh();
+}
+
+// Your own description of a blog: shown first everywhere, editable here.
+function noteBox(fid) {
+  const f = S.feeds[fid];
+  const box = h('div', { class: 'fr-note' });
+  const show = () => fill(box,
+    f.note ? h('p', {}, h('span', { class: 'fr-note-label' }, 'Your note '), f.note) : null,
+    h('button', { class: 'fr-btn link', onclick: edit }, f.note ? 'Edit note' : 'Add your own note about this blog'));
+  const edit = () => {
+    const ta = h('textarea', { rows: 3, maxlength: 1000, placeholder: 'What is this blog about, for you? Shown on Home and in Blogs, before the site’s own description.' });
+    ta.value = f.note || '';
+    const save = async () => {
+      f.note = ta.value.trim();
+      try { await api('POST', '/api/feeds/' + fid, { note: f.note }); } catch (e) { toast(e.message); }
+      show();
+    };
+    fill(box, ta, h('div', { class: 'fr-form' }, h('button', { class: 'fr-btn primary', onclick: save }, 'Save'),
+      h('button', { class: 'fr-btn', onclick: show }, 'Cancel')));
+    ta.focus();
+  };
+  show();
+  return box;
 }
 
 const LEVEL_NAMES = { pin: 'Pin', normal: 'Normal', picky: 'Picky', bookmark: 'Bookmark' };
@@ -489,9 +592,22 @@ function viewSubs(params) {
   const feeds = Object.values(S.feeds).sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
   const file = h('input', { type: 'file', accept: '.opml,.xml,text/xml', 'aria-label': 'OPML file', onchange: async () => {
     const text = await file.files[0].text();
-    try { const r = await api('POST', '/api/opml', { text }); toast(`Importing ${r.queued} blogs in the background. Reload in a minute.`); }
+    try { await api('POST', '/api/opml', { text }); watchImport(); }
     catch (e) { toast('Import failed: ' + e.message); }
   } });
+  const importBox = h('div', { class: 'fr-import' });
+  // Shows progress while an import runs, then which blogs couldn't be added and why.
+  const watchImport = async () => {
+    let st;
+    try { st = await api('GET', '/api/import'); } catch { return; }
+    if (!st.total) return;
+    fill(importBox, h('div', { class: 'fr-card fr-import-card' },
+      h('strong', {}, st.running ? `Importing… ${st.done} of ${st.total}` : `Import finished: ${st.added.length} of ${st.total} blogs added.`),
+      st.failed.length ? [h('p', { class: 'fr-sub small' }, 'Couldn’t find a feed for these. Try pasting their address above, or tell whoever made the list:'),
+        h('ul', { class: 'fr-failed' }, st.failed.map(x => h('li', {}, h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer' }, x.title), h('span', { class: 'fr-err' }, ' — ' + x.error))))] : null));
+    if (st.running) setTimeout(async () => { if (location.hash.startsWith('#/subs')) { await watchImport(); } }, 2000);
+    else if (!importBox.dataset.loaded) { importBox.dataset.loaded = '1'; await load(); }
+  };
   fill(main, 
     pageHead('Subscriptions'),
     h('div', { class: 'fr-banner' }, 'Easiest way: drag ', h('a', { href: bm, class: 'fr-btn', onclick: e => { e.preventDefault(); toast('Drag this button to your bookmarks bar, then click it while you’re on any blog.'); } }, '+ MightyFeed'),
@@ -506,6 +622,7 @@ function viewSubs(params) {
       h('a', { class: 'fr-grow', href: '#/feed/' + f.id }, f.title, f.lastError ? h('span', { class: 'fr-err', title: f.lastError }, ' · fetch failing') : null),
       levelSeg(f.id)))) : emptyState(),
     h('h2', {}, 'Import / export'),
+    importBox,
     h('div', { class: 'fr-form' }, h('label', {}, 'Import OPML from another reader: ', file),
       h('a', { class: 'fr-btn', href: '/api/opml', download: 'subscriptions.opml' }, 'Export OPML')),
     h('div', { class: 'fr-form' }, h('button', { class: 'fr-btn', onclick: async (e) => {
@@ -514,6 +631,7 @@ function viewSubs(params) {
       catch (err) { toast(err.message); e.target.disabled = false; }
     } }, 'Check all blogs now')),
   );
+  watchImport();
   const pre = params?.get('add');
   if (pre) { input.value = pre; history.replaceState(null, '', '#/subs'); doAdd(pre); }
 }
@@ -537,9 +655,9 @@ function viewSettings() {
     h('div', { class: 'fr-field' }, h('strong', {}, 'Home layout '), layout),
     h('label', { class: 'fr-field' }, h('strong', {}, 'What should “you’ll probably like this” mean?'),
       h('p', { class: 'fr-sub' }, 'This only affects Picky blogs, rarely-read Normal blogs, Chef’s choice and the “maybe this” hints. Nothing is ever reordered on Home by it.'),
-      slider, h('div', { class: 'fr-ends' }, h('span', {}, '← What I actually read'), h('span', {}, 'What I say I want (☺/☹) →'))),
-    h('p', { class: 'fr-sub' }, `The reader has learned from ${nread} post${nread === 1 ? '' : 's'} you opened and ${nr} rating${nr === 1 ? '' : 's'}.`,
-      nr ? h('button', { class: 'fr-btn link', onclick: () => { if (confirm('Forget all ☺/☹ ratings?')) { for (const k of Object.keys(S.user.ratings)) patchUser(['ratings', k], null); model = train(); viewSettings(); } } }, ' Forget ratings') : null),
+      slider, h('div', { class: 'fr-ends' }, h('span', {}, '← What I actually read'), h('span', {}, 'What I say I want (my votes) →'))),
+    h('p', { class: 'fr-sub' }, `The reader has learned from ${nread} post${nread === 1 ? '' : 's'} you opened and ${nr} vote${nr === 1 ? '' : 's'}.`,
+      nr ? h('button', { class: 'fr-btn link', onclick: () => { if (confirm('Forget all your up/down votes?')) { for (const k of Object.keys(S.user.ratings)) patchUser(['ratings', k], null); model = train(); viewSettings(); } } }, ' Forget votes') : null),
     h('label', { class: 'fr-field' }, h('strong', {}, 'Posts per blog on Home '), per),
     h('label', { class: 'fr-field' }, h('strong', {}, 'Check blogs every '), every, ' minutes'),
     h('h2', {}, 'Global filters'),
@@ -547,7 +665,7 @@ function viewSettings() {
     globalRules(),
     h('h2', {}, 'Keys'),
     h('p', { class: 'fr-sub' }, h('kbd', {}, '/'), ' search blogs · ', h('kbd', {}, 'g'), ' then ', h('kbd', {}, 'h'), '/', h('kbd', {}, 'b'), '/', h('kbd', {}, 'c'), ' go to Home/Blogs/Chef · ',
-      h('kbd', {}, 'Esc'), ' back · in a post: ', h('kbd', {}, '+'), ' ☺, ', h('kbd', {}, '-'), ' ☹, ', h('kbd', {}, 'o'), ' open original'),
+      h('kbd', {}, 'Esc'), ' back · in a post: ', h('kbd', {}, '+'), ' vote up, ', h('kbd', {}, '-'), ' vote down, ', h('kbd', {}, 's'), ' save, ', h('kbd', {}, 'o'), ' open original'),
     h('h2', {}, 'Your data'),
     h('p', { class: 'fr-sub' }, 'Everything is in the data folder next to reader.py: state.json (subscriptions, ratings, reading positions, filters) and one HTML file per post. Copy that folder to move or back it up.'),
   );
@@ -602,11 +720,12 @@ async function viewPost(pid) {
   patchUser(['reads', pid], { ...prev, opened: prev.opened || Date.now(), last: Date.now(), max: prev.max || 0, pos: prev.pos || 0 });
   const article = h('article', { class: 'fr-article' });
   const dek = p.summary ? h('p', { class: 'fr-dek' }, p.summary) : null;
-  const actions = h('span', {}, ...rateButtons(p, () => fill(actions, ...rateButtons(p, null))));
+  const actionButtons = () => [saveButton(p, () => fill(actions, ...actionButtons())), ...rateButtons(p, () => fill(actions, ...actionButtons()))];
+  const actions = h('span', {}, ...actionButtons());
   fill(main, 
     h('div', { id: 'fr-progress', 'aria-hidden': 'true' }),
     h('header', { class: 'fr-reader-head' },
-      h('a', { class: 'fr-crumb', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed)),
+      h('a', { class: 'fr-crumb', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)),
       h('h1', {}, p.title),
       dek,
       h('div', { class: 'fr-byline' },
@@ -615,7 +734,8 @@ async function viewPost(pid) {
           p.link ? h('a', { class: 'fr-btn', href: p.link, target: '_blank', rel: 'noopener noreferrer', id: 'fr-orig' }, 'Original ↗') : null))),
     article,
     h('footer', { class: 'fr-end' },
-      h('div', { class: 'fr-end-rate' }, 'Want more like this?', ...rateButtons(p, () => viewPost(pid))),
+      h('div', { class: 'fr-end-rate' }, 'More like this, or less?', ...rateButtons(p, () => viewPost(pid)),
+        h('span', { class: 'fr-end-sep' }), saveButton(p, () => viewPost(pid))),
       h('a', { class: 'fr-end-blog', href: '#/feed/' + p.feed }, avatar(p.feed), h('span', {}, 'More from ', h('strong', {}, feedTitle(p.feed)))),
       h('a', { class: 'fr-btn', href: '#/home' }, '← Home')),
   );
@@ -696,7 +816,7 @@ function addRule(r) {
 }
 function removeRule(id) { patchUser(['rules'], (S.user.rules || []).filter(r => r.id !== id), { now: true }); }
 
-// "You've ☹-ed 3 posts from Alice with 'Open Thread' in the title. Filter those?"
+// "You've voted down 3 posts from Alice with 'Open Thread' in the title. Filter those?"
 function suggestRule(fid) {
   const posts = byFeed.get(fid) || [];
   const bad = posts.filter(p => S.user.ratings[p.id] === -1), good = posts.filter(p => S.user.ratings[p.id] === 1);
@@ -720,7 +840,7 @@ function suggestRule(fid) {
   if (best) {
     const [g, c] = best;
     const show = bad.map(p => { const i = p.title.toLowerCase().indexOf(g); return i >= 0 ? p.title.slice(i, i + g.length) : null; }).find(Boolean) || g;
-    toast(`You’ve ☹-ed ${c} posts from ${feedTitle(fid)} with “${show}” in the title. Hide those?`, [
+    toast(`You’ve voted down ${c} posts from ${feedTitle(fid)} with “${show}” in the title. Hide those?`, [
       ['Hide them', () => { addRule({ feed: fid, kind: 'title', value: show }); toast(`Done. They’re still listed (greyed) on ${feedTitle(fid)}’s page.`); }],
       ['No thanks', () => patchUser(['dismissed', fid + '|' + g], 1)],
     ]);
@@ -733,7 +853,7 @@ function suggestRule(fid) {
     const key = fid + '|minWords';
     if (maxBad < minLiked && maxBad < 800 && !S.user.dismissed[key]) {
       const n = Math.ceil((maxBad + 1) / 50) * 50;
-      toast(`The ${bad.length} posts you ☹-ed from ${feedTitle(fid)} were all under ${n} words. Hide short posts from this blog?`, [
+      toast(`The ${bad.length} posts you voted down from ${feedTitle(fid)} were all under ${n} words. Hide short posts from this blog?`, [
         ['Hide them', () => addRule({ feed: fid, kind: 'minWords', value: String(n) })],
         ['No thanks', () => patchUser(['dismissed', key], 1)],
       ]);
@@ -773,6 +893,7 @@ function route() {
     case 'blogs': return viewBlogs(params.get('q') || '');
     case 'chef': return viewChef();
     case 'all': return viewAll();
+    case 'saved': return viewSaved();
     case 'subs': return viewSubs(params);
     case 'settings': return viewSettings();
     case 'feed': return viewFeed(arg);
@@ -790,7 +911,7 @@ addEventListener('keydown', e => {
   const inPost = location.hash.startsWith('#/post/');
   if (gPending) {
     gPending = false;
-    const to = { h: '#/home', b: '#/blogs', c: '#/chef', e: '#/all', s: '#/subs' }[e.key];
+    const to = { h: '#/home', b: '#/blogs', c: '#/chef', e: '#/all', s: '#/subs', f: '#/saved' }[e.key];
     if (to) { location.hash = to; e.preventDefault(); }
     return;
   }
@@ -801,6 +922,7 @@ addEventListener('keydown', e => {
     const p = S.posts[location.hash.slice(7)]; if (!p) return;
     const y = e.key === '-' ? -1 : 1; rate(p, S.user.ratings[p.id] === y ? 0 : y); route();
   } else if (inPost && e.key === 'o') qs('#fr-orig')?.click();
+  else if (inPost && e.key === 's') { const p = S.posts[location.hash.slice(7)]; if (p) { toggleSave(p); route(); } }
 });
 
 // Refresh what's shown when you come back to the tab (no reload needed).

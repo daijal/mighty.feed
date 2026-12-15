@@ -11,8 +11,8 @@ argued with.
 |---|---|---|
 | 1. No unread counts | No counts anywhere, not even per blog. Blogs show "posted 3d ago". Read posts change colour but stay put. | You can't tell at a glance *how many* new things a blog has. The post calls this "removing information", on purpose. |
 | 2. No flat list of all recent posts | Home is the post's "hybrid": blogs sorted by latest post, last N posts each. The firehose exists (Everything) but is never the default. | A blog that posts 20 times a day still shows only 3 titles. That's the intent, but you might miss things. |
-| 3. Avoid difficult/annoying choices | Four levels instead of subscribe/unsubscribe; unsubscribing nudges toward "Bookmark". Filters are *suggested* ("You've ☹-ed 3 posts … with 'Open Thread' in the title. Hide those?"), never required. | Suggestions only come from ☹ ratings, so people who never rate never see them. |
-| 4. As engaging as the user wants | Settings slider: "What I actually read" ↔ "What I say I want (☺/☹)". It starts in the middle, as the post suggests. | The slider only matters once there's data; at first it does nothing visible. |
+| 3. Avoid difficult/annoying choices | Four levels instead of subscribe/unsubscribe; unsubscribing nudges toward "Bookmark". Filters are *suggested* ("You've voted down 3 posts … with 'Open Thread' in the title. Hide those?"), never required. | Suggestions only come from down-votes, so people who never vote never see them. |
+| 4. As engaging as the user wants | Settings slider: "What I actually read" ↔ "What I say I want (↑/↓ votes)". It starts in the middle, as the post suggests. | The slider only matters once there's data; at first it does nothing visible. |
 | 5. Make good trade-offs | See the per-feature notes below. | — |
 | 6. Offer different trade-offs | Home (hybrid), Blogs (buckets + search), Chef's choice (algorithmic, small), Everything (firehose), per-blog pages (complete). | Five views is more surface area than the post may have wanted. |
 
@@ -30,11 +30,11 @@ argued with.
    gently move things around".
 3. **Hiding is conservative, like a spam filter.** A post is hidden by the model only
    if there's some evidence (≥3 weighted observations on its features) *and* the score
-   is low. Anything you've opened or ☺-ed is never hidden. Rule filters, by contrast,
+   is low. Anything you've opened or voted up is never hidden. Rule filters, by contrast,
    always apply.
 4. **The model is deliberately dumb**: naive-Bayes-style counts over blog, title words,
    blog+title word and blog+title bigrams, length bucket, and tags. Explicit signal =
-   ☺/☹. Implicit signal = how far you scrolled (≥60% = liked, <15% = bounced), plus a
+   ↑/↓ votes. Implicit signal = how far you scrolled (≥60% = liked, <15% = bounced), plus a
    weak "not for me" for posts left unopened for 3+ weeks on blogs you do read.
    The post argues the problem is "vastly easier" than spam filtering. I haven't
    checked that against real reading data.
@@ -83,6 +83,32 @@ argued with.
 - **Titles-only layout** stays available (Settings), for those who find images and summaries noisy.
   That's the 6th law again.
 
+## How Chef's choice works
+
+1. **Candidates:** posts from the last 21 days that you haven't opened, from blogs not set to
+   Bookmark, and not hidden by a filter or by Picky.
+2. **Score:** each candidate gets a 0–100% "you'll probably like this" estimate from the small
+   model described in decision 4. It learns from your votes (↑/↓), from how far you read posts
+   (≥60% scrolled counts as liked; opened but closed within the first 15% counts against), from
+   favourites (★ counts as liked), and weakly from posts you left unopened for 3+ weeks on blogs
+   you otherwise read. The settings slider sets how much your votes count against your reading.
+3. **Selection:** keep candidates scoring ≥55%, best first, at most 2 per blog, at most 7 in all.
+   With little data it can be empty, which is shown honestly rather than padded.
+
+What the features are: which blog, words in the title, title words *for that blog* (so "Open
+Thread" from Alice is learned separately from "Open" elsewhere), word pairs in the title, post
+length (short/medium/long), and the post's own tags. Early on the blog itself dominates, so
+Chef's choice mostly means "unread recent posts from blogs you actually read". It gets more
+specific as you vote. It does **not** read post bodies, know your other subscriptions' popularity,
+or use anything outside your own data folder.
+
+## Favourites (added 15 Dec)
+
+A star on every post; a Saved view; Markdown export. Saved posts are exempt from pruning and from
+unsubscribe clean-up, and never hidden by filters or Picky. Saving counts as a "liked" signal for
+the model, since favouriting something usually means you value it. That's an assumption: if
+you mostly save things to read *later*, it slightly over-weights them.
+
 ## Known gaps / not verified
 
 - **Tested only against dynomight.net and synthetic fixture feeds.** The build
@@ -91,7 +117,7 @@ argued with.
   reachable from the phone and the app installed from that origin.
 - **Equations**: MathML renders; raw LaTeX (`$…$`) in feeds is shown as text.
   Inline SVG is stripped for safety, so SVG charts embedded inline won't show.
-- **Paywalled stubs**: the reader suggests a "fewer than N words" filter after ≥4 ☹
+- **Paywalled stubs**: the reader suggests a "fewer than N words" filter after ≥4 down-votes
   on short posts, but it doesn't detect paywalls as such.
 - Large subscriptions (hundreds of blogs, tens of thousands of posts) haven't been
   load-tested. Everything is loaded into the browser at once, which is fast up to some size.
@@ -103,4 +129,5 @@ argued with.
   (Fewer posts per blog, e.g. 2, might help.)
 - Is "fade old posts" calming, or just low-contrast?
 - Should Chef's choice be at the top of Home instead of a separate tab?
-- Should ☺/☹ be visible all the time (currently hover-only on desktop, always on touch)?
+- Should the ↑/↓ arrows be visible all the time (currently hover-only on desktop, always on touch)?
+- Should Chef's choice say *why* it picked each post (e.g. "you read 4 of Alice's last 5")?

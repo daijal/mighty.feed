@@ -546,15 +546,62 @@ class _LinkFinder(HTMLParser):
                 self.links.append(a["href"])
 
 
+class _MetaFinder(HTMLParser):
+    """Collect a page's self-description: <meta name=description>, og:description, twitter:description."""
+    def __init__(self):
+        super().__init__()
+        self.found = {}
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "meta":
+            return
+        a = {k.lower(): (v or "") for k, v in attrs}
+        key = (a.get("name") or a.get("property") or "").lower()
+        if key in ("description", "og:description", "twitter:description") and a.get("content"):
+            self.found.setdefault(key, a["content"])
+
+
+JUNK_ABOUT = re.compile(r"^(just another wordpress site|my (wordpress )?blog|home|blog|welcome|untitled|"
+                        r"read more|description|rss feed|latest posts?)\.?$", re.I)
+
+
+def clean_about(text, limit=420):
+    t = clip(plain(text or ""), limit)
+    return "" if len(t) < 12 or JUNK_ABOUT.match(t) else t
+
+
+def page_description(body):
+    m = _MetaFinder()
+    try:
+        m.feed(body.decode("utf-8", "replace")[:300_000])
+    except Exception:
+        return ""
+    cands = [clean_about(m.found.get(k)) for k in ("description", "og:description", "twitter:description")]
+    return max(cands, key=len) if any(cands) else ""
+
+
+def site_description(site, feed_url=""):
+    """Fetch a blog's home page and return how it describes itself ('' if it doesn't).
+    Without a known site address, fall back to the root of the feed's host."""
+    target = site or urllib.parse.urljoin(feed_url, "/")
+    if not target.startswith("http"):
+        return ""
+    try:
+        return page_description(fetch(target)["body"])
+    except Exception:
+        return ""
+
+
 def discover(url):
-    """Given a blog page or feed URL, return (feed_url, parsed_feed, fetch_result)."""
+    """Given a blog page or feed URL, return (feed_url, parsed_feed, fetch_result, page_description)."""
     url = url.strip()
     if not re.match(r"^https?://", url, re.I):
         url = "https://" + url
     r = fetch(url)
     parsed = parse_feed(r["body"])
     if parsed is not None:
-        return r["url"], parsed, r
+        return r["url"], parsed, r, None
+    about = page_description(r["body"])
     finder = _LinkFinder()
     try:
         finder.feed(r["body"].decode("utf-8", "replace"))
@@ -577,7 +624,7 @@ def discover(url):
             continue
         pp = parse_feed(rr.get("body") or b"")
         if pp is not None:
-            return rr["url"], pp, rr
+            return rr["url"], pp, rr, about
     raise ValueError("Couldn't find a feed at that address. Try the blog's home page, or its feed link.")
 
 
@@ -591,7 +638,7 @@ def sha(s, n):
 
 DEFAULT_USER = {
     "prefs": {"perBlog": 3, "slider": 0.5, "refreshMinutes": 60, "layout": "cards"},
-    "rules": [], "ratings": {}, "reads": {}, "buckets": {}, "dismissed": {},
+    "rules": [], "ratings": {}, "reads": {}, "buckets": {}, "dismissed": {}, "saved": {},
 }
 USER_KEYS = set(DEFAULT_USER)
 
@@ -692,8 +739,8 @@ class Store:
         u = self.d["user"]
         mine = sorted((p for p in self.d["posts"].values() if p["feed"] == fid), key=lambda p: -p["date"])
         for p in mine[KEEP_PER_FEED:]:
-            if p["id"] in u["ratings"] or p["id"] in u["reads"]:
-                continue  # keep posts the model learned from
+            if p["id"] in u["ratings"] or p["id"] in u["reads"] or p["id"] in u["saved"]:
+                continue  # keep posts the model learned from, and favourites
             self.d["posts"].pop(p["id"], None)
             try:
                 os.remove(self.content_path(p["id"]))
@@ -702,7 +749,8 @@ class Store:
 
     def remove_feed(self, fid):
         self.d["feeds"].pop(fid, None)
-        for pid in [p for p, v in self.d["posts"].items() if v["feed"] == fid]:
+        saved = self.d["user"].get("saved", {})
+        for pid in [p for p, v in self.d["posts"].items() if v["feed"] == fid and p not in saved]:
             self.d["posts"].pop(pid, None)
             try:
                 os.remove(self.content_path(pid))
@@ -716,8 +764,10 @@ class Store:
 STORE = None
 
 
-def subscribe(url, title=None):
-    feed_url, parsed, r = discover(url)
+def subscribe(url, title=None, note=None, categories=None):
+    feed_url, parsed, r, about = discover(url)
+    if about is None:  # we were given the feed itself: ask the blog's home page how it describes itself
+        about = site_description(parsed.get("site"), feed_url)
     fid = sha(feed_url, 12)
     with STORE.lock:
         existed = fid in STORE.d["feeds"]
@@ -726,6 +776,12 @@ def subscribe(url, title=None):
             "site": parsed.get("site") or "", "level": "normal", "added": time.time(),
         })
         f.update({"lastFetch": time.time(), "lastError": None, "etag": r.get("etag"), "modified": r.get("modified")})
+        if about or "siteDescription" not in f:
+            f["siteDescription"] = about or ""
+        if note and not f.get("note"):
+            f["note"] = clip(note, 1000)
+        if categories and not f.get("categories"):
+            f["categories"] = categories
         STORE.merge(fid, parsed)
         STORE.save()
         return f, existed
@@ -757,6 +813,18 @@ def refresh_feed(fid):
         return len(STORE.merge(fid, parsed))
 
 
+def backfill_descriptions():
+    with STORE.lock:
+        todo = [(f["id"], f.get("site"), f["url"]) for f in STORE.d["feeds"].values() if "siteDescription" not in f]
+    for fid, site, feed_url in todo:
+        about = site_description(site, feed_url)
+        with STORE.lock:
+            if fid in STORE.d["feeds"]:
+                STORE.d["feeds"][fid]["siteDescription"] = about
+    if todo:
+        STORE.save()
+
+
 def refresh_all():
     with STORE.lock:
         fids = list(STORE.d["feeds"])
@@ -770,6 +838,7 @@ def refresher():
     while True:
         try:
             refresh_all()
+            backfill_descriptions()
         except Exception as e:  # noqa: BLE001
             print("refresh error:", e)
         with STORE.lock:
@@ -785,22 +854,47 @@ def to_opml():
     out = ['<?xml version="1.0" encoding="UTF-8"?>', '<opml version="2.0"><head><title>MightyFeed subscriptions</title></head><body>']
     with STORE.lock:
         for f in sorted(STORE.d["feeds"].values(), key=lambda f: f["title"].lower()):
-            out.append('<outline type="rss" text="{0}" title="{0}" xmlUrl="{1}" htmlUrl="{2}" mightyfeedLevel="{3}"/>'.format(
-                html.escape(f["title"], True), html.escape(f["url"], True), html.escape(f.get("site") or "", True), f.get("level", "normal")))
+            about = f.get("note") or f.get("siteDescription") or f.get("subtitle") or ""
+            out.append('<outline type="rss" text="{0}" title="{0}" xmlUrl="{1}" htmlUrl="{2}" description="{3}" category="{4}" mightyfeedLevel="{5}"/>'.format(
+                html.escape(f["title"], True), html.escape(f["url"], True), html.escape(f.get("site") or "", True),
+                html.escape(about, True), html.escape(",".join(f.get("categories") or []), True), f.get("level", "normal")))
     out.append("</body></opml>")
     return "\n".join(out)
 
 
+IMPORT = {"running": False, "total": 0, "done": 0, "added": [], "failed": []}
+
+
 def import_opml(text):
     root = ET.fromstring(text.encode("utf-8"))
-    entries = [(o.get("xmlUrl"), o.get("title") or o.get("text")) for o in root.iter("outline") if o.get("xmlUrl")]
+    entries = []
+    for o in root.iter("outline"):
+        if not o.get("xmlUrl"):
+            continue
+        cats = [c.strip().strip("/") for c in re.split(r"[,]", o.get("category") or "") if c.strip().strip("/")]
+        entries.append({"url": o.get("xmlUrl"), "site": o.get("htmlUrl"), "title": o.get("title") or o.get("text"),
+                        "note": o.get("description"), "categories": cats})
+    with STORE.lock:
+        if IMPORT["running"]:
+            raise ValueError("an import is already running; wait for it to finish")
+        IMPORT.update({"running": True, "total": len(entries), "done": 0, "added": [], "failed": []})
 
     def work():
-        for url, title in entries:
-            try:
-                subscribe(url, title)
-            except Exception as e:  # noqa: BLE001
-                print("OPML import failed for", url, e)
+        for e in entries:
+            err = None
+            for url in dict.fromkeys(u for u in (e["url"], e["site"]) if u):  # feed address, then the blog's page
+                try:
+                    subscribe(url, e["title"], e["note"], e["categories"])
+                    err = None
+                    break
+                except Exception as ex:  # noqa: BLE001
+                    err = str(getattr(ex, "reason", None) or ex)[:200]
+            with STORE.lock:
+                IMPORT["done"] += 1
+                (IMPORT["failed"] if err else IMPORT["added"]).append(
+                    {"title": e["title"] or e["url"], "url": e["site"] or e["url"], **({"error": err} if err else {})})
+        with STORE.lock:
+            IMPORT["running"] = False
     threading.Thread(target=work, daemon=True).start()
     return len(entries)
 
@@ -905,6 +999,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, {"html": f.read()})
             except (OSError, KeyError):
                 return self._send(404, {"error": "no content stored for this post"})
+        if p == "/api/import":
+            with STORE.lock:
+                return self._send(200, IMPORT)
         if p == "/api/opml":
             return self._send(200, ctype="text/x-opml; charset=utf-8", body=to_opml().encode("utf-8"),
                               headers={"Content-Disposition": 'attachment; filename="subscriptions.opml"'})
@@ -921,6 +1018,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"feed": f, "existed": existed})
             if p == "/api/refresh":
                 n = refresh_all()
+                backfill_descriptions()
                 return self._send(200, {"new": n})
             if p == "/api/opml":
                 return self._send(200, {"queued": import_opml(str(body.get("text", "")))})
@@ -940,6 +1038,8 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         if body.get("level") in LEVELS:
                             f["level"] = body["level"]
+                        if isinstance(body.get("note"), str):
+                            f["note"] = body["note"].strip()[:1000]
                         if isinstance(body.get("title"), str) and body["title"].strip():
                             f["title"], f["customTitle"] = body["title"].strip()[:200], True
                     STORE.save()

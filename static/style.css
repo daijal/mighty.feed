@@ -285,3 +285,37 @@ article.fr-article .footnotes { font-size: .95rem; color: var(--ink-2); border-t
   .fr-actions { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---------- votes & favourites ---------- */
+:root { --star: #c48a16; --down: #a5532f; }
+@media (prefers-color-scheme: dark) { :root { --star: #e8b84e; --down: #e19a78; } }
+.fr-rate { display: inline-grid; place-items: center; }
+.fr-rate svg { fill: none; stroke: currentColor; stroke-width: 1.35; overflow: visible; }
+.fr-rate.on svg { fill: currentColor; }
+.fr-rate.up.on { color: var(--accent); background: var(--accent-soft); }
+.fr-rate.down.on { color: var(--down); background: color-mix(in srgb, var(--down) 14%, transparent); }
+.fr-rate.star.on { color: var(--star); background: color-mix(in srgb, var(--star) 14%, transparent); }
+.fr-rate.star:hover { color: var(--star); }
+.fr-end-sep { width: 1px; height: 1.2rem; background: var(--line); margin: 0 .4rem; }
+.fr-empty-mark svg { width: 2rem; height: 2rem; fill: none; stroke: currentColor; stroke-width: 1; }
+
+/* ---------- what a blog is about ---------- */
+.fr-about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  font-family: var(--serif); font-size: .95rem; line-height: 1.45; color: var(--ink-2); margin: -.35rem 0 .9rem; }
+.fr-blogrow .fr-about { margin: .15rem 0 .1rem; font-size: .9rem; -webkit-line-clamp: 3; }
+.fr-about.big { -webkit-line-clamp: unset; font-size: 1.02rem; margin: .1rem 0 .4rem; }
+.fr-blog-latest { color: var(--muted); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-cats { display: flex; flex-wrap: wrap; gap: .25rem; margin: .3rem 0 0; }
+.fr-chip.cat { font-weight: 500; background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.fr-blogrow { align-items: flex-start; }
+.fr-blogrow .fr-av, .fr-blogrow .fr-when, .fr-blogrow .fr-chip:not(.cat) { margin-top: .2rem; }
+.fr-note { margin: .3rem 0 .2rem; font-size: .92rem; }
+.fr-note p { margin: 0 0 .3rem; color: var(--ink-2); font-family: var(--serif); font-size: 1rem; }
+.fr-note-label { font-family: var(--sans); font-size: .72rem; font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); margin-right: .3rem; }
+.fr-note textarea { width: 100%; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font: inherit; color: inherit; resize: vertical; }
+.fr-note textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* ---------- import report ---------- */
+.fr-import-card { padding: .8rem 1.1rem; margin: .6rem 0 1rem; }
+.fr-failed { margin: .3rem 0 0; padding-left: 1.2rem; font-size: .9rem; }
+.fr-failed li { margin: .2rem 0; }

@@ -69,6 +69,15 @@ class Summaries(unittest.TestCase):
         self.assertEqual(reader.clip("A fine opening sentence. The post X appeared first on Y."), "A fine opening sentence.")
 
 
+class BlogDescriptions(unittest.TestCase):
+    def test_prefers_longest_meta_description_and_drops_placeholders(self):
+        body = (b'<html><head><meta name="description" content="Short one here.">'
+                b'<meta property="og:description" content="A longer description of what this blog is about, with detail."></head></html>')
+        self.assertEqual(reader.page_description(body), "A longer description of what this blog is about, with detail.")
+        self.assertEqual(reader.page_description(b'<meta name="description" content="Just another WordPress site">'), "")
+        self.assertEqual(reader.page_description(b"<html><body>no meta</body></html>"), "")
+
+
 class Sanitize(unittest.TestCase):
     def test_removes_scripts_handlers_and_js_urls(self):
         out, text = reader.sanitize('<p onclick="x()">a<script>bad()</script><a href="javascript:x">l</a>'
