@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // MightyFeed — client. See DESIGN.md for the reasoning behind each choice.
 // No build step, no dependencies. All state comes from the local server.
 
