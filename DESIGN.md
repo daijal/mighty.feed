@@ -5,6 +5,10 @@ Source: dynomight, *Feed readers have colossal screaming design issues*, Dec 202
 else is my interpretation: first-pass calls made overnight without you, meant to be
 argued with.
 
+## Visual design update (Dec 15)
+
+Dark, terminal-flavoured look from the user's mockup: monospace chrome, serif headlines, one purple accent, logo in the top bar, a sidebar listing subscriptions (no counts). Tabs renamed: Home → Today, Chef's choice → Side Quest. The mockup's "3 new" per blog was left out on purpose (1st law). Light mode was dropped for now.
+
 ## The six laws → what the app does
 
 | Law (from the post) | Implementation | Trade-off I accepted |

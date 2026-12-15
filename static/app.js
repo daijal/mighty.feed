@@ -303,10 +303,11 @@ function postItem(p, opts = {}) {
   const why = explain ? hiddenWhy(p, { ignoreLevel: true }) : null;
   const r = S.user.reads[p.id];
   const cls = ['fr-item', 'fr-' + variant];
+  if (opts.first) cls.push('first');
   if (r?.opened) cls.push('seen');
   if (fade) cls.push('old');
   if (why) cls.push('fr-hidden');
-  const img = variant === 'compact' ? null : thumb(p, variant === 'lead' ? 'lg' : variant === 'mini' ? 'sm' : 'md');
+  const img = (variant === 'compact' || variant === 'stack') ? null : thumb(p, variant === 'lead' ? 'lg' : variant === 'mini' ? 'sm' : 'md');
   if (img) cls.push('has-img');
   const el = h(variant === 'compact' ? 'li' : 'article', { class: cls.join(' ') });
   const rerender = () => el.replaceWith(postItem(p, opts));
@@ -316,7 +317,7 @@ function postItem(p, opts = {}) {
     showBlog && variant !== 'lead' ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null,
     h('span', {}, ago(p.date)), h('span', {}, minutes(p.words)), progressNote(p),
     why ? h('span', { class: 'fr-why' }, why) : null,
-    h('span', { class: 'fr-rates' }, saveButton(p, rerender), ...rateButtons(p, rerender)));
+    h('span', { class: 'fr-rates' }, saveButton(p, rerender), h('i', { class: 'fr-vsep', 'aria-hidden': 'true' }), ...rateButtons(p, rerender)));
   if (variant === 'compact') { el.append(title, meta); return el; }
   const sum = p.summary || p.excerpt || '';
   el.append(h('div', { class: 'fr-item-text' }, variant === 'lead' ? blogLine : null, title, sum ? h('p', { class: 'fr-sum' }, sum) : null, meta));
@@ -325,8 +326,26 @@ function postItem(p, opts = {}) {
 }
 
 // ---------- views ----------
+// Sidebar: your blogs, newest first, pinned on top. Just links; no counts.
+function renderSide() {
+  const side = document.getElementById('fr-side');
+  if (!side) return;
+  const latest = fid => (byFeed.get(fid) || [])[0]?.date || 0;
+  const feeds = Object.values(S.feeds).sort((a, b) =>
+    ((levelOf(b.id) === 'pin') - (levelOf(a.id) === 'pin')) || (latest(b.id) - latest(a.id)) || a.title.localeCompare(b.title));
+  const shown = feeds.slice(0, 9);
+  fill(side,
+    h('div', { class: 'fr-side-head' }, h('h2', {}, 'Subscriptions'),
+      h('a', { class: 'fr-side-add', href: '#/subs', title: 'Add a blog', 'aria-label': 'Add a blog' }, '+')),
+    h('ul', { class: 'fr-side-list' }, shown.map(f => h('li', {},
+      h('a', { href: '#/feed/' + f.id, class: location.hash === '#/feed/' + f.id ? 'on' : '' },
+        h('i', { class: 'fr-dot', style: `--h:${hue(f.title)}`, 'aria-hidden': 'true' }), feedTitle(f.id))))),
+    feeds.length ? h('a', { class: 'fr-side-all', href: '#/blogs' }, `Show all (${feeds.length}) →`) : null,
+    h('footer', { class: 'fr-side-foot' }, h('div', {}, 'independent feed reader'),
+      h('a', { href: 'https://github.com/daijal/mightyfeed', target: '_blank', rel: 'noopener noreferrer' }, 'Source ↗')));
+}
 function setNav(view) {
-  for (const a of document.querySelectorAll('.fr-nav a')) a.classList.toggle('on', a.dataset.view === view);
+  for (const a of document.querySelectorAll('a[data-view]')) a.classList.toggle('on', a.dataset.view === view);
 }
 function emptyState() {
   return h('div', { class: 'fr-empty' }, h('div', { class: 'fr-empty-mark', 'aria-hidden': 'true' }, '❦'),
@@ -367,13 +386,17 @@ function viewHome() {
           avatar(fid),
           h('div', { class: 'fr-blog-id' },
             h('a', { class: 'fr-blog-name', href: '#/feed/' + fid }, feedTitle(fid)),
-            !cards && f.subtitle ? h('span', { class: 'fr-blog-sub' }, f.subtitle) : null),
+            cards ? (aboutOf(fid) ? h('span', { class: 'fr-about' }, aboutOf(fid)) : null)
+                  : (f.subtitle ? h('span', { class: 'fr-blog-sub' }, f.subtitle) : null)),
           pinnedTop ? h('span', { class: 'fr-chip accent', title: 'Pinned: stays on top until you finish its recent posts' }, 'Pinned') : null,
           h('span', { class: 'fr-when' }, ago(vis[0].date))),
-        cards && aboutOf(fid) ? h('p', { class: 'fr-about' }, aboutOf(fid)) : null,
         cards
-          ? [postItem(vis[0], { variant: 'lead', fade: isOld(vis[0]) }),
-             vis.length > 1 ? h('div', { class: 'fr-more' }, vis.slice(1).map(p => postItem(p, { variant: 'mini', fade: isOld(p) }))) : null]
+          ? (() => {
+              const pic = vis.find(p => p.image);
+              return h('div', { class: 'fr-blog-body' + (pic ? ' has-pic' : '') },
+                h('div', { class: 'fr-stack' }, vis.map((p, i) => postItem(p, { variant: 'stack', fade: isOld(p), first: i === 0 }))),
+                pic ? thumb(pic, 'side') : null);
+            })()
           : h('ul', { class: 'fr-compact-list' }, vis.map(p => postItem(p, { variant: 'compact', fade: isOld(p) }))));
     }),
   );
@@ -426,7 +449,7 @@ function viewBlogs(query = '') {
   input.focus();
 }
 
-// Chef's choice: not comprehensive. A few recent things the model thinks you
+// Side Quest (called Chef's choice in the design notes): not comprehensive. A few recent things the model thinks you
 // shouldn't miss, at most two per blog.
 function viewChef() {
   setNav('chef');
@@ -439,7 +462,7 @@ function viewChef() {
   const perFeed = {}, picks = [];
   for (const x of cands) { if ((perFeed[x.p.feed] = (perFeed[x.p.feed] || 0) + 1) <= 2) picks.push(x); if (picks.length >= 7) break; }
   fill(main, 
-    pageHead("Chef's choice", 'A few recent posts you probably shouldn’t miss. Not everything, on purpose.'),
+    pageHead('Side Quest', 'A few recent posts you probably shouldn’t miss. Not everything, on purpose.'),
     trained < 5 ? h('div', { class: 'fr-banner' }, 'The chef doesn’t know you yet. Read a few posts, or vote with the ↑ / ↓ arrows next to titles, and suggestions will show up here.') : null,
     picks.length ? h('div', { class: 'fr-grid' }, picks.map(({ p }) => h('div', { class: 'fr-card' }, postItem(p, { variant: 'lead', showBlog: true }))))
       : trained >= 5 ? h('p', { class: 'fr-empty' }, 'Nothing stands out right now. That’s fine.') : null,
@@ -661,7 +684,7 @@ function viewSettings() {
     pageHead('Settings'),
     h('div', { class: 'fr-field' }, h('strong', {}, 'Home layout '), layout),
     h('label', { class: 'fr-field' }, h('strong', {}, 'What should “you’ll probably like this” mean?'),
-      h('p', { class: 'fr-sub' }, 'This only affects Picky blogs, rarely-read Normal blogs, Chef’s choice and the “maybe this” hints. Nothing is ever reordered on Home by it.'),
+      h('p', { class: 'fr-sub' }, 'This only affects Picky blogs, rarely-read Normal blogs, Side Quest and the “maybe this” hints. Nothing is ever reordered on Home by it.'),
       slider, h('div', { class: 'fr-ends' }, h('span', {}, '← What I actually read'), h('span', {}, 'What I say I want (my votes) →'))),
     h('p', { class: 'fr-sub' }, `The reader has learned from ${nread} post${nread === 1 ? '' : 's'} you opened and ${nr} vote${nr === 1 ? '' : 's'}.`,
       nr ? h('button', { class: 'fr-btn link', onclick: () => { if (confirm('Forget all your up/down votes?')) { for (const k of Object.keys(S.user.ratings)) patchUser(['ratings', k], null); model = train(); viewSettings(); } } }, ' Forget votes') : null),
@@ -896,6 +919,7 @@ function route() {
   const [, view, arg] = path.split('/');
   if (path !== lastRoute && !path.startsWith('/post/')) scrollTo(0, 0);
   lastRoute = path;
+  queueMicrotask(renderSide);
   switch (view) {
     case 'blogs': return viewBlogs(params.get('q') || '');
     case 'chef': return viewChef();
