@@ -24,6 +24,14 @@ const qs = (s, el = document) => el.querySelector(s);
 // replaceChildren() would turn null into the text "null"; skip empty values instead.
 const fill = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter(k => k != null && k !== false && k !== ''));
 
+// Hand the user a text file. A host page can replace this (the demo shows a
+// copy box instead, because its sandbox blocks downloads).
+function offerFile(name, text, type = 'text/plain') {
+  if (window.MF_OFFER_FILE) return window.MF_OFFER_FILE(name, text);
+  const a = h('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
 // ---------- server ----------
 async function api(method, path, body) {
   const r = await fetch(path, {
@@ -451,8 +459,7 @@ function viewSaved() {
       lines.push(`- [${p.title.replace(/[\[\]]/g, '')}](${p.link || ''}) — ${feedTitle(p.feed, p.id)}, ${new Date(p.date * 1000).toISOString().slice(0, 10)}`);
       if (p.summary) lines.push(`  ${p.summary}`);
     }
-    const a = h('a', { href: URL.createObjectURL(new Blob([lines.join('\n') + '\n'], { type: 'text/markdown' })), download: 'saved-posts.md' });
-    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    offerFile('saved-posts.md', lines.join('\n') + '\n', 'text/markdown');
   };
   fill(main,
     pageHead('Saved', 'Posts you starred. They stay here, and stay stored, until you un-star them.'),
