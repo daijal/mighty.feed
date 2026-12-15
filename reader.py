@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 """
 MightyFeed: a small, local feed reader built around the design "laws" in
 dynomight's "Feed readers have colossal screaming design issues"

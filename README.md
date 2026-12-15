@@ -108,6 +108,5 @@ axe-core in both themes; not yet tested with a real screen reader. Reports welco
 
 ## Licence
 
-MightyFeed is free software under the [GNU Affero General Public License v3.0 or later](LICENSE).
-You may use, study, change and share it. If you share a changed version, including by running it
-as a service other people use over a network, you must offer them its source code under the same licence.
+MightyFeed is free software under the [MIT License](LICENSE). You may use, copy, change
+and share it, including in other projects, as long as you keep the copyright and licence notice.
