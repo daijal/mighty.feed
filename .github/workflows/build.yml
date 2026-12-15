@@ -1,5 +1,5 @@
 # Builds the Android app and the Windows .exe.
-# - On every pull request: runs the tests and builds test copies (the .apk uses a
+# - On every pull request and change to main: runs the checks and tests and builds test copies (the .apk uses a
 #   temporary debug key), downloadable from the run's page for 14 days.
 # - On a version tag (v1.2.3): builds the signed .apk and the .exe and publishes them
 #   together as a GitHub *pre-release*. After testing, untick "Set as a pre-release".
@@ -8,6 +8,7 @@ name: Build
 on:
   pull_request:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
 
@@ -23,10 +24,13 @@ env:
 
 jobs:
   test:
+    name: Tests and checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
+      - name: Python static checks (ruff)
+        run: pipx run ruff==0.17.7 check .
       - name: Computer version tests
         run: python3 -m unittest -v test_reader
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -35,6 +39,7 @@ jobs:
         working-directory: android-app
         run: |
           npm ci
+          npm run lint
           node build-www.mjs
           CHROME_PATH="$(command -v google-chrome || command -v chromium)" node test/run-tests.mjs
 

@@ -1,5 +1,8 @@
 # MightyFeed
 
+[![Build](https://github.com/daijal/mighty.feed/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/daijal/mighty.feed/actions/workflows/build.yml)
+[![CodeQL](https://github.com/daijal/mighty.feed/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/daijal/mighty.feed/actions/workflows/codeql.yml)
+
 A small, local feed reader that tries to follow the six "laws" in dynomight's
 [*Feed readers have colossal screaming design issues*](https://dynomight.net/feed-readers/)
 (Dec 2026). It has no unread counts, no default firehose, and no ranking you
@@ -93,7 +96,8 @@ phone, run it on an always-on computer and reach it through something private li
 
 Options: `--port 8765`, `--data <folder>`, `--host 127.0.0.1`, `--no-browser`, `--no-refresh`, `--no-seed`.
 Tests: `python3 -m unittest test_reader` (computer version) and `cd android-app && npm ci && npm test`
-(the app's feed engine and storage, in Chrome). How releases are made: [RELEASING.md](RELEASING.md).
+(the app's feed engine and storage, in Chrome). Static checks: `ruff check .` (Python) and `npm run lint`
+in `android-app` (JavaScript). GitHub runs all of these, plus its CodeQL security scan, on every change. How releases are made: [RELEASING.md](RELEASING.md).
 Security problems: see [SECURITY.md](SECURITY.md).
 
 ## What's where

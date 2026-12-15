@@ -335,7 +335,7 @@ function parseJsonFeed(body) {
 
 // Return {title, site, subtitle, icon, items} or null if `body` (a string) is not a feed.
 export function parseFeed(body) {
-  body = String(body ?? '').replace(/^[﻿ \t\r\n]+/, '');
+  body = String(body ?? '').replace(/^[\ufeff \t\r\n]+/, '');
   if (body.startsWith('{')) return parseJsonFeed(body);
   if (!body.startsWith('<')) return null;
   const parse = s => {

@@ -34,7 +34,7 @@ for (const page of ['engine.html', 'device.html']) {
   p.on('pageerror', e => errors.push(String(e)));
   p.on('dialog', d => d.accept());
   await p.goto(`${base}/test/${page}`);
-  const results = await p.waitForFunction(() => window.TEST_RESULTS, null, { timeout: 60000 }).then(h => h.jsonValue());
+  const results = await p.waitForFunction(() => globalThis.TEST_RESULTS, null, { timeout: 60000 }).then(h => h.jsonValue());
   for (const r of results) {
     console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${page.replace('.html', '')}: ${r.name}${r.ok ? '' : '\n     ' + r.error}`);
     if (!r.ok) failed++;

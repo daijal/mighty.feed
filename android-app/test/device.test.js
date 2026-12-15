@@ -3,7 +3,6 @@
 // MF_TEST_HTTP stands in for the phone's native HTTP.
 import { test, eq, ok, run } from './harness.js';
 
-const b64 = s => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
 const rss = (title, items) => `<?xml version="1.0"?><rss version="2.0"><channel><title>${title}</title><link>https://a.example/</link>
   <description>A blog about testing things carefully</description>
   ${items.map(([t, d, body]) => `<item><title>${t}</title><link>https://a.example/${encodeURIComponent(t)}</link><guid>${t}</guid>

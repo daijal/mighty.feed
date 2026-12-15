@@ -601,7 +601,7 @@ function viewSaved(params) {
   const exportMd = () => {
     const lines = [later ? '# Read later' : '# Saved posts', '', `Exported from MightyFeed on ${new Date().toISOString().slice(0, 10)}.`, ''];
     for (const p of posts) {
-      lines.push(`- [${p.title.replace(/[\[\]]/g, '')}](${p.link || ''}) — ${feedTitle(p.feed, p.id)}, ${new Date(p.date * 1000).toISOString().slice(0, 10)}`);
+      lines.push(`- [${p.title.replace(/[[\]]/g, '')}](${p.link || ''}) — ${feedTitle(p.feed, p.id)}, ${new Date(p.date * 1000).toISOString().slice(0, 10)}`);
       if (p.summary) lines.push(`  ${p.summary}`);
     }
     offerFile(later ? 'read-later.md' : 'saved-posts.md', lines.join('\n') + '\n', 'text/markdown');
