@@ -1,0 +1,15 @@
+{
+  "appId": "io.github.daijal.mightyfeed",
+  "appName": "MightyFeed",
+  "webDir": "www",
+  "backgroundColor": "#07060a",
+  "loggingBehavior": "none",
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "CapacitorHttp": { "enabled": false },
+    "SystemBars": { "style": "DARK", "insetsHandling": "native" }
+  }
+}

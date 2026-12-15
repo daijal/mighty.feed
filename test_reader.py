@@ -1,4 +1,7 @@
 """Offline tests for parsing and sanitising.  Run:  python3 -m unittest test_reader"""
+import json
+import os
+import tempfile
 import unittest
 
 import reader
@@ -64,9 +67,17 @@ class Summaries(unittest.TestCase):
         self.assertLessEqual(len(summary), 261)
         self.assertTrue(summary.endswith((".", "…")))
 
+    def test_crafted_summary_is_fast(self):
+        import time
+        t = time.time()
+        for junk in ("continue reading " * 40, "read more" * 40 + "!", "the post  appeared first on " * 40 + "x"):
+            reader.clip("A sentence. " + junk)
+        self.assertLess(time.time() - t, 1.0)
+
     def test_trailing_wordpress_junk_removed(self):
         self.assertEqual(reader.clip("A fine opening sentence that says something. [&hellip;]"), "A fine opening sentence that says something.")
         self.assertEqual(reader.clip("A fine opening sentence. The post X appeared first on Y."), "A fine opening sentence.")
+        self.assertEqual(reader.clip("A fine opening sentence. [&hellip;] Continue reading →"), "A fine opening sentence.")
 
 
 class BlogDescriptions(unittest.TestCase):
@@ -102,10 +113,97 @@ class Sanitize(unittest.TestCase):
         self.assertIn('href="https://s/b"', out)
         self.assertIn('href="#x"', out)  # absolute link to this same post becomes a footnote link
 
+    def test_sanitising_twice_changes_nothing(self):
+        once, _ = reader.sanitize('<p>a</p><table><tr><td>1</td></tr></table><div class="x">b</div>', "https://s/")
+        self.assertEqual(reader.sanitize(once, "https://s/")[0], once)
+
+    def test_img_name_dropped(self):
+        out, _ = reader.sanitize('<img name="querySelector" src="https://s/a.png"><a name="fn1">x</a>', "https://s/")
+        self.assertNotIn('name="querySelector"', out)
+        self.assertIn('name="fn1"', out)
+
     def test_iframe_becomes_link(self):
         out, _ = reader.sanitize('<iframe src="https://video.example/e/1"></iframe>', "https://s/")
         self.assertIn('href="https://video.example/e/1"', out)
         self.assertNotIn("<iframe", out)
+
+
+class Opml(unittest.TestCase):
+    def test_reads_what_export_writes(self):
+        text = ('<?xml version="1.0"?><opml version="2.0"><body><outline text="Group"><outline type="rss" '
+                'text="A &amp; B" xmlUrl="https://a.example/feed" htmlUrl="https://a.example/" description="My &quot;note&quot;" '
+                'category="x,/y/" mightyfeedLevel="pin"/></outline><outline text="no feed"/></body></opml>')
+        [e] = reader.parse_opml(text)
+        self.assertEqual((e["title"], e["url"], e["site"], e["note"], e["categories"], e["level"]),
+                         ("A & B", "https://a.example/feed", "https://a.example/", 'My "note"', ["x", "y"], "pin"))
+
+    def test_entities_are_not_expanded(self):
+        bomb = ('<?xml version="1.0"?><!DOCTYPE o [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;">]>'
+                '<opml><body><outline xmlUrl="https://x/&b;" text="&b;"/></body></opml>')
+        [e] = reader.parse_opml(bomb)
+        self.assertLess(len(e["url"]), 50)
+
+    def test_not_opml(self):
+        with self.assertRaises(ValueError):
+            reader.parse_opml("<html><body>hello</body></html>")
+
+
+class Fetching(unittest.TestCase):
+    def test_only_web_addresses(self):
+        for url in ("file:///etc/passwd", "ftp://example.com/feed", "data:text/plain,hi"):
+            with self.assertRaises(ValueError):
+                reader.fetch(url)
+
+    def test_xml_bomb_is_refused(self):
+        bomb = (b'<?xml version="1.0"?><!DOCTYPE r [<!ENTITY a "aaaaaaaaaa">'
+                + b"".join(b'<!ENTITY %c "%s">' % (98 + i, (b"&%c;" % (97 + i)) * 10) for i in range(8))
+                + b']><rss version="2.0"><channel><title>&i;</title></channel></rss>')
+        self.assertIsNone(reader.parse_feed(bomb))  # expat refuses the expansion
+
+    def test_external_entities_not_loaded(self):
+        feed = (b'<?xml version="1.0"?><!DOCTYPE r [<!ENTITY x SYSTEM "file:///etc/passwd">]>'
+                b'<rss version="2.0"><channel><title>t&x;</title></channel></rss>')
+        p = reader.parse_feed(feed)
+        self.assertTrue(p is None or "root:" not in p["title"])
+
+
+class BackupRestore(unittest.TestCase):
+    def test_round_trip_and_hostile_backup(self):
+        with tempfile.TemporaryDirectory() as d1, tempfile.TemporaryDirectory() as d2:
+            a = reader.Store(d1)
+            a.d["feeds"]["abcdef012345"] = {"id": "abcdef012345", "url": "https://a.example/feed", "title": "A", "level": "pin"}
+            a.d["posts"]["0123456789abcdef"] = {"id": "0123456789abcdef", "feed": "abcdef012345", "title": "T",
+                                                "link": "https://a.example/1", "date": 1.0, "words": 3}
+            a.d["user"]["saved"]["0123456789abcdef"] = {"at": 1}
+            with open(a.content_path("0123456789abcdef"), "w") as f:
+                f.write("<p>kept</p>")
+            backup = json.loads(json.dumps(a.backup()))
+            b = reader.Store(d2)
+            self.assertEqual(b.restore(backup), 1)
+            self.assertEqual(b.d["feeds"]["abcdef012345"]["level"], "pin")
+            self.assertIn("0123456789abcdef", b.d["user"]["saved"])
+            with open(b.content_path("0123456789abcdef")) as f:
+                self.assertEqual(f.read(), "<p>kept</p>")
+            # A hand-made file: scripts, javascript: links, path tricks, unknown keys.
+            evil = {"format": "mightyfeed-backup", "version": 1, "state": {
+                "feeds": {"abcdef012345": {"url": "https://x/", "site": "javascript:alert(1)", "level": "root"},
+                          "../../etc": {"url": "https://x/"}},
+                "posts": {"0123456789abcdef": {"feed": "abcdef012345", "title": "x", "link": "javascript:alert(1)", "date": 1},
+                          "../../../passwd0": {"feed": "abcdef012345"}},
+                "user": {"prefs": {}, "evil": 1}},
+                "content": {"0123456789abcdef": '<img src=x onerror="alert(1)"><script>alert(2)</script><p>ok</p>'}}
+            b.restore(evil)
+            self.assertEqual(list(b.d["feeds"]), ["abcdef012345"])
+            self.assertEqual((b.d["feeds"]["abcdef012345"]["site"], b.d["feeds"]["abcdef012345"]["level"]), ("", "normal"))
+            self.assertEqual((list(b.d["posts"]), b.d["posts"]["0123456789abcdef"]["link"]), (["0123456789abcdef"], ""))
+            self.assertNotIn("evil", b.d["user"])
+            with open(b.content_path("0123456789abcdef")) as f:
+                html = f.read()
+            self.assertNotIn("onerror", html)
+            self.assertNotIn("script", html)
+            self.assertEqual(sorted(os.listdir(os.path.join(d2, "content"))), ["0123456789abcdef.html"])
+            with self.assertRaises(ValueError):
+                b.restore({"format": "something else"})
 
 
 if __name__ == "__main__":

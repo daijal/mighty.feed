@@ -1,0 +1,4 @@
+# Python static checks (ruff): real errors, undefined names, likely bugs.
+target-version = "py39"
+[lint]
+select = ["E9", "F", "B"]

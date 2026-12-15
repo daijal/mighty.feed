@@ -1,0 +1,530 @@
+// SPDX-License-Identifier: MIT
+// MightyFeed "device mode": the Android app's data layer. It answers the same
+// /api/* requests as reader.py, but on the phone: feeds are fetched with
+// Capacitor's native HTTP (no browser CORS limits), and everything is stored in
+// IndexedDB inside the app. Loaded before app.js, which picks up window.MF_BACKEND.
+import * as E from './engine.js';
+import { VERSION } from './build-info.js';
+
+const KEEP_PER_FEED = 300;
+const MAX_BYTES = 15 * 1024 * 1024;
+const LEVELS = ['pin', 'normal', 'picky', 'bookmark'];
+const REPO = 'daijal/mighty.feed';
+const DEFAULT_USER = {
+  prefs: { perBlog: 3, slider: 0.5, refreshMinutes: 60, layout: 'cards' },
+  rules: [], ratings: {}, reads: {}, buckets: {}, dismissed: {}, saved: {}, later: {},
+};
+const USER_KEYS = new Set(Object.keys(DEFAULT_USER));
+const clone = o => structuredClone(o);
+const now = () => Date.now() / 1000;
+const isHttp = u => /^https?:\/\//i.test(String(u || ''));
+
+// ---------------------------------------------------------------- native bridge
+const cap = window.capacitorExports;
+const Native = cap?.registerPlugin ? cap.registerPlugin('MightyFeed') : null;
+const NativeHttp = cap?.CapacitorHttp;
+export const isApp = !!(window.Capacitor?.isNativePlatform?.());
+
+// ---------------------------------------------------------------- storage (IndexedDB)
+let dbp = null;
+function db() {
+  return dbp ??= new Promise((resolve, reject) => {
+    const req = indexedDB.open('mightyfeed', 1);
+    req.onupgradeneeded = () => { req.result.createObjectStore('state'); req.result.createObjectStore('content'); };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function tx(store, mode, fn) {
+  const d = await db();
+  return new Promise((resolve, reject) => {
+    const t = d.transaction(store, mode);
+    let result;
+    Promise.resolve(fn(t.objectStore(store), t)).then(r => { result = r; });
+    t.oncomplete = () => resolve(result);
+    t.onerror = t.onabort = () => reject(t.error || new Error('storage error'));
+  });
+}
+const req = r => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+const getContent = pid => tx('content', 'readonly', s => req(s.get(pid)));
+
+// The whole state lives in memory (D) and is written back in parts: the user's
+// clicks only rewrite "user"; fetching rewrites "feeds" and "posts".
+let D = null;
+let writing = Promise.resolve();
+const dirty = new Set();
+let saveTimer = null;
+function save(...parts) {
+  for (const p of parts) dirty.add(p);
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flush, 300);
+}
+function flush() {
+  clearTimeout(saveTimer);
+  if (!dirty.size) return writing;
+  const parts = [...dirty]; dirty.clear();
+  const snapshot = Object.fromEntries(parts.map(p => [p, D[p]]));
+  writing = writing.then(() => tx('state', 'readwrite', s => { for (const [k, v] of Object.entries(snapshot)) s.put(v, k); }))
+    .catch(e => console.error('save failed', e));
+  return writing;
+}
+addEventListener('pagehide', flush);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+
+async function loadState() {
+  const [feeds, posts, user, meta] = await tx('state', 'readonly', s =>
+    Promise.all(['feeds', 'posts', 'user', 'meta'].map(k => req(s.get(k)))));
+  const firstRun = !feeds;
+  D = { version: 1, feeds: feeds || {}, posts: posts || {}, user: user || {}, meta: meta || {} };
+  for (const [k, v] of Object.entries(DEFAULT_USER)) if (!(k in D.user)) D.user[k] = clone(v);
+  for (const [k, v] of Object.entries(DEFAULT_USER.prefs)) if (!(k in D.user.prefs)) D.user.prefs[k] = v;
+  if (firstRun) save('feeds', 'posts', 'user', 'meta');
+  return firstRun;
+}
+
+// ---------------------------------------------------------------- network
+function header(headers, name) {
+  for (const [k, v] of Object.entries(headers || {})) if (k && k.toLowerCase() === name) return v;
+  return null;
+}
+function decode(bytes, contentType) {
+  let cs = /charset=["']?([\w-]+)/i.exec(contentType || '')?.[1];
+  if (!cs) {
+    const head = new TextDecoder('latin1').decode(bytes.subarray(0, 1024));
+    cs = /^<\?xml[^>]*encoding=["']([\w-]+)/i.exec(head)?.[1] || /<meta[^>]+charset=["']?([\w-]+)/i.exec(head)?.[1];
+  }
+  try { return new TextDecoder(cs || 'utf-8').decode(bytes); } catch { return new TextDecoder('utf-8').decode(bytes); }
+}
+function b64bytes(b64) {
+  const bin = atob(b64 || '');
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+// One GET through the phone's own network stack. Redirects are followed here so
+// that http→https hops work too.
+async function httpGet(url, { etag, modified, accept } = {}) {
+  const headers = {
+    'User-Agent': `MightyFeed/${VERSION} (Android feed reader; +https://github.com/${REPO})`,
+    Accept: accept || 'application/atom+xml, application/rss+xml, application/feed+json, application/xml;q=0.9, text/xml;q=0.9, text/html;q=0.8, */*;q=0.5',
+  };
+  if (etag) headers['If-None-Match'] = etag;
+  if (modified) headers['If-Modified-Since'] = modified;
+  for (let hop = 0; hop < 6; hop++) {
+    if (!isHttp(url)) throw new Error('only web addresses (http/https) can be fetched');
+    const r = window.MF_TEST_HTTP
+      ? await window.MF_TEST_HTTP(url, headers)
+      : await NativeHttp.request({ url, method: 'GET', headers, responseType: 'arraybuffer', disableRedirects: true,
+          connectTimeout: 20000, readTimeout: 25000 });
+    const status = r.status;
+    if ([301, 302, 303, 307, 308].includes(status) && header(r.headers, 'location')) {
+      url = new URL(header(r.headers, 'location'), url).href;
+      continue;
+    }
+    if (status === 304) return { status, url };
+    // The native layer hands back error pages and JSON replies as text or parsed
+    // JSON, and everything else as base64 bytes (decoded here with the right charset).
+    const ct = header(r.headers, 'content-type') || '';
+    let body;
+    if (typeof r.data !== 'string') body = JSON.stringify(r.data ?? '');
+    else if (r.error || ct.includes('application/json')) body = r.data;
+    else body = decode(b64bytes(r.data), ct);
+    if (body.length > MAX_BYTES) throw new Error('response too large');
+    if (status >= 400) throw new Error(`the site answered ${status}`);
+    return { status, body, url, etag: header(r.headers, 'etag'), modified: header(r.headers, 'last-modified') };
+  }
+  throw new Error('too many redirects');
+}
+
+// ---------------------------------------------------------------- feeds
+async function siteDescription(site, feedUrl) {
+  let target = site;
+  if (!target) { try { target = new URL('/', feedUrl).href; } catch { return ''; } }
+  if (!isHttp(target)) return '';
+  try { return E.pageDescription((await httpGet(target, { accept: 'text/html' })).body); } catch { return ''; }
+}
+
+async function merge(fid, parsed) {
+  const t = now();
+  const feed = D.feeds[fid];
+  const baseSite = (isHttp(parsed.site) && parsed.site) || feed.site || feed.url;
+  const fresh = [], contents = [];
+  for (const it of parsed.items) {
+    const key = it.guid || it.link || it.title;
+    if (!key) continue;
+    const pid = await E.sha(fid + '|' + key, 16);
+    const link = E.safeUrl(it.link, baseSite);
+    const postBase = (isHttp(link) && link) || baseSite;
+    const { html, text, blocks, image: firstImg } = E.sanitize(it.html, postBase);
+    const image = E.safeUrl(it.image, postBase) || firstImg;
+    const old = D.posts[pid];
+    const post = {
+      id: pid, feed: fid, title: it.title || (text ? text.slice(0, 80) + '…' : '(untitled)'),
+      link: isHttp(link) ? link : '', date: it.date || old?.date || t,
+      seen: old?.seen || t, words: text ? text.split(/\s+/).length : 0,
+      excerpt: text.slice(0, 280), summary: E.makeSummary(it.summary, blocks, it.title),
+      image: isHttp(image) ? image : null, tags: it.tags.filter(Boolean).slice(0, 20), author: it.author,
+    };
+    if (post.date > t + 86400) post.date = t;  // future-dated posts would pin themselves to the top
+    D.posts[pid] = post;
+    contents.push([pid, html]);
+    if (!old) fresh.push(pid);
+  }
+  if (parsed.title && !feed.customTitle) feed.title = parsed.title;
+  if (isHttp(parsed.site)) feed.site = parsed.site;
+  if (parsed.subtitle) feed.subtitle = parsed.subtitle;
+  const icon = E.safeUrl(parsed.icon, baseSite);
+  if (isHttp(icon)) feed.icon = icon;
+  const dropped = prune(fid);
+  await tx('content', 'readwrite', s => { for (const [pid, html] of contents) s.put(html, pid); for (const pid of dropped) s.delete(pid); });
+  const dates = Object.values(D.posts).filter(p => p.feed === fid).map(p => p.date);
+  feed.lastPost = dates.length ? Math.max(...dates) : null;
+  save('feeds', 'posts');
+  return fresh;
+}
+
+// Keep the newest 300 posts per blog, plus anything you read, voted on, saved or put aside.
+function prune(fid) {
+  const u = D.user, dropped = [];
+  const mine = Object.values(D.posts).filter(p => p.feed === fid).sort((a, b) => b.date - a.date);
+  for (const p of mine.slice(KEEP_PER_FEED)) {
+    if (p.id in u.ratings || p.id in u.reads || p.id in u.saved || p.id in (u.later || {})) continue;
+    delete D.posts[p.id];
+    dropped.push(p.id);
+  }
+  return dropped;
+}
+
+async function removeFeed(fid) {
+  delete D.feeds[fid];
+  const keep = { ...D.user.saved, ...D.user.later };
+  const gone = Object.keys(D.posts).filter(pid => D.posts[pid].feed === fid && !(pid in keep));
+  for (const pid of gone) delete D.posts[pid];
+  await tx('content', 'readwrite', s => { for (const pid of gone) s.delete(pid); });
+  D.user.rules = D.user.rules.filter(r => r.feed !== fid);
+  delete D.user.buckets[fid];
+  save('feeds', 'posts', 'user');
+}
+
+async function subscribe(url, { title, note, categories, level } = {}) {
+  let { feedUrl, parsed, response: r, about } = await E.discover(url, u => httpGet(u));
+  if (about == null) about = await siteDescription(isHttp(parsed.site) ? parsed.site : '', feedUrl);
+  const fid = await E.sha(feedUrl, 12);
+  const existed = fid in D.feeds;
+  const f = D.feeds[fid] ??= {
+    id: fid, url: feedUrl, title: title || parsed.title || feedUrl,
+    site: isHttp(parsed.site) ? parsed.site : '', level: LEVELS.includes(level) ? level : 'normal', added: now(),
+  };
+  Object.assign(f, { lastFetch: now(), lastError: null, etag: r.etag || null, modified: r.modified || null });
+  if (about || !('siteDescription' in f)) f.siteDescription = about || '';
+  if (note && !f.note) f.note = E.clip(note, 1000);
+  if (categories?.length && !f.categories) f.categories = categories;
+  await merge(fid, parsed);
+  return { feed: clone(f), existed };
+}
+
+async function refreshFeed(fid) {
+  const f = D.feeds[fid];
+  if (!f) return 0;
+  let r, parsed = null;
+  try {
+    r = await httpGet(f.url, { etag: f.etag, modified: f.modified });
+    if (r.status !== 304) {
+      parsed = E.parseFeed(r.body);
+      if (!parsed) throw new Error('the address no longer returns a feed');
+    }
+  } catch (e) {
+    if (D.feeds[fid]) Object.assign(D.feeds[fid], { lastFetch: now(), lastError: String(e.message || e).slice(0, 200) });
+    save('feeds');
+    return 0;
+  }
+  if (!D.feeds[fid]) return 0;
+  Object.assign(D.feeds[fid], { lastFetch: now(), lastError: null });
+  save('feeds');
+  if (r.status === 304) return 0;
+  Object.assign(D.feeds[fid], { etag: r.etag || null, modified: r.modified || null });
+  return (await merge(fid, parsed)).length;
+}
+
+async function pool(items, n, fn) {
+  const results = [];
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (i < items.length) { const k = i++; results[k] = await fn(items[k]); }
+  }));
+  return results;
+}
+
+let refreshing = null;
+function refreshAll() {
+  return refreshing ??= (async () => {
+    try {
+      const n = (await pool(Object.keys(D.feeds), 6, refreshFeed)).reduce((a, b) => a + b, 0);
+      for (const f of Object.values(D.feeds)) {
+        if (!('siteDescription' in f)) f.siteDescription = await siteDescription(f.site, f.url);
+      }
+      D.meta.lastRefresh = Date.now();
+      save('feeds', 'meta');
+      await flush();
+      return n;
+    } finally { refreshing = null; }
+  })();
+}
+
+// ---------------------------------------------------------------- OPML import (runs in the background)
+const IMPORT = { running: false, total: 0, done: 0, added: [], failed: [] };
+function importOpml(text) {
+  const entries = E.parseOpml(text);
+  if (IMPORT.running) throw new Error('an import is already running; wait for it to finish');
+  Object.assign(IMPORT, { running: true, total: entries.length, done: 0, added: [], failed: [] });
+  (async () => {
+    for (const e of entries) {
+      let err = null;
+      for (const url of [...new Set([e.url, e.site].filter(Boolean))]) {  // feed address, then the blog's page
+        try {
+          await subscribe(url, { title: e.title, note: e.note, categories: e.categories, level: e.level });
+          err = null; break;
+        } catch (ex) { err = String(ex.message || ex).slice(0, 200); }
+      }
+      IMPORT.done++;
+      (err ? IMPORT.failed : IMPORT.added).push({ title: e.title || e.url, url: e.site || e.url, ...(err ? { error: err } : {}) });
+    }
+    IMPORT.running = false;
+    await flush();
+    updated();
+  })();
+  return entries.length;
+}
+
+// ---------------------------------------------------------------- backup / restore
+async function backup() {
+  const content = {};
+  await tx('content', 'readonly', s => new Promise((resolve, reject) => {
+    const c = s.openCursor();
+    c.onsuccess = () => { const cur = c.result; if (!cur) return resolve(); if (cur.key in D.posts) content[cur.key] = cur.value; cur.continue(); };
+    c.onerror = () => reject(c.error);
+  }));
+  return { format: 'mightyfeed-backup', version: 1, exported: new Date().toISOString().slice(0, 19) + 'Z',
+    app: `MightyFeed for Android ${VERSION}`, state: clone({ feeds: D.feeds, posts: D.posts, user: D.user }), content };
+}
+
+// The file may come from anywhere: check it and sanitise every stored post again.
+async function restore(data) {
+  if (!data || typeof data !== 'object' || data.format !== 'mightyfeed-backup') throw new Error('that file isn’t a MightyFeed backup');
+  if (+(data.version || 0) > 1) throw new Error('this backup comes from a newer MightyFeed; update the app first');
+  const st = data.state, obj = v => v && typeof v === 'object' && !Array.isArray(v);
+  if (!obj(st) || !['feeds', 'posts', 'user'].every(k => obj(st[k]))) throw new Error('the backup is incomplete');
+  const feeds = {}, posts = {};
+  for (const [fid, f] of Object.entries(st.feeds)) {
+    if (!/^[0-9a-f]{12}$/.test(fid) || !obj(f) || !isHttp(f.url)) continue;
+    f.id = fid;
+    f.level = LEVELS.includes(f.level) ? f.level : 'normal';
+    f.title = String(f.title || f.url);
+    for (const k of ['site', 'icon']) if (f[k] && !isHttp(f[k])) f[k] = '';
+    feeds[fid] = f;
+  }
+  for (const [pid, p] of Object.entries(st.posts)) {
+    if (!/^[0-9a-f]{16}$/.test(pid) || !obj(p)) continue;
+    p.id = pid;
+    p.title = String(p.title ?? '');
+    if (p.link && !isHttp(p.link)) p.link = '';
+    if (p.image && !isHttp(p.image)) p.image = null;
+    if (typeof p.date !== 'number') p.date = now();
+    posts[pid] = p;
+  }
+  const user = Object.fromEntries(Object.entries(st.user).filter(([k]) => USER_KEYS.has(k)));
+  for (const [k, v] of Object.entries(DEFAULT_USER)) if (!obj(user[k]) && !(Array.isArray(v) && Array.isArray(user[k]))) user[k] = clone(v);
+  for (const [k, v] of Object.entries(DEFAULT_USER.prefs)) if (!(k in user.prefs)) user.prefs[k] = v;
+  const content = obj(data.content) ? data.content : {};
+  const cleaned = Object.keys(posts).filter(pid => typeof content[pid] === 'string')
+    .map(pid => [pid, E.sanitize(content[pid], posts[pid].link || '').html]);
+  await tx('content', 'readwrite', s => { s.clear(); for (const [pid, html] of cleaned) s.put(html, pid); });
+  D.feeds = feeds; D.posts = posts; D.user = user;
+  save('feeds', 'posts', 'user');
+  await flush();
+  return Object.keys(feeds).length;
+}
+
+// ---------------------------------------------------------------- the /api/* answers
+function applyOps(ops) {
+  for (const { path, value } of ops || []) {
+    if (!Array.isArray(path) || !path.length || path.length > 4 || !USER_KEYS.has(path[0])
+      || !path.every(p => typeof p === 'string' || typeof p === 'number')
+      || path.some(p => p === '__proto__' || p === 'constructor' || p === 'prototype')) throw new Error('bad path');
+    let cur = D.user;
+    for (const p of path.slice(0, -1)) cur = (cur[p] ??= {});
+    if (value === null) delete cur[path.at(-1)]; else cur[path.at(-1)] = value;
+  }
+  save('user');
+}
+
+let ready;
+async function handle(method, path, body = {}) {
+  await ready;
+  let m;
+  if (method === 'GET') {
+    if (path === '/api/state') return clone({ version: 1, feeds: D.feeds, posts: D.posts, user: D.user });
+    if ((m = /^\/api\/content\/([0-9a-f]{16})$/.exec(path))) {
+      const html = await getContent(m[1]);
+      if (html == null) throw new Error('no content stored for this post');
+      return { html };
+    }
+    if (path === '/api/import') return clone(IMPORT);
+    if (path === '/api/opml') return E.toOpml(Object.values(D.feeds));
+    if (path === '/api/backup') return backup();
+  } else {
+    if (path === '/api/subscribe') { const r = await subscribe(String(body.url || '')); await flush(); return r; }
+    if (path === '/api/refresh') return { new: await refreshAll() };
+    if (path === '/api/opml') return { queued: importOpml(String(body.text || '')) };
+    if (path === '/api/restore') return { feeds: await restore(body.backup) };
+    if (path === '/api/user') { applyOps(body.ops); return { ok: true }; }
+    if ((m = /^\/api\/feeds\/([0-9a-f]{12})$/.exec(path))) {
+      const f = D.feeds[m[1]];
+      if (!f) throw new Error('no such feed');
+      if (body.delete) await removeFeed(m[1]);
+      else {
+        if (LEVELS.includes(body.level)) f.level = body.level;
+        if (typeof body.note === 'string') f.note = body.note.trim().slice(0, 1000);
+        if (typeof body.title === 'string' && body.title.trim()) { f.title = body.title.trim().slice(0, 200); f.customTitle = true; }
+        save('feeds');
+      }
+      await flush();
+      return { ok: true };
+    }
+  }
+  throw new Error('not found');
+}
+
+const updated = () => window.dispatchEvent(new Event('mf-updated'));
+
+// ---------------------------------------------------------------- background refresh
+// Hourly (or as set in Settings) while the app is open, and when you come back to it.
+function refreshIfDue(onResume) {
+  const every = Math.max(5, +D.user.prefs.refreshMinutes || 60) * 60e3;
+  const since = Date.now() - (D.meta.lastRefresh || 0);
+  if (since >= (onResume ? Math.min(every, 30 * 60e3) : every)) refreshAll().then(n => { if (n) updated(); }).catch(() => {});
+}
+
+// ---------------------------------------------------------------- "new version available"
+function newer(a, b) {
+  const pa = String(a).replace(/^v/, '').split('.').map(Number), pb = String(b).replace(/^v/, '').split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
+  return false;
+}
+async function checkForUpdate(force = false) {
+  if (!force && (D.user.prefs.updateCheck === false || Date.now() - (D.meta.lastUpdateCheck || 0) < 86400e3)) return null;
+  D.meta.lastUpdateCheck = Date.now(); save('meta');
+  const r = await httpGet(`https://api.github.com/repos/${REPO}/releases/latest`, { accept: 'application/vnd.github+json' });
+  const rel = JSON.parse(r.body);
+  const tag = String(rel.tag_name || '');
+  const page = `https://github.com/${REPO}/releases/latest`;
+  const latest = newer(tag, VERSION) ? { version: tag.replace(/^v/, ''), url: page } : null;
+  D.meta.latest = latest; save('meta');
+  showUpdate();
+  return latest;
+}
+function showUpdate() {
+  document.getElementById('mf-update')?.remove();
+  const l = D.meta.latest;
+  if (!l || !newer(l.version, VERSION) || D.meta.dismissedVersion === l.version || D.user.prefs.updateCheck === false) return;
+  const box = document.createElement('div');
+  box.id = 'mf-update'; box.className = 'fr-banner mf-update'; box.setAttribute('role', 'status');
+  const a = document.createElement('a');
+  a.href = l.url; a.textContent = 'Download it'; a.className = 'fr-btn primary'; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  const no = document.createElement('button');
+  no.className = 'fr-btn'; no.textContent = 'Not now';
+  no.onclick = () => { D.meta.dismissedVersion = l.version; save('meta'); box.remove(); };
+  box.append(`MightyFeed ${l.version} is available (you have ${VERSION}). `, a, ' ', no);
+  document.getElementById('fr-main')?.before(box);
+}
+
+function settingsExtras(h) {
+  const p = D.user.prefs;
+  const status = h('span', { class: 'fr-sub', role: 'status' });
+  const box = h('input', { type: 'checkbox' });
+  box.checked = p.updateCheck !== false;
+  box.addEventListener('change', () => { D.user.prefs.updateCheck = box.checked; save('user'); showUpdate(); });
+  return [
+    h('h2', {}, 'App'),
+    h('p', { class: 'fr-sub' }, `MightyFeed for Android, version ${VERSION}. Official copies come only from `,
+      h('a', { href: `https://github.com/${REPO}/releases`, target: '_blank', rel: 'noopener noreferrer' }, `github.com/${REPO}`), '.'),
+    h('label', { class: 'fr-field' }, box, ' Tell me when a new version is available ',
+      h('span', { class: 'fr-sub small' }, '(asks GitHub once a day; nothing about you is sent)')),
+    h('div', { class: 'fr-form' }, h('button', { class: 'fr-btn', onclick: async () => {
+      status.textContent = 'Checking…';
+      try { const l = await checkForUpdate(true); status.textContent = l ? `Version ${l.version} is available.` : 'You have the latest version.'; }
+      catch (e) { status.textContent = 'Couldn’t check: ' + e.message; }
+    } }, 'Check for a new version now'), status),
+  ];
+}
+
+// ---------------------------------------------------------------- Android glue
+function openExternal(url) {
+  if (!/^(https?|mailto):/i.test(url)) return;
+  if (Native && isApp) Native.openExternal({ url }).catch(() => {});
+  else window.open(url, '_blank', 'noopener');
+}
+// Links to other sites open in the phone's browser, never inside the app.
+document.addEventListener('click', e => {
+  const a = e.target.closest?.('a[href]');
+  if (!a || e.defaultPrevented) return;
+  const href = a.getAttribute('href');
+  if (!/^(https?|mailto):/i.test(href)) return;
+  let u;
+  try { u = new URL(href, location.href); } catch { return; }
+  if (u.origin === location.origin) return;
+  e.preventDefault();
+  openExternal(u.href);
+});
+window.open = (url) => { if (url) openExternal(new URL(url, location.href).href); return null; };
+
+// Files (OPML, Markdown, backups): Android's "save as" dialog.
+window.MF_OFFER_FILE = async (name, text, type) => {
+  try {
+    const r = await Native.saveFile({ name, text, mime: type || 'text/plain' });
+    if (r?.saved) toastText('Saved.');
+  } catch (e) { toastText('Couldn’t save the file: ' + (e.message || e)); }
+};
+function toastText(msg) {
+  const t = document.getElementById('fr-toast');
+  if (!t) return;
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 4000);
+}
+
+// "Share → MightyFeed" from a browser: subscribe to that page's blog.
+function onShared(text) {
+  const url = /https?:\/\/\S+/.exec(String(text || ''))?.[0];
+  if (url) location.hash = '#/subs?add=' + encodeURIComponent(url.replace(/[)\].,;]+$/, ''));
+  else if (text) toastText('That share didn’t contain a web address.');
+}
+
+// ---------------------------------------------------------------- start
+window.MF_BACKEND = {
+  device: true,
+  async request(method, path, body) { return clone(await handle(method, path, body)); },
+  beacon(path, body) { handle('POST', path, body).then(flush).catch(() => {}); return true; },
+  settingsExtras,
+};
+
+ready = (async () => {
+  const firstRun = await loadState();
+  if (firstRun && !window.MF_NO_SEED) {
+    subscribe('https://dynomight.net/feed.xml').then(() => { D.meta.lastRefresh = Date.now(); save('meta'); updated(); })
+      .catch(e => console.warn('starter subscription failed', e));
+  }
+})();
+
+ready.then(() => {
+  if (!firstRunPending()) refreshIfDue(true);
+  setInterval(() => { if (document.visibilityState === 'visible') refreshIfDue(false); }, 60e3);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') { refreshIfDue(true); checkForUpdate().catch(() => {}); }
+  });
+  setTimeout(() => { showUpdate(); checkForUpdate().catch(() => {}); }, 3000);
+  if (Native && isApp) {
+    Native.addListener('shared', d => onShared(d?.text));  // kept by Android until we listen
+  }
+});
+function firstRunPending() { return !Object.keys(D.feeds).length; }

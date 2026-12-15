@@ -5,3 +5,6 @@ mob/
 shots6/
 /*.png
 shots7/
+/build/
+/dist/
+*.spec

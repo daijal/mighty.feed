@@ -18,12 +18,15 @@ import html
 import json
 import os
 import re
+import sys
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-import xml.etree.ElementTree as ET
+# Python's XML parser (expat 2.4+) refuses external entities and "billion laughs"
+# entity expansion, so feeds can be parsed with the standard library.
+import xml.etree.ElementTree as ET  # nosec B405
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -33,7 +36,8 @@ from html.parser import HTMLParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-STATIC = os.path.join(HERE, "static")
+FROZEN = getattr(sys, "frozen", False)  # running as MightyFeed.exe (PyInstaller)
+STATIC = os.path.join(getattr(sys, "_MEIPASS", HERE), "static")
 UA = "MightyFeed/0.1 (self-hosted feed reader)"
 MAX_BYTES = 15 * 1024 * 1024
 KEEP_PER_FEED = 300
@@ -52,7 +56,21 @@ def _inflate(raw, wbits):
     return out
 
 
+class _WebOnlyRedirects(urllib.request.HTTPRedirectHandler):
+    """Follow redirects only to http(s) addresses (urllib would also follow ftp://)."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if urllib.parse.urlsplit(newurl).scheme.lower() not in ("http", "https"):
+            raise urllib.error.URLError("redirected to a non-web address")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+# Only web addresses: a feed or page must never make us open file://, ftp:// and the like.
+_OPENER = urllib.request.build_opener(_WebOnlyRedirects)
+
+
 def fetch(url, etag=None, modified=None):
+    if urllib.parse.urlsplit(url).scheme.lower() not in ("http", "https"):
+        raise ValueError("only web addresses (http/https) can be fetched")
     req = urllib.request.Request(url, headers={
         "User-Agent": UA,
         "Accept": "application/atom+xml, application/rss+xml, application/feed+json, "
@@ -64,7 +82,7 @@ def fetch(url, etag=None, modified=None):
     if modified:
         req.add_header("If-Modified-Since", modified)
     try:
-        with urllib.request.urlopen(req, timeout=25) as r:
+        with _OPENER.open(req, timeout=25) as r:  # nosec B310 - scheme checked above and on redirects
             raw = r.read(MAX_BYTES + 1)
             if len(raw) > MAX_BYTES:
                 raise ValueError("response too large")
@@ -135,6 +153,7 @@ class Sanitizer(HTMLParser):
         self.blocks, self.cur = [], []   # paragraph texts, for the summary
         self.aside = 0                   # depth inside figure/pre/blockquote/table/headings
         self.image = None                # first image that looks like real content
+        self.divs = []                   # for each open <div>: is it our own table wrapper?
 
     def _attrs(self, tag, attrs):
         d = {k.lower(): (v if v is not None else "") for k, v in attrs}
@@ -146,7 +165,7 @@ class Sanitizer(HTMLParser):
                 d["srcset"] = d["data-srcset"]
         out = []
         for k, v in d.items():
-            if k not in ATTRS:
+            if k not in ATTRS or (k == "name" and tag != "a"):  # <img name=...> can shadow document properties
                 continue
             if k in URL_ATTRS:
                 v = safe_url(v, self.base)
@@ -220,6 +239,11 @@ class Sanitizer(HTMLParser):
             return
         if tag in TEXT_BREAK:
             self.text.append(" ")
+        if tag == "div":
+            # Our own table wrapper (sanitising stored posts again, e.g. on restore): the table adds it back.
+            self.divs.append(dict(attrs).get("class") == "fr-table")
+            if self.divs[-1]:
+                return
         if tag not in ALLOWED:
             return
         if tag == "table":
@@ -250,6 +274,8 @@ class Sanitizer(HTMLParser):
             self._flush()
         if tag in ASIDE and self.aside > 0:
             self.aside -= 1
+        if tag == "div" and self.divs and self.divs.pop():
+            return
         if tag in ALLOWED and tag not in VOID:
             self.out.append(f"</{tag}>")
             if tag == "table" and self.tables > 0:
@@ -291,12 +317,19 @@ def sanitize(raw_html, base, details=False):
 BOILER = re.compile(r"^(subscribe|share|thanks for reading|read more|continue reading|listen now|watch now|"
                     r"leave a comment|this post|the post .{0,200} appeared first|originally published|"
                     r"\[?(audio|video|image)\]?:?|photo:|source:|update:|edit:|cross-?posted)", re.I)
-TRAILING = re.compile(r"(\s*(\[(…|\.\.\.|&hellip;)\]|continue reading.*|read more.*|"
-                      r"the post .{0,200} appeared first on .*))+$", re.I)
+# Junk at the end of feed summaries. One ending at a time (see clip), without nested
+# repetition: a pattern like (….*)+ can take forever on crafted input.
+TRAILING = re.compile(r"\s*(\[(…|\.\.\.|&hellip;)\]|continue reading.*|read more.*|"
+                      r"the post .{0,200} appeared first on .*)$", re.I)
 
 
 def clip(t, limit=260):
-    t = TRAILING.sub("", re.sub(r"\s+", " ", t)).strip()
+    t = re.sub(r"\s+", " ", t)
+    for _ in range(3):  # e.g. "… [&hellip;] Continue reading"
+        t, n = TRAILING.subn("", t)
+        if not n:
+            break
+    t = t.strip()
     if len(t) <= limit:
         return t
     cut = t[:limit]
@@ -407,11 +440,13 @@ def parse_feed(body):
         return _parse_json_feed(body)
     if body[:1] != b"<":
         return None
+    if re.search(rb"<!DOCTYPE[^>\[]*\[", body[:65536], re.I):
+        return None  # declares its own entities: real feeds never need that, XML bombs do
     try:
-        root = ET.fromstring(body)
+        root = ET.fromstring(body)  # nosec B314 - see the note at the ET import
     except ET.ParseError:
         try:
-            root = ET.fromstring(_fix_entities(body))
+            root = ET.fromstring(_fix_entities(body))  # nosec B314
         except ET.ParseError:
             return None
     _strip_ns(root)
@@ -608,7 +643,7 @@ def discover(url):
     try:
         finder.feed(r["body"].decode("utf-8", "replace"))
     except Exception:
-        pass
+        pass  # a broken page: fall back to the common feed addresses below
     base = r["url"]
     cands = [urllib.parse.urljoin(base, h) for h in finder.links]
     root = urllib.parse.urljoin(base, "/")
@@ -635,7 +670,9 @@ def discover(url):
 # --------------------------------------------------------------------------
 
 def sha(s, n):
-    return hashlib.sha1(s.encode("utf-8")).hexdigest()[:n]
+    # Short ids for feeds and posts, not security. Kept as SHA-1 so ids stay stable
+    # (and match the Android app's).
+    return hashlib.sha1(s.encode("utf-8"), usedforsecurity=False).hexdigest()[:n]
 
 
 DEFAULT_USER = {
@@ -747,7 +784,7 @@ class Store:
             try:
                 os.remove(self.content_path(p["id"]))
             except OSError:
-                pass
+                pass  # already gone: nothing to clean up
 
     def remove_feed(self, fid):
         self.d["feeds"].pop(fid, None)
@@ -757,16 +794,85 @@ class Store:
             try:
                 os.remove(self.content_path(pid))
             except OSError:
-                pass
+                pass  # already gone: nothing to clean up
         u = self.d["user"]
         u["rules"] = [r for r in u["rules"] if r.get("feed") != fid]
         u["buckets"].pop(fid, None)
 
 
+    # -- backup / restore: one JSON file with everything, shared with the Android app --
+    def backup(self):
+        with self.lock:
+            state = json.loads(json.dumps({k: self.d[k] for k in ("feeds", "posts", "user")}))
+        content = {}
+        for pid in state["posts"]:
+            try:
+                with open(self.content_path(pid), encoding="utf-8") as f:
+                    content[pid] = f.read()
+            except (OSError, KeyError):
+                pass  # no stored text for this post: back it up without
+        return {"format": "mightyfeed-backup", "version": 1,
+                "exported": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "app": "MightyFeed (computer)", "state": state, "content": content}
+
+    def restore(self, data):
+        """Replace everything with a backup. The file may come from anywhere, so it is
+        checked and every stored post is sanitised again."""
+        if not isinstance(data, dict) or data.get("format") != "mightyfeed-backup":
+            raise ValueError("that file isn't a MightyFeed backup")
+        if int(data.get("version") or 0) > 1:
+            raise ValueError("this backup comes from a newer MightyFeed; update this copy first")
+        st = data.get("state")
+        if not isinstance(st, dict) or not all(isinstance(st.get(k), dict) for k in ("feeds", "posts", "user")):
+            raise ValueError("the backup is incomplete")
+        feeds, posts = {}, {}
+        for fid, f in st["feeds"].items():
+            if re.fullmatch(r"[0-9a-f]{12}", fid) and isinstance(f, dict) and str(f.get("url", "")).startswith(("http://", "https://")):
+                f["id"] = fid
+                f["level"] = f.get("level") if f.get("level") in LEVELS else "normal"
+                for k in ("site", "icon"):
+                    if f.get(k) and not str(f[k]).startswith(("http://", "https://")):
+                        f[k] = ""
+                feeds[fid] = f
+        content = data.get("content") if isinstance(data.get("content"), dict) else {}
+        for pid, p in st["posts"].items():
+            if not (re.fullmatch(r"[0-9a-f]{16}", pid) and isinstance(p, dict)):
+                continue
+            p["id"] = pid
+            if p.get("link") and not str(p["link"]).startswith(("http://", "https://")):
+                p["link"] = ""
+            if p.get("image") and not str(p["image"]).startswith(("http://", "https://")):
+                p["image"] = None
+            if not isinstance(p.get("date"), (int, float)):
+                p["date"] = time.time()
+            posts[pid] = p
+        user = {k: v for k, v in st["user"].items() if k in USER_KEYS}
+        for k, v in DEFAULT_USER.items():
+            if not isinstance(user.get(k), type(v)):
+                user[k] = json.loads(json.dumps(v))
+        for k, v in DEFAULT_USER["prefs"].items():
+            user["prefs"].setdefault(k, v)
+        with self.lock:
+            for name in os.listdir(self.cdir):
+                if name.endswith(".html"):
+                    try:
+                        os.remove(os.path.join(self.cdir, name))
+                    except OSError:
+                        pass  # already gone: nothing to clean up
+            for pid, p in posts.items():
+                html_in = content.get(pid)
+                if isinstance(html_in, str):
+                    with open(self.content_path(pid), "w", encoding="utf-8") as f:
+                        f.write(sanitize(html_in, p.get("link") or "")[0])
+            self.d = {"version": 1, "feeds": feeds, "posts": posts, "user": user}
+            self.save()
+        return len(feeds)
+
+
 STORE = None
 
 
-def subscribe(url, title=None, note=None, categories=None):
+def subscribe(url, title=None, note=None, categories=None, level=None):
     feed_url, parsed, r, about = discover(url)
     if about is None:  # we were given the feed itself: ask the blog's home page how it describes itself
         about = site_description(parsed.get("site"), feed_url)
@@ -775,7 +881,7 @@ def subscribe(url, title=None, note=None, categories=None):
         existed = fid in STORE.d["feeds"]
         f = STORE.d["feeds"].setdefault(fid, {
             "id": fid, "url": feed_url, "title": title or parsed.get("title") or feed_url,
-            "site": parsed.get("site") or "", "level": "normal", "added": time.time(),
+            "site": parsed.get("site") or "", "level": level if level in LEVELS else "normal", "added": time.time(),
         })
         f.update({"lastFetch": time.time(), "lastError": None, "etag": r.get("etag"), "modified": r.get("modified")})
         if about or "siteDescription" not in f:
@@ -867,15 +973,38 @@ def to_opml():
 IMPORT = {"running": False, "total": 0, "done": 0, "added": [], "failed": []}
 
 
-def import_opml(text):
-    root = ET.fromstring(text.encode("utf-8"))
+class _OutlineFinder(HTMLParser):
+    """Read the <outline> entries of an OPML file. A plain tag scanner rather than an
+    XML parser: OPML needs nothing more, and it has no entities to expand ("XML bombs")."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.outlines = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "outline":
+            self.outlines.append({k: v or "" for k, v in attrs})  # names arrive lower-cased
+
+    handle_startendtag = handle_starttag
+
+
+def parse_opml(text):
+    if "<opml" not in text[:2000].lower():
+        raise ValueError("that file isn't an OPML file")
+    finder = _OutlineFinder()
+    finder.feed(text)
+    finder.close()
     entries = []
-    for o in root.iter("outline"):
-        if not o.get("xmlUrl"):
+    for o in finder.outlines:
+        if not o.get("xmlurl"):
             continue
-        cats = [c.strip().strip("/") for c in re.split(r"[,]", o.get("category") or "") if c.strip().strip("/")]
-        entries.append({"url": o.get("xmlUrl"), "site": o.get("htmlUrl"), "title": o.get("title") or o.get("text"),
-                        "note": o.get("description"), "categories": cats})
+        cats = [c.strip().strip("/") for c in (o.get("category") or "").split(",") if c.strip().strip("/")]
+        entries.append({"url": o["xmlurl"], "site": o.get("htmlurl"), "title": o.get("title") or o.get("text"),
+                        "note": o.get("description"), "categories": cats, "level": o.get("mightyfeedlevel")})
+    return entries
+
+
+def import_opml(text):
+    entries = parse_opml(text)
     with STORE.lock:
         if IMPORT["running"]:
             raise ValueError("an import is already running; wait for it to finish")
@@ -886,7 +1015,7 @@ def import_opml(text):
             err = None
             for url in dict.fromkeys(u for u in (e["url"], e["site"]) if u):  # feed address, then the blog's page
                 try:
-                    subscribe(url, e["title"], e["note"], e["categories"])
+                    subscribe(url, e["title"], e["note"], e["categories"], e["level"])
                     err = None
                     break
                 except Exception as ex:  # noqa: BLE001
@@ -967,7 +1096,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _json(self):
         n = int(self.headers.get("Content-Length") or 0)
-        if n > 20 * 1024 * 1024:
+        if n > 200 * 1024 * 1024:  # backups with many stored posts can be large
             raise ValueError("body too large")
         raw = self.rfile.read(n) if n else b""
         if "json" not in (self.headers.get("Content-Type") or ""):
@@ -1004,6 +1133,9 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/import":
             with STORE.lock:
                 return self._send(200, IMPORT)
+        if p == "/api/backup":
+            body = json.dumps(STORE.backup(), ensure_ascii=False).encode("utf-8")
+            return self._send(200, body=body, headers={"Content-Disposition": 'attachment; filename="mightyfeed-backup.json"'})
         if p == "/api/opml":
             return self._send(200, ctype="text/x-opml; charset=utf-8", body=to_opml().encode("utf-8"),
                               headers={"Content-Disposition": 'attachment; filename="subscriptions.opml"'})
@@ -1024,6 +1156,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"new": n})
             if p == "/api/opml":
                 return self._send(200, {"queued": import_opml(str(body.get("text", "")))})
+            if p == "/api/restore":
+                return self._send(200, {"feeds": STORE.restore(body.get("backup"))})
             if p == "/api/user":
                 with STORE.lock:
                     apply_patch(STORE.d["user"], body.get("ops") or [])
@@ -1055,7 +1189,7 @@ def default_data_dir():
     # Older copies kept data next to reader.py; keep using it if it's there.
     # New installs keep it in the home folder, so updating the program never touches it.
     local = os.path.join(HERE, "data")
-    return local if os.path.isdir(local) else os.path.join(os.path.expanduser("~"), "MightyFeed")
+    return local if os.path.isdir(local) and not FROZEN else os.path.join(os.path.expanduser("~"), "MightyFeed")
 
 
 def main():
@@ -1069,7 +1203,8 @@ def main():
     ap.add_argument("--no-seed", action="store_true", help="on first run, don't subscribe to dynomight.net")
     ap.add_argument("--no-refresh", action="store_true", help="don't fetch feeds in the background")
     a = ap.parse_args()
-    url = f"http://{'127.0.0.1' if a.host in ('0.0.0.0', '') else a.host}:{a.port}"
+    listen_all = a.host in ("0.0.0.0", "")  # nosec B104 - only to show a clickable address
+    url = f"http://{'127.0.0.1' if listen_all else a.host}:{a.port}"
     try:
         srv = ThreadingHTTPServer((a.host, a.port), Handler)
     except OSError:
@@ -1097,7 +1232,7 @@ def main():
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
-        pass
+        pass  # Ctrl+C: stop quietly
     finally:
         STORE.save()
 

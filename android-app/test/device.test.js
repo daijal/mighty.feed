@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: MIT
+// Device-mode tests: the Android data layer against fake blogs (no network).
+// MF_TEST_HTTP stands in for the phone's native HTTP.
+import { test, eq, ok, run } from './harness.js';
+
+const rss = (title, items) => `<?xml version="1.0"?><rss version="2.0"><channel><title>${title}</title><link>https://a.example/</link>
+  <description>A blog about testing things carefully</description>
+  ${items.map(([t, d, body]) => `<item><title>${t}</title><link>https://a.example/${encodeURIComponent(t)}</link><guid>${t}</guid>
+  <pubDate>${new Date(d).toUTCString()}</pubDate><description><![CDATA[${body || '<p>' + t + ' is a post with enough words in its first paragraph to be used as a summary.</p>'}]]></description></item>`).join('')}
+  </channel></rss>`;
+const SITE = {
+  'https://a.example/': { body: '<html><head><meta name="description" content="Alice writes about testing feed readers."><link rel="alternate" type="application/rss+xml" href="/feed.xml"></head></html>', type: 'text/html' },
+  'https://a.example/feed.xml': { body: rss('Alice', [['First', Date.now() - 864e5], ['Second', Date.now() - 2 * 864e5, '<p>Hi<script>alert(1)</script><img src=x onerror=alert(1)></p>']]), type: 'application/rss+xml', etag: '"v1"' },
+  'http://old.example/feed': { redirect: 'https://b.example/feed' },
+  'https://b.example/feed': { body: new Uint8Array([...new TextEncoder().encode('<?xml version="1.0" encoding="ISO-8859-1"?><rss version="2.0"><channel><title>Caf'), 0xe9, ...new TextEncoder().encode('</title><item><title>x</title><link>https://b.example/x</link></item></channel></rss>')]), type: 'text/xml' },
+};
+const log = [];
+window.MF_NO_SEED = true;
+window.MF_TEST_HTTP = async (url, headers) => {
+  log.push(url);
+  const s = SITE[url];
+  if (!s) return { status: 404, headers: {}, data: 'not found', error: true };
+  if (s.redirect) return { status: 301, headers: { Location: s.redirect }, data: '' };
+  if (s.etag && headers['If-None-Match'] === s.etag) return { status: 304, headers: {}, data: '' };
+  const bytes = typeof s.body === 'string' ? new TextEncoder().encode(s.body) : s.body;
+  return { status: 200, headers: { 'Content-Type': s.type, ...(s.etag ? { ETag: s.etag } : {}) }, data: btoa(String.fromCharCode(...bytes)) };
+};
+
+await import('../src/device.js');
+const B = window.MF_BACKEND;
+const api = (m, p, b) => B.request(m, p, b);
+
+test('starts empty, with default settings', async () => {
+  const s = await api('GET', '/api/state');
+  eq([Object.keys(s.feeds).length, s.user.prefs.perBlog], [0, 3]);
+});
+
+test('subscribe from a blog page: finds the feed, description, posts', async () => {
+  const r = await api('POST', '/api/subscribe', { url: 'a.example/' });
+  eq([r.existed, r.feed.title, r.feed.siteDescription], [false, 'Alice', 'Alice writes about testing feed readers.']);
+  const s = await api('GET', '/api/state');
+  const posts = Object.values(s.posts);
+  eq(posts.length, 2);
+  ok(posts.every(p => /^[0-9a-f]{16}$/.test(p.id) && p.link.startsWith('https://a.example/')));
+  ok(posts.find(p => p.title === 'First').summary.startsWith('First is a post'));
+});
+
+test('stored post content is sanitised', async () => {
+  const s = await api('GET', '/api/state');
+  const p = Object.values(s.posts).find(p => p.title === 'Second');
+  const { html } = await api('GET', '/api/content/' + p.id);
+  ok(html.startsWith('<p>Hi') && !html.includes('script') && !html.includes('onerror'), html);
+});
+
+test('refresh sends the ETag and handles "not modified"', async () => {
+  log.length = 0;
+  eq((await api('POST', '/api/refresh', {})).new, 0);
+  ok(log.includes('https://a.example/feed.xml'));
+  const s = await api('GET', '/api/state');
+  eq(Object.values(s.feeds)[0].lastError, null);
+});
+
+test('redirects (http → https) and other charsets', async () => {
+  const r = await api('POST', '/api/subscribe', { url: 'http://old.example/feed' });
+  eq([r.feed.url, r.feed.title], ['https://b.example/feed', 'Café']);
+});
+
+test('user changes: saved, votes; bad paths refused', async () => {
+  const s = await api('GET', '/api/state');
+  const pid = Object.keys(s.posts)[0];
+  await api('POST', '/api/user', { ops: [{ path: ['saved', pid], value: { at: 1 } }, { path: ['ratings', pid], value: 1 }] });
+  const s2 = await api('GET', '/api/state');
+  eq([s2.user.saved[pid], s2.user.ratings[pid]], [{ at: 1 }, 1]);
+  for (const path of [['__proto__', 'x'], ['prefs', '__proto__', 'polluted'], ['nope'], []]) {
+    let refused = false;
+    try { await api('POST', '/api/user', { ops: [{ path, value: 1 }] }); } catch { refused = true; }
+    ok(refused, 'accepted ' + JSON.stringify(path));
+  }
+  eq(({}).polluted, undefined);
+});
+
+test('feed settings: level, note, title', async () => {
+  const fid = Object.values((await api('GET', '/api/state')).feeds).find(f => f.title === 'Alice').id;
+  await api('POST', '/api/feeds/' + fid, { level: 'pin', note: '  my note ', title: 'Alice B.' });
+  const f = (await api('GET', '/api/state')).feeds[fid];
+  eq([f.level, f.note, f.title, f.customTitle], ['pin', 'my note', 'Alice B.', true]);
+});
+
+test('OPML export and background import', async () => {
+  const opml = await api('GET', '/api/opml');
+  ok(opml.includes('mightyfeedLevel="pin"') && opml.includes('description="my note"'), opml);
+  const text = '<opml version="2.0"><body><outline text="X" xmlUrl="https://missing.example/feed" htmlUrl="https://missing.example/"/></body></opml>';
+  eq((await api('POST', '/api/opml', { text })).queued, 1);
+  for (let i = 0; i < 50 && (await api('GET', '/api/import')).running; i++) await new Promise(r => setTimeout(r, 50));
+  const st = await api('GET', '/api/import');
+  eq([st.running, st.added.length, st.failed.length], [false, 0, 1]);
+  ok(st.failed[0].error.length > 0);
+});
+
+test('backup → restore round trip; unsubscribe keeps saved posts', async () => {
+  const before = await api('GET', '/api/state');
+  const backup = JSON.parse(JSON.stringify(await api('GET', '/api/backup')));
+  eq(backup.format, 'mightyfeed-backup');
+  ok(Object.keys(backup.content).length === Object.keys(before.posts).length);
+  const fid = Object.values(before.feeds).find(f => f.title === 'Alice B.').id;
+  const savedPid = Object.keys(before.user.saved)[0];
+  await api('POST', '/api/feeds/' + fid, { delete: true });
+  const after = await api('GET', '/api/state');
+  ok(!after.feeds[fid] && after.posts[savedPid], 'saved post kept after unsubscribe');
+  await api('POST', '/api/restore', { backup });
+  const restored = await api('GET', '/api/state');
+  eq(Object.keys(restored.feeds).sort(), Object.keys(before.feeds).sort());
+  eq(restored.user.saved, before.user.saved);
+});
+
+test('hostile backup: bad ids, javascript: links and scripts are cleaned', async () => {
+  const evil = { format: 'mightyfeed-backup', version: 1, state: {
+    feeds: { abcdef012345: { url: 'https://x.example/', site: 'javascript:alert(1)', level: 'root', title: 'X' }, '../evil': { url: 'https://x/' } },
+    posts: { '0123456789abcdef': { feed: 'abcdef012345', title: 'x', link: 'javascript:alert(1)', date: 1 }, 'not-an-id': { feed: 'abcdef012345' } },
+    user: { prefs: {}, evil: 1 } },
+    content: { '0123456789abcdef': '<img src=x onerror="alert(1)"><script>alert(2)</script><p>ok</p>' } };
+  await api('POST', '/api/restore', { backup: evil });
+  const s = await api('GET', '/api/state');
+  eq(Object.keys(s.feeds), ['abcdef012345']);
+  eq([s.feeds.abcdef012345.site, s.feeds.abcdef012345.level, s.posts['0123456789abcdef'].link], ['', 'normal', '']);
+  ok(!('evil' in s.user));
+  const { html } = await api('GET', '/api/content/0123456789abcdef');
+  ok(!html.includes('onerror') && !html.includes('script') && html.includes('<p>ok</p>'), html);
+  let refused = false;
+  try { await api('POST', '/api/restore', { backup: { format: 'other' } }); } catch { refused = true; }
+  ok(refused);
+});
+
+test('a backup made by the computer version (reader.py) restores', async () => {
+  const fromPython = { format: 'mightyfeed-backup', version: 1, exported: '2026-12-15T10:00:00+00:00', app: 'MightyFeed (computer)',
+    state: { feeds: { '53777b2fb2eb': { id: '53777b2fb2eb', url: 'https://dynomight.net/feed.xml', title: 'DYNOMIGHT', site: 'https://dynomight.net/', level: 'normal', added: 1 } },
+      posts: { '1111111111111111': { id: '1111111111111111', feed: '53777b2fb2eb', title: 'Feed readers', link: 'https://dynomight.net/feed-readers/', date: 1765790000, words: 3000 } },
+      user: { prefs: { perBlog: 2, slider: 0.5, refreshMinutes: 60, layout: 'cards', accent: 'green' }, rules: [], ratings: {}, reads: {}, buckets: {}, dismissed: {}, saved: {}, later: {} } },
+    content: { '1111111111111111': '<p>Hello</p>' } };
+  await api('POST', '/api/restore', { backup: fromPython });
+  const s = await api('GET', '/api/state');
+  eq([s.feeds['53777b2fb2eb'].title, s.user.prefs.accent, s.user.prefs.perBlog], ['DYNOMIGHT', 'green', 2]);
+});
+
+run();
