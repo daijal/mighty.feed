@@ -135,3 +135,13 @@ you mostly save things to read *later*, it slightly over-weights them.
 - Should Chef's choice be at the top of Home instead of a separate tab?
 - Should the ↑/↓ arrows be visible all the time (currently hover-only on desktop, always on touch)?
 - Should Chef's choice say *why* it picked each post (e.g. "you read 4 of Alice's last 5")?
+
+## Accessibility pass (Dec 15)
+
+- Checked every page with axe-core 4 in both themes: no violations left (the remaining ones were an unlabelled filter dropdown, a logo label that didn't match its visible text, and an empty table header in the demo's sample post).
+- Star, read-later and vote buttons keep small icons but have a 34px tap area, 44px on touch screens.
+- Button names stay constant ("Favourite", "Read later", "Vote up", "Vote down"); `aria-pressed` says whether they are on, which is how screen readers expect toggle buttons to work.
+- A "Skip to content" link appears on the first Tab press and moves focus to the page content.
+- Dates and reading times are slightly larger and brighter; the quiet icons use `--muted` instead of `--faint`.
+- Settings → Theme: Dark (default), Light, or Match my device. In light mode the accent colours are darkened so links and buttons stay readable.
+- Not done: testing with a real screen reader (NVDA, VoiceOver, TalkBack). Automated checks catch perhaps a third of real problems.

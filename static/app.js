@@ -63,8 +63,21 @@ addEventListener('pagehide', () => { saveProgress(); flushOps(true); });
 
 // Accent colour: one hue for buttons, links and highlights. Stored in prefs.
 const ACCENTS = { purple: '#c58af9', green: '#7ee06a', blue: '#6fb4ff', teal: '#4fd8c4', orange: '#ffa35c', pink: '#ff7eb6', yellow: '#f2d36b' };
+// Theme: dark (default), light, or whatever the system uses.
+const systemLight = matchMedia('(prefers-color-scheme: light)');
+function isLight() {
+  const t = S?.user?.prefs?.theme || 'dark';
+  return t === 'light' || (t === 'system' && systemLight.matches);
+}
+systemLight.addEventListener('change', () => applyAccent());
 function applyAccent() {
-  const c = ACCENTS[S?.user?.prefs?.accent] || ACCENTS.purple, st = document.documentElement.style;
+  const light = isLight(), root = document.documentElement;
+  root.dataset.theme = light ? 'light' : 'dark';
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', light ? '#f6f4ef' : '#07060a');
+  const base = ACCENTS[S?.user?.prefs?.accent] || ACCENTS.purple, st = root.style;
+  // On a light background the bright accents are too pale to read: darken them.
+  const c = light ? `color-mix(in srgb, ${base} 58%, black)` : base;
+  st.setProperty('--accent-ink', light ? '#ffffff' : '#0d0714');
   st.setProperty('--accent', c);
   st.setProperty('--accent-2', `color-mix(in srgb, ${c} 80%, black)`);
   st.setProperty('--accent-soft', `color-mix(in srgb, ${c} 15%, transparent)`);
@@ -296,7 +309,7 @@ function toggleLater(p) {
   else patchUser(['later', p.id], { at: Date.now(), feedTitle: feedTitle(p.feed) }, { now: true });
 }
 function laterButton(p, onchange) {
-  const on = isLater(p), label = on ? 'Remove from Read later' : 'Read later';
+  const on = isLater(p), label = 'Read later';
   return h('button', { class: 'fr-rate later' + (on ? ' on' : ''), title: label, 'aria-label': label, 'aria-pressed': String(on),
     onclick: (ev) => { ev.preventDefault(); toggleLater(p); toast(isLater(p) ? 'Added to Read later, under Saved.' : 'Removed from Read later.'); onchange?.(); } }, laterIcon());
 }
@@ -306,7 +319,7 @@ function toggleSave(p) {
   model = train();
 }
 function saveButton(p, onchange) {
-  const on = isSaved(p), label = on ? 'Remove from Saved' : 'Save to favourites';
+  const on = isSaved(p), label = 'Favourite';
   return h('button', { class: 'fr-rate star' + (on ? ' on' : ''), title: label, 'aria-label': label, 'aria-pressed': String(on),
     onclick: (ev) => { ev.preventDefault(); toggleSave(p); toast(isSaved(p) ? 'Saved. Find it under Saved.' : 'Removed from Saved.'); onchange?.(); } }, starIcon());
 }
@@ -316,7 +329,7 @@ function rateButtons(p, onchange) {
     class: 'fr-rate ' + dir + (cur === y ? ' on' : ''), title: label, 'aria-label': label, 'aria-pressed': String(cur === y),
     onclick: (ev) => { ev.preventDefault(); rate(p, cur === y ? 0 : y); onchange?.(); },
   }, arrow(dir));
-  return [mk(1, 'up', 'Vote up: more like this'), mk(-1, 'down', 'Vote down: less like this')];
+  return [mk(1, 'up', 'Vote up'), mk(-1, 'down', 'Vote down')];
 }
 // Plain text of a post's opening paragraphs, for longer previews (footnotes, tables and editor's notes left out).
 function bodyText(html) {
@@ -743,11 +756,16 @@ function viewSettings() {
   fill(main, 
     pageHead('Settings'),
     h('div', { class: 'fr-field' }, h('strong', {}, 'Home layout '), layout),
+    h('div', { class: 'fr-field' }, h('strong', {}, 'Theme '),
+      h('div', { class: 'fr-seg', role: 'group', 'aria-label': 'Theme' },
+        ...[['dark', 'Dark'], ['light', 'Light'], ['system', 'Match my device']].map(([k, label]) => h('button', {
+          class: (p.theme || 'dark') === k ? 'on' : '', 'aria-pressed': String((p.theme || 'dark') === k),
+          onclick: () => { patchUser(['prefs', 'theme'], k, { now: true }); applyAccent(); viewSettings(); } }, label)))),
     h('div', { class: 'fr-field' }, h('strong', {}, 'Colour '),
       h('div', { class: 'fr-swatches', role: 'group', 'aria-label': 'Accent colour' },
         ...Object.entries(ACCENTS).map(([k, c]) => {
           const on = (p.accent || 'purple') === k;
-          return h('button', { class: 'fr-swatch' + (on ? ' on' : ''), style: `--c:${c}`, title: k, 'aria-label': k, 'aria-pressed': String(on),
+          return h('button', { class: 'fr-swatch' + (on ? ' on' : ''), style: `--c:${c}`, title: k[0].toUpperCase() + k.slice(1), 'aria-label': k[0].toUpperCase() + k.slice(1) + ' accent', 'aria-pressed': String(on),
             onclick: () => { patchUser(['prefs', 'accent'], k, { now: true }); applyAccent(); viewSettings(); } });
         }))),
     h('label', { class: 'fr-field' }, h('strong', {}, 'What should “you’ll probably like this” mean?'),
@@ -769,7 +787,7 @@ function viewSettings() {
 }
 function globalRules() {
   const box = h('div');
-  const kind = h('select', {}, h('option', { value: 'title' }, 'title contains'), h('option', { value: 'minWords' }, 'has fewer words than'),
+  const kind = h('select', { 'aria-label': 'Filter type' }, h('option', { value: 'title' }, 'title contains'), h('option', { value: 'minWords' }, 'has fewer words than'),
     h('option', { value: 'maxWords' }, 'has more words than'), h('option', { value: 'tag' }, 'is tagged'));
   const val = h('input', { type: 'text', 'aria-label': 'Filter value' });
   const render = () => fill(box, 
@@ -999,6 +1017,7 @@ function route() {
   }
 }
 addEventListener('hashchange', route);
+document.getElementById('fr-skip')?.addEventListener('click', e => { e.preventDefault(); main.focus(); });
 let gPending = false;
 addEventListener('keydown', e => {
   if (e.target.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) {

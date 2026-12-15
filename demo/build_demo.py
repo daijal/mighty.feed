@@ -178,7 +178,7 @@ FOOTNOTE_POST = P(
     "Most notes apps are sold as gardens: places where ideas grow, link up and surprise you. Most of us use them as filing cabinets. We put things in, we rarely take them out, and every few months we feel a vague guilt about the mess.",
     "That's not a moral failing. A garden needs tending, and tending takes a kind of attention that a busy week doesn't leave over.<sup id=\"fnref:1\"><a href=\"#fn:1\">1</a></sup> A filing cabinet asks for nothing except that you put things in the right drawer.",
     "So before you migrate to another app, it's worth asking which one you actually want. Here's how the two compare in practice:",
-) + """<table><thead><tr><th></th><th>Filing cabinet</th><th>Garden</th></tr></thead><tbody>
+) + """<table><thead><tr><th>Aspect</th><th>Filing cabinet</th><th>Garden</th></tr></thead><tbody>
 <tr><td>Main action</td><td>Store and retrieve</td><td>Revisit and connect</td></tr>
 <tr><td>Weekly time</td><td>Minutes</td><td>An hour or more</td></tr>
 <tr><td>Fails when</td><td>You forget the drawer</td><td>You stop visiting</td></tr>
@@ -385,7 +385,7 @@ DEMO_CSS = """
 #mf-file .row { display: flex; gap: .5rem; justify-content: flex-end; margin-top: .6rem; }
 """
 
-DEMO_BODY_TOP = """<div id="mf-demo" role="note"><span><strong>MightyFeed demo</strong> with invented sample blogs. Votes, stars and notes are kept in this browser only.</span>
+DEMO_BODY_TOP = """<div id="mf-demo" role="region" aria-label="About this demo"><span><strong>MightyFeed demo</strong> with invented sample blogs. Votes, stars and notes are kept in this browser only.</span>
 <button type="button" id="mf-reset">Reset demo</button></div>"""
 DEMO_BODY_END = """<div id="mf-file" hidden><div role="dialog" aria-label="Exported file"><h2>file</h2>
 <p class="fr-sub small">Downloads are blocked in this preview, so here is the file's text to copy.</p>

@@ -315,7 +315,7 @@ article.fr-article .footnotes { font-size: .95rem; color: var(--ink-2); border-t
    ===================================================================== */
 body { font-family: var(--sans); }
 .fr-top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 1.6rem; padding: .7rem 1.5rem;
-  background: rgba(7, 6, 10, .92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--accent-2); }
+  background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--accent-2); }
 .fr-brand { font-family: var(--mono); font-weight: 700; font-size: 1.45rem; letter-spacing: -.01em; color: var(--ink);
   display: inline-flex; align-items: center; gap: 0; text-decoration: none; white-space: nowrap; }
 .fr-prompt { color: var(--accent); margin-right: .55em; }
@@ -498,7 +498,7 @@ main { max-width: 56rem; margin: 0 auto; padding: 1.8rem 1.5rem 6rem; }
 /* ---------- Dec 15, round 3 ---------- */
 :root { --line: #2a2730; --line-2: #1d1b22; --up: #6fdc8c; }
 .fr-blog, .fr-card { border-color: var(--line); }
-.fr-blog:hover { box-shadow: 0 0 0 1px #3a3642; }
+.fr-blog:hover { box-shadow: 0 0 0 1px var(--hover-line); }
 .fr-masthead h1, .fr-pagehead h1, .fr-feedhead h1 { font-family: var(--mono); font-weight: 700; letter-spacing: -.03em; }
 .fr-masthead h1 { font-size: clamp(1.9rem, 4.6vw, 2.8rem); }
 .fr-pagehead h1, .fr-feedhead h1 { font-size: 2rem; }
@@ -547,3 +547,39 @@ main { max-width: 56rem; margin: 0 auto; padding: 1.8rem 1.5rem 6rem; }
 @media (max-width: 640px) { .fr-blog .fr-lead > .fr-media { display: contents; } .fr-blog .fr-lead > .fr-media > .fr-rates { order: -1; align-self: flex-end; } }
 /* page footer */
 .fr-foot { text-align: center; font-family: var(--mono); font-size: .8rem; color: var(--muted); padding: 1.5rem 1rem 2.5rem; border-top: 1px solid var(--line-2); max-width: 56rem; margin: 0 auto; }
+
+/* ---------- accessibility ---------- */
+:root { --hover-line: #3a3642; }
+/* skip link: hidden until focused with the keyboard */
+.fr-skip { position: absolute; left: .8rem; top: -3rem; z-index: 40; background: var(--accent); color: var(--accent-ink);
+  font-family: var(--mono); padding: .45rem .9rem; border-radius: 6px; text-decoration: none; transition: top .15s; }
+.fr-skip:focus { top: .6rem; }
+main:focus-visible { outline: none; }
+/* star, bookmark and arrows: small icons, bigger tap area */
+.fr-rate, .fr-rate.up, .fr-rate.down { width: 34px; height: 34px; font-size: 1rem; color: var(--muted); }
+.fr-rates { gap: 0; }
+.fr-vsep { margin: 0 .15rem; }
+@media (pointer: coarse) { .fr-rate, .fr-rate.up, .fr-rate.down { width: 44px; height: 44px; } }
+/* small text a little bigger and brighter */
+.fr-meta { font-size: .88rem; color: var(--muted); }
+.fr-about, .fr-blog-id .fr-about { color: var(--ink-2); }
+:root { --faint: #8a8396; }
+
+/* ---------- light theme ---------- */
+[data-theme=light] {
+  --paper: #f6f4ef; --surface: #ffffff; --surface-2: #f0ede6; --ink: #1b1820; --ink-2: #3d3845;
+  --muted: #5f5868; --faint: #7a7383; --line: #ddd8ce; --line-2: #ebe7df; --hover-line: #c9c3b8;
+  --star: #b07d00; --down: #c2365c; --up: #1f8a46; --warn: #a3401c;
+  color-scheme: light;
+}
+[data-theme=light] .fr-av { color: #1b1820; }
+[data-theme=light] .fr-thumb { border-color: var(--line); }
+[data-theme=light] ::selection { background: var(--accent-soft); }
+[data-theme=light] #fr-toast { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+input, select, textarea { background: var(--surface); color: var(--ink); border-color: var(--line); }
+:root { color-scheme: dark; }
+[data-theme=light] .fr-item.old { opacity: 1; }
+[data-theme=light] .fr-item.old .fr-meta { color: var(--muted); }
+.fr-skip:not(:focus) { clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; padding: 0; top: 0; }
+.fr-skip:focus { top: .6rem; }
