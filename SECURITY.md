@@ -23,5 +23,5 @@ signing certificate fingerprint is listed in the [README](README.md#android).
 ## Checked automatically
 
 Every change runs tests with hostile feed content, dependency audits (npm audit, pip-audit),
-Python and workflow security linters (bandit, zizmor) and GitHub's CodeQL scan. See
+Python and workflow security linters (bandit, zizmor), Android Lint and GitHub's CodeQL scan. See
 [For developers](README.md#for-developers) for the list and how to run each one.

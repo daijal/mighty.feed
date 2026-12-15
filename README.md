@@ -176,6 +176,7 @@ Each check can also be run locally:
 | bandit | risky Python (shell, unsafe parsing, open schemes) | `bandit -r reader.py --severity-level medium` |
 | zizmor | unsafe GitHub workflow patterns | `zizmor .github/workflows` |
 | CodeQL | security bugs in JavaScript, Python, Java and workflows | GitHub only |
+| Android Lint | Android-specific mistakes: the app's settings file, icons, old-phone support | `cd android-app/android && ./gradlew :app:lintDebug` (needs the Android SDK) |
 
 Feed content is untrusted: anything that parses or shows it should come with a hostile-input test.
 
