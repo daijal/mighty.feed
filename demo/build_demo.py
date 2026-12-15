@@ -140,6 +140,9 @@ def icon(bg, fg, shape):
     elif shape == "snail":
         for r in range(4):
             d.ellipse([18 + r * 9, 18 + r * 9, 78 - r * 9, 78 - r * 9], outline=fg, width=5)
+    elif shape == "moon":
+        d.ellipse([20, 20, 76, 76], fill=fg)
+        d.ellipse([36, 14, 90, 68], fill=bg)
     elif shape == "die":
         d.rounded_rectangle([18, 18, 78, 78], 12, fill=fg)
         for (x, y) in [(34, 34), (62, 34), (48, 48), (34, 62), (62, 62)]:
@@ -151,53 +154,53 @@ def icon(bg, fg, shape):
 P = lambda *paras: "".join(f"<p>{x}</p>" for x in paras)
 
 FEEDS = [
-    dict(id="fieldnotes01", title="Field Notes on Tools", site="https://fieldnotes.example/",
-         subtitle="Notes on software that helps people think",
-         siteDescription="Essays on note-taking, spreadsheets, index cards and other tools for thought, from someone who has tried too many of them.",
-         note="Slow, careful posts about note-taking tools. Usually worth it.",
-         categories=["tools-for-thought"], level="pin", icon=icon((44, 95, 79), (236, 226, 200), "leaf")),
-    dict(id="slowweb00002", title="The Slow Web Gazette", site="https://slowweb.example/",
-         subtitle="Small websites, made by hand",
-         siteDescription="A weekly link roundup and the occasional essay about the independent web: personal sites, webrings, RSS and the people who keep them going.",
-         categories=["independent-web"], level="normal", icon=icon((214, 120, 90), (255, 240, 220), "snail")),
-    dict(id="playful00003", title="Playful Systems", site="https://playful.example/",
-         subtitle="", siteDescription="A game designer writes about rules, feedback loops and why some games feel fair when you lose.",
-         categories=["game-design"], level="normal", icon=icon((60, 70, 120), (240, 236, 250), "die")),
-    dict(id="unmasked0004", title="Unmasked Hours", site="https://unmasked.example/",
-         subtitle="Autistic life, work and rest, written slowly",
-         siteDescription="", categories=["neurodiversity"], level="normal", icon=None),
-    dict(id="commons00005", title="Commons Quarterly", site="https://commons.example/",
-         subtitle="", siteDescription="Policy writing on digital commons, interoperability and who gets to own the tools we all depend on.",
-         categories=["tech-policy"], level="picky", icon=None),
-    dict(id="margins00006", title="Margins & Footnotes", site="https://margins.example/",
-         subtitle="On academic writing", siteDescription="Practical advice on academic writing, supervision and getting a thesis finished.",
-         categories=["academia"], level="bookmark", icon=None),
+    dict(id="allotment001", title="Allotment Diaries", site="https://allotment.example/",
+         subtitle="Notes from a small vegetable plot",
+         siteDescription="Essays on growing food in a rented allotment: what to plant, what to give up on, and how to keep going through a wet summer.",
+         note="Slow, careful posts about vegetable growing. Usually worth it.",
+         categories=["gardening"], level="pin", icon=icon((44, 95, 79), (236, 226, 200), "leaf")),
+    dict(id="saturday0002", title="The Saturday Ride", site="https://saturdayride.example/",
+         subtitle="Cycling around the city, slowly",
+         siteDescription="A weekly roundup of quiet routes, bike-shop finds and café stops, plus the occasional essay about getting around town on two wheels.",
+         categories=["cycling"], level="normal", icon=icon((214, 120, 90), (255, 240, 220), "snail")),
+    dict(id="nightsky0003", title="Night Sky Notes", site="https://nightsky.example/",
+         subtitle="", siteDescription="An amateur astronomer writes about what you can see from a back garden with binoculars, a small telescope, and patience.",
+         categories=["astronomy"], level="normal", icon=icon((40, 46, 90), (240, 236, 250), "moon")),
+    dict(id="breadpat0004", title="Bread & Patience", site="https://breadpatience.example/",
+         subtitle="Home baking, one loaf at a time",
+         siteDescription="", categories=["baking"], level="normal", icon=None),
+    dict(id="oldstreet005", title="Old Streets", site="https://oldstreets.example/",
+         subtitle="", siteDescription="Local history written for walkers: why a street bends where it does, and what the buildings used to be.",
+         categories=["local-history"], level="picky", icon=None),
+    dict(id="workbench006", title="The Workbench", site="https://workbench.example/",
+         subtitle="Beginner woodworking", siteDescription="Practical woodworking for people with a small flat and a few hand tools.",
+         categories=["woodworking"], level="bookmark", icon=None),
 ]
 
 FOOTNOTE_POST = P(
-    "Most notes apps are sold as gardens: places where ideas grow, link up and surprise you. Most of us use them as filing cabinets. We put things in, we rarely take them out, and every few months we feel a vague guilt about the mess.",
-    "That's not a moral failing. A garden needs tending, and tending takes a kind of attention that a busy week doesn't leave over.<sup id=\"fnref:1\"><a href=\"#fn:1\">1</a></sup> A filing cabinet asks for nothing except that you put things in the right drawer.",
-    "So before you migrate to another app, it's worth asking which one you actually want. Here's how the two compare in practice:",
-) + """<table><thead><tr><th>Aspect</th><th>Filing cabinet</th><th>Garden</th></tr></thead><tbody>
-<tr><td>Main action</td><td>Store and retrieve</td><td>Revisit and connect</td></tr>
-<tr><td>Weekly time</td><td>Minutes</td><td>An hour or more</td></tr>
-<tr><td>Fails when</td><td>You forget the drawer</td><td>You stop visiting</td></tr>
-<tr><td>Best for</td><td>Reference, admin, recipes</td><td>Research, writing, slow questions</td></tr>
+    "Most garden plans are drawn like showrooms: every bed full, every row neat, a photo-ready plot by midsummer. Most of us actually need a pantry, a plot that quietly keeps the kitchen supplied.",
+    "That's not a lack of ambition. A showroom needs constant attention, and that kind of attention is something a busy week doesn't leave over.<sup id=\"fnref:1\"><a href=\"#fn:1\">1</a></sup> A pantry plot asks for little except that you sow a bit, often.",
+    "So before you order this year's seeds, it's worth asking which one you actually want. Here's how the two compare in practice:",
+) + """<table><thead><tr><th>Aspect</th><th>Showroom plot</th><th>Pantry plot</th></tr></thead><tbody>
+<tr><td>Main aim</td><td>Look full and tidy</td><td>Keep the kitchen supplied</td></tr>
+<tr><td>Weekly time</td><td>Several hours</td><td>An hour or less</td></tr>
+<tr><td>Fails when</td><td>You miss a weekend</td><td>You forget to sow again</td></tr>
+<tr><td>Best crops</td><td>Big single harvests</td><td>Salad, herbs, beans, chard</td></tr>
 </tbody></table>""" + P(
-    "Neither is better. The trouble starts when a tool designed for one is judged by the standards of the other.<sup id=\"fnref:2\"><a href=\"#fn:2\">2</a></sup>",
-    "My own compromise is boring: a cabinet for almost everything, and one small garden for the three or four questions I'm actually living with this year.",
-) + """<details><summary>What's in my small garden right now</summary><p>How people decide what to read; why spreadsheets beat databases for most humans; what "local-first" means for people who don't write code.</p></details>
+    "Neither is better. The trouble starts when a plot meant for one is judged by the standards of the other.<sup id=\"fnref:2\"><a href=\"#fn:2\">2</a></sup>",
+    "My own compromise is boring: a pantry for almost everything, and one small showroom bed of dahlias, because I like looking at them.",
+) + """<details><summary>What's in the pantry beds right now</summary><p>Chard that never gives up; a row of winter salad; leeks I keep forgetting about.</p></details>
 <div class="footnotes"><ol>
-<li id="fn:1"><p>Tending, here, means rereading old notes on purpose and rewriting them in light of what you know now. <a href="#fnref:1">↩</a></p></li>
-<li id="fn:2"><p>Tool reviews nearly always test the garden features, because they're the ones that demo well. <a href="#fnref:2">↩</a></p></li>
+<li id="fn:1"><p>Attention, here, means weeding, watering and thinning on a schedule, not just admiring things. <a href="#fnref:1">↩</a></p></li>
+<li id="fn:2"><p>Garden magazines nearly always photograph showrooms, because pantries don't look like much in June. <a href="#fnref:2">↩</a></p></li>
 </ol></div>"""
 
 BOARD_POST = P(
-    "The first time I played a particular farming board game, I lost badly, and I understood exactly why. That second part is rarer than it sounds.",
-    "Every turn, the game showed me the consequences of the turn before: fields I hadn't planted were empty, animals I hadn't housed wandered off. The feedback loop was short, visible and fair.",
-    "Compare that with games where you lose because of a decision made forty minutes earlier and never shown again. You don't learn from those. You just feel unlucky.",
-) + """<details><summary>Three questions I now ask of every loop I design</summary><ol><li>Can the player see the cause and the effect on the same screen?</li><li>Does the effect arrive before they've forgotten the cause?</li><li>Can they act on what they learned next turn?</li></ol></details>""" + P(
-    "None of this is new; it's what good teachers do. Games simply make it easy to measure.",
+    "The first time I pointed a cheap pair of binoculars at the Moon, I expected a blur. Instead I could see craters along the edge of the shadow, sharp enough to count.",
+    "That edge, the line between day and night on the Moon, is where the detail is. Sunlight comes in low there, and every crater wall throws a long shadow.",
+    "Compare that with a full Moon, which is bright, flat and oddly boring through binoculars. The best night to look is not the night it looks best to the naked eye.",
+) + """<details><summary>Three things I now check before going out</summary><ol><li>Where is the Moon's shadow line tonight?</li><li>Is it high enough to clear the rooftops?</li><li>Have I given my eyes ten minutes to adjust?</li></ol></details>""" + P(
+    "None of this needs expensive kit. It just needs a clear evening and a little planning.",
 )
 
 
@@ -207,56 +210,56 @@ def generic(summary, extra):
 
 POSTS = [
     # fid, title, summary, age (days), words, image kind, body
-    ("fieldnotes01", "Your notes app is a filing cabinet, not a garden",
-     "Most of us don't tend our notes; we file them. That's fine, as long as we stop judging our tools by the wrong standard.", 0.4, 1180, "garden", FOOTNOTE_POST),
-    ("fieldnotes01", "Three weeks with a paper index card system",
-     "I moved my to-do list onto index cards for three weeks. The surprising part was what I stopped writing down.", 6, 1650, "cards", None),
-    ("fieldnotes01", "What spreadsheets got right",
-     "Spreadsheets let ordinary people build software without ever being told they were programming. Newer tools keep forgetting why that worked.", 13, 2300, "grid", None),
-    ("fieldnotes01", "Local-first, explained without the jargon",
-     "Your files live on your device first and sync second. That one change in order fixes more problems than it sounds like it should.", 24, 1400, None, None),
-    ("slowweb00002", "Link roundup #142", "This week: a webring for bakers, a hand-drawn site map, and a very long page about fonts.", 1, 380, None, None),
-    ("slowweb00002", "Why I stopped using analytics on my personal site",
-     "Visitor numbers made me write for an imagined crowd. Turning them off made the site feel like mine again.", 2, 1250, "web", None),
-    ("slowweb00002", "Link roundup #141", "Seven small sites, two RSS tips and a guestbook that still works after twenty years.", 8, 420, None, None),
-    ("slowweb00002", "A guided tour of tiny websites", "Some of the best pages on the web are a single screen long. A tour of twelve of them, and what they have in common.", 11, 1900, "hills", None),
-    ("slowweb00002", "Link roundup #140", "Personal wikis, a zine about HTML, and a reader-submitted list of favourite 404 pages.", 15, 400, None, None),
-    ("slowweb00002", "Link roundup #139", "A slow week: three links and a note about our server move.", 22, 210, None, None),
-    ("playful00003", "The board game that taught me about feedback loops",
-     "Losing is fine when you can see why. A farming game showed me what a fair feedback loop looks like.", 3, 980, "loop", BOARD_POST),
-    ("playful00003", "Designing failure that feels fair",
-     "Players forgive hard games and resent unfair ones. The difference is mostly about what the game lets them see.", 9, 1720, None, None),
-    ("playful00003", "A short history of the inventory screen",
-     "From text adventures to survival games, the humble inventory grid tells a story about what designers think players can keep in their heads.", 19, 2600, "inventory", None),
-    ("unmasked0004", "Planning a week around energy, not time",
-     "A calendar shows when things happen, not what they cost. I started planning with a second column: how much each thing takes out of me.", 2, 1500, "week", None),
-    ("unmasked0004", "What an accommodation request actually looks like",
-     "The email I sent, what I asked for, what I didn't, and what happened next. Written for anyone about to send their first one.", 10, 2100, None, None),
-    ("unmasked0004", "Notes from a quiet conference room",
-     "A conference added a quiet room this year. A few notes on who used it, and why it should be the norm rather than a kindness.", 20, 900, "room", None),
-    ("commons00005", "Interoperability, explained with train tickets",
-     "Imagine needing a different ticket for every train company on one journey. That's roughly where messaging apps are today.", 5, 1600, "tickets", None),
-    ("commons00005", "Who maintains the maintainers?",
-     "Open source infrastructure is used by everyone and funded by almost no one. Three models that are starting to change that.", 30, 2800, None, None),
-    ("margins00006", "The paragraph is the unit of thought", "If you can't summarise a paragraph in one sentence, it's probably two paragraphs.", 4, 1100, None, None),
-    ("margins00006", "Writing the introduction last", "Why your first chapter is the worst place to start writing, and what to do instead.", 16, 1300, None, None),
+    ("allotment001", "Your vegetable plot is a pantry, not a showroom",
+     "Most of us don't need a picture-perfect garden; we need one that keeps feeding us. That's fine, as long as we stop judging it by the wrong standard.", 0.4, 1180, "garden", FOOTNOTE_POST),
+    ("allotment001", "Three weeks of sowing a little every Sunday",
+     "I sowed one short row every Sunday for three weeks. The surprising part was how much less went to waste.", 6, 1650, "cards", None),
+    ("allotment001", "What square-foot planting got right",
+     "Dividing a bed into small squares let beginners plan a garden without ever being told they were doing crop rotation. Newer methods keep forgetting why that worked.", 13, 2300, "grid", None),
+    ("allotment001", "Composting, explained without the jargon",
+     "Greens, browns, air and time. That one recipe fixes more problems than it sounds like it should.", 24, 1400, None, None),
+    ("saturday0002", "Ride roundup #142", "This week: a canal path with no traffic lights, a bakery that opens at six, and a very long post about tyre pressure.", 1, 380, None, None),
+    ("saturday0002", "Why I stopped tracking my rides",
+     "Speed and distance numbers made me ride for an imagined leaderboard. Turning them off made cycling feel like mine again.", 2, 1250, "hills", None),
+    ("saturday0002", "Ride roundup #141", "Seven quiet streets, two puncture tips and a café that still has a bike rack from the eighties.", 8, 420, None, None),
+    ("saturday0002", "A guided tour of the city's hidden cut-throughs", "Some of the best routes in town are a single alley long. A tour of twelve of them, and what they have in common.", 11, 1900, "web", None),
+    ("saturday0002", "Ride roundup #140", "Folding bikes, a hand-drawn route map, and a reader-submitted list of favourite hills.", 15, 400, None, None),
+    ("saturday0002", "Ride roundup #139", "A slow week: three links and a note about winter lights.", 22, 210, None, None),
+    ("nightsky0003", "What cheap binoculars taught me about the Moon",
+     "The best night to look at the Moon isn't the full Moon. A pair of binoculars showed me where the detail really is.", 3, 980, "loop", BOARD_POST),
+    ("nightsky0003", "Finding Saturn from a city garden",
+     "Light pollution hides most stars, but not the planets. How to find Saturn when you can barely see the Plough.", 9, 1720, None, None),
+    ("nightsky0003", "A short history of the star chart",
+     "From carved stones to phone apps, the way we map the sky tells a story about what people needed to find, and when.", 19, 2600, "inventory", None),
+    ("breadpat0004", "Planning a bake around the dough, not the clock",
+     "A recipe says how long things take, not when the dough is ready. I started baking by watching the dough instead.", 2, 1500, "week", None),
+    ("breadpat0004", "What a sourdough starter actually needs",
+     "Flour, water, warmth and a regular feed. Written for anyone about to make their first one.", 10, 2100, None, None),
+    ("breadpat0004", "Notes from a cold kitchen",
+     "Winter slowed every loaf down. A few notes on what changed, and why a cool kitchen isn't a problem once you plan for it.", 20, 900, "room", None),
+    ("oldstreet005", "Why the old tram lines still shape the city",
+     "The trams stopped running decades ago, but the streets they ran on are still the widest in town. A walk along the old routes.", 5, 1600, "tickets", None),
+    ("oldstreet005", "Who looks after the town clock?",
+     "Everyone checks it and nobody knows who winds it. The story of three volunteers who have kept it running for twenty years.", 30, 2800, None, None),
+    ("workbench006", "The joint is the heart of the build", "If a joint doesn't fit before glue, it won't fit after. Most beginner problems start there.", 4, 1100, None, None),
+    ("workbench006", "Sand last, not first", "Why sanding too early wastes an afternoon, and what to do instead.", 16, 1300, None, None),
 ]
 
 EXTRA = {
-    "Three weeks with a paper index card system": "The rule was simple: one task per card, and the stack had to fit in a pocket. After a week, the stack got shorter, not because I did more, but because I stopped writing down things I was never going to do.",
-    "What spreadsheets got right": "A cell shows its value and hides its formula until you ask. That small courtesy, showing results first and mechanics second, is the whole trick.",
-    "Local-first, explained without the jargon": "When the network drops, nothing breaks; when a company shuts down, your files are still yours. The hard part, merging changes from two devices, is the part software has only recently got good at.",
-    "Why I stopped using analytics on my personal site": "The numbers were small and always would be. But they were enough to make me check them, and checking them was enough to change what I wrote.",
-    "A guided tour of tiny websites": "They load instantly, they say one thing, and they're clearly made by a person. Most of them haven't changed in years, and don't need to.",
-    "Designing failure that feels fair": "If a player can name the mistake that cost them the game, they'll try again. If they can't, they'll blame the dice.",
-    "A short history of the inventory screen": "Text adventures trusted you to remember what you carried. Then came grids, weights, and finally the full-blown spreadsheet of modern survival games.",
-    "Planning a week around energy, not time": "Some one-hour meetings cost me an afternoon. Writing that down, next to the time, was the first plan I've ever kept to.",
-    "What an accommodation request actually looks like": "I asked for written agendas before meetings and the option to keep my camera off. Both were granted in a day. I'd spent three months working up to asking.",
-    "Notes from a quiet conference room": "It was full most of the day. Plenty of the people in it would never have described themselves as needing it.",
-    "Interoperability, explained with train tickets": "Railways solved this with shared standards a century ago. The technical problem for messaging is smaller; the business problem is bigger.",
-    "Who maintains the maintainers?": "Foundations, public funding and company pledges each help a little. None of them, yet, pays for the unglamorous work of keeping old code safe.",
-    "The paragraph is the unit of thought": "Supervisors often comment on sentences when the problem is the paragraph. Fix the paragraph and the sentences often fix themselves.",
-    "Writing the introduction last": "An introduction promises what the thesis delivers. You can only write that promise once you know what you delivered.",
+    "Three weeks of sowing a little every Sunday": "The rule was simple: one short row, every Sunday, whatever the weather. After a few weeks there was always something ready, and never a glut nobody could eat.",
+    "What square-foot planting got right": "A square holds one crop and shows you its space at a glance. That small courtesy, showing the plan first and the theory second, is the whole trick.",
+    "Composting, explained without the jargon": "Too wet and it smells; too dry and nothing happens. Turning it once a month is the part most people skip, and the part that matters most.",
+    "Why I stopped tracking my rides": "The numbers were small and always would be. But they were enough to make me check them, and checking them was enough to change where I rode.",
+    "A guided tour of the city's hidden cut-throughs": "They're quiet, they're short, and they're clearly used by people who live nearby. Most of them haven't changed in years, and don't need to.",
+    "Finding Saturn from a city garden": "Look south, find the brightest point that doesn't twinkle, and wait for a still night. Even a small telescope shows the rings.",
+    "A short history of the star chart": "Early charts trusted you to know the constellations. Then came grids, coordinates and finally apps that point the way for you.",
+    "Planning a bake around the dough, not the clock": "Some doughs rise in three hours, others in eight. Writing down how each one looked, next to the time, was the first schedule I've ever kept to.",
+    "What a sourdough starter actually needs": "I fed mine twice a day for a week, then once a day in the fridge. It survived a holiday. I'd spent months working up to making one.",
+    "Notes from a cold kitchen": "Loaves took twice as long to rise. Plenty of them were better for it.",
+    "Why the old tram lines still shape the city": "The rails are gone, but the gentle curves and wide junctions are still there, if you know where to look.",
+    "Who looks after the town clock?": "It takes forty turns of a key every week. None of the three volunteers has ever been paid for it.",
+    "The joint is the heart of the build": "Teachers often comment on finish when the problem is the joint. Fix the joint and the finish often fixes itself.",
+    "Sand last, not first": "Sanding promises a smooth result. You can only deliver it once every cut and joint is done.",
 }
 
 
@@ -269,9 +272,9 @@ def build_state():
         if kind and kind not in covers:
             covers[kind] = cover(kind, i)
         if body is None:
-            body = generic(summary, EXTRA.get(title, "")) if not title.startswith("Link roundup") else (
+            body = generic(summary, EXTRA.get(title, "")) if not title.startswith("Ride roundup") else (
                 P(summary) + "<ul><li><a href=\"https://example.com/\">A sample link</a>: one line on why it's worth a look.</li>"
-                "<li><a href=\"https://example.com/\">Another sample link</a>: a small site made by hand.</li></ul>"
+                "<li><a href=\"https://example.com/\">Another sample link</a>: a quiet route worth a detour.</li></ul>"
                 + P("<em>This is a sample post in the MightyFeed demo.</em>"))
         posts[pid] = {"id": pid, "feed": fid, "title": title, "link": f"https://example.com/sample/{pid}", "age": age,
                       "words": words, "summary": summary, "excerpt": summary, "image": covers.get(kind),
@@ -281,17 +284,17 @@ def build_state():
     user = {
         "prefs": {"perBlog": 3, "slider": 0.5, "refreshMinutes": 60, "layout": "cards"},
         "rules": [], "dismissed": {}, "buckets": {},
-        "ratings": {t("What spreadsheets got right"): 1, t("Designing failure that feels fair"): 1,
-                    t("Link roundup #140"): -1, t("Link roundup #139"): -1},
-        "reads": {t("Three weeks with a paper index card system"): {"ago": 5, "max": 1, "pos": 0},
-                  t("What spreadsheets got right"): {"ago": 12, "max": 1, "pos": 0},
-                  t("Designing failure that feels fair"): {"ago": 8, "max": 0.95, "pos": 0},
-                  t("Planning a week around energy, not time"): {"ago": 1, "max": 1, "pos": 0},
-                  t("What an accommodation request actually looks like"): {"ago": 2, "max": 0.42, "pos": 0.42},
-                  t("Why I stopped using analytics on my personal site"): {"ago": 2, "max": 0.8, "pos": 0},
-                  t("Link roundup #140"): {"ago": 14, "max": 0.05, "pos": 0},
-                  t("Link roundup #139"): {"ago": 20, "max": 0.05, "pos": 0}},
-        "saved": {t("What spreadsheets got right"): {"ago": 11}, t("What an accommodation request actually looks like"): {"ago": 2}},
+        "ratings": {t("What square-foot planting got right"): 1, t("Finding Saturn from a city garden"): 1,
+                    t("Ride roundup #140"): -1, t("Ride roundup #139"): -1},
+        "reads": {t("Three weeks of sowing a little every Sunday"): {"ago": 5, "max": 1, "pos": 0},
+                  t("What square-foot planting got right"): {"ago": 12, "max": 1, "pos": 0},
+                  t("Finding Saturn from a city garden"): {"ago": 8, "max": 0.95, "pos": 0},
+                  t("Planning a bake around the dough, not the clock"): {"ago": 1, "max": 1, "pos": 0},
+                  t("What a sourdough starter actually needs"): {"ago": 2, "max": 0.42, "pos": 0.42},
+                  t("Why I stopped tracking my rides"): {"ago": 2, "max": 0.8, "pos": 0},
+                  t("Ride roundup #140"): {"ago": 14, "max": 0.05, "pos": 0},
+                  t("Ride roundup #139"): {"ago": 20, "max": 0.05, "pos": 0}},
+        "saved": {t("What square-foot planting got right"): {"ago": 11}, t("What a sourdough starter actually needs"): {"ago": 2}},
     }
     return {"feeds": {f["id"]: {**f, "url": f["site"] + "feed.xml", "added": 0, "lastError": None} for f in FEEDS},
             "posts": posts, "user": user}
