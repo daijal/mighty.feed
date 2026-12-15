@@ -68,7 +68,6 @@ function applyAccent() {
   st.setProperty('--accent', c);
   st.setProperty('--accent-2', `color-mix(in srgb, ${c} 80%, black)`);
   st.setProperty('--accent-soft', `color-mix(in srgb, ${c} 15%, transparent)`);
-  st.setProperty('--line', `color-mix(in srgb, ${c} 26%, #15131b)`);
 }
 async function load() {
   S = await api('GET', '/api/state');
@@ -263,7 +262,7 @@ function arrow(dir) {
   svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('width', '1em'); svg.setAttribute('height', '1em');
   svg.setAttribute('aria-hidden', 'true');
   const path = document.createElementNS(NS, 'path');
-  path.setAttribute('d', dir === 'up' ? 'M8 2.5 13.5 8.5H10.25V13.5H5.75V8.5H2.5Z' : 'M8 13.5 2.5 7.5H5.75V2.5H10.25V7.5H13.5Z');
+  path.setAttribute('d', dir === 'up' ? 'M3 10.5 8 5.5 13 10.5' : 'M3 5.5 8 10.5 13 5.5');
   path.setAttribute('stroke-linejoin', 'round');
   svg.append(path);
   return svg;
@@ -349,6 +348,32 @@ function pageHead(title, sub) {
 
 // Home: the "hybrid" from the post. Blogs sorted by their latest *visible*
 // post, last N posts each. No counts. Pinned blogs with unfinished posts on top.
+// Home's subtitle: a different slogan each visit (never the same twice in a row).
+const SLOGANS = [
+  'A feed of your own, filled with things you’ve chosen to follow.',
+  'A little corner of the web, curated by you.',
+  'The independent web, one subscription at a time.',
+  'New writing from the people you’ve chosen to follow.',
+  'Your own selection of what the web has to offer.',
+  'A feed shaped by your interests, on your terms.',
+  'Follow writers. Discover ideas. Make the web your own.',
+  'A collection of good things from your corner of the internet.',
+  'A place for the parts of the internet you actually want to read.',
+  'Your subscriptions, your selection, your reading space.',
+  'The web as you’ve chosen to read it.',
+  'A feed that reflects your curiosity.',
+];
+let sloganNow = null;
+function slogan() {
+  if (sloganNow === null) {
+    let last = -1; try { last = +sessionStorage.getItem('mf-slogan'); } catch {}
+    sloganNow = Math.floor(Math.random() * (SLOGANS.length - 1));
+    if (sloganNow >= last && last >= 0) sloganNow++;
+    try { sessionStorage.setItem('mf-slogan', sloganNow); } catch {}
+  }
+  return SLOGANS[sloganNow];
+}
+addEventListener('hashchange', () => { if (!/^#\/?(home)?$/.test(location.hash)) sloganNow = null; });
 function viewHome() {
   setNav('home');
   const n = S.user.prefs.perBlog || 3, now = Date.now();
@@ -367,9 +392,10 @@ function viewHome() {
   const isOld = (p) => levelOf(p.feed) !== 'pin' && now - p.date * 1000 > 14 * DAY;
   fill(main, 
     h('header', { class: 'fr-masthead' },
-      h('div', { class: 'fr-date' }, new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })),
+      h('div', { class: 'fr-date' }, new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }),
+        checked ? h('span', { class: 'fr-checked' }, ` · checked ${ago(checked)}`) : null),
       h('h1', {}, 'From your blogs'),
-      rows.length ? h('p', { class: 'fr-sub' }, 'Newest first, a few posts each. Read whatever you like, or nothing.' + (checked ? ` Checked ${ago(checked)}.` : '')) : null),
+      h('p', { class: 'fr-sub fr-slogan' }, slogan())),
     rows.length ? '' : emptyState(),
     ...rows.map(({ fid, vis, pinnedTop }) => {
       const f = S.feeds[fid];
@@ -441,7 +467,7 @@ function viewBlogs(query = '') {
   input.focus();
 }
 
-// Side Quest (called Chef's choice in the design notes): not comprehensive. A few recent things the model thinks you
+// Muse’s Choice (called Chef's choice in the design notes): not comprehensive. A few recent things the model thinks you
 // shouldn't miss, at most two per blog.
 function viewChef() {
   setNav('chef');
@@ -454,7 +480,7 @@ function viewChef() {
   const perFeed = {}, picks = [];
   for (const x of cands) { if ((perFeed[x.p.feed] = (perFeed[x.p.feed] || 0) + 1) <= 2) picks.push(x); if (picks.length >= 7) break; }
   fill(main, 
-    pageHead('Side Quest', 'A few recent posts you probably shouldn’t miss. Not everything, on purpose.'),
+    pageHead('Muse’s Choice', 'A few recent posts you probably shouldn’t miss. Not everything, on purpose.'),
     trained < 5 ? h('div', { class: 'fr-banner' }, 'The chef doesn’t know you yet. Read a few posts, or vote with the ↑ / ↓ arrows next to titles, and suggestions will show up here.') : null,
     picks.length ? h('div', { class: 'fr-grid' }, picks.map(({ p }) => h('div', { class: 'fr-card' }, postItem(p, { variant: 'lead', showBlog: true }))))
       : trained >= 5 ? h('p', { class: 'fr-empty' }, 'Nothing stands out right now. That’s fine.') : null,
@@ -683,7 +709,7 @@ function viewSettings() {
             onclick: () => { patchUser(['prefs', 'accent'], k, { now: true }); applyAccent(); viewSettings(); } });
         }))),
     h('label', { class: 'fr-field' }, h('strong', {}, 'What should “you’ll probably like this” mean?'),
-      h('p', { class: 'fr-sub' }, 'This only affects Picky blogs, rarely-read Normal blogs, Side Quest and the “maybe this” hints. Nothing is ever reordered on Home by it.'),
+      h('p', { class: 'fr-sub' }, 'This only affects Picky blogs, rarely-read Normal blogs, Muse’s Choice and the “maybe this” hints. Nothing is ever reordered on Home by it.'),
       slider, h('div', { class: 'fr-ends' }, h('span', {}, '← What I actually read'), h('span', {}, 'What I say I want (my votes) →'))),
     h('p', { class: 'fr-sub' }, `The reader has learned from ${nread} post${nread === 1 ? '' : 's'} you opened and ${nr} vote${nr === 1 ? '' : 's'}.`,
       nr ? h('button', { class: 'fr-btn link', onclick: () => { if (confirm('Forget all your up/down votes?')) { for (const k of Object.keys(S.user.ratings)) patchUser(['ratings', k], null); model = train(); viewSettings(); } } }, ' Forget votes') : null),

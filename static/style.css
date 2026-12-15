@@ -492,3 +492,18 @@ main { max-width: 56rem; margin: 0 auto; padding: 1.8rem 1.5rem 6rem; }
   .fr-rate, .fr-rate.up, .fr-rate.down { width: 32px; height: 30px; }
 }
 @media (max-width: 640px) { .fr-nav { flex: 0 0 100%; } }
+
+/* ---------- Dec 15, round 3 ---------- */
+:root { --line: #2a2730; --line-2: #1d1b22; --up: #6fdc8c; }
+.fr-blog, .fr-card { border-color: var(--line); }
+.fr-blog:hover { box-shadow: 0 0 0 1px #3a3642; }
+.fr-masthead h1, .fr-pagehead h1, .fr-feedhead h1 { font-family: var(--mono); font-weight: 700; letter-spacing: -.03em; }
+.fr-masthead h1 { font-size: clamp(1.9rem, 4.6vw, 2.8rem); }
+.fr-pagehead h1, .fr-feedhead h1 { font-size: 2rem; }
+.fr-checked { color: var(--faint); text-transform: none; }
+.fr-tagline { font-family: var(--mono); font-weight: 400; font-size: .78rem; color: var(--muted); margin-left: .9rem; letter-spacing: 0; }
+.fr-rate.up.on { color: var(--up); }
+.fr-rate svg { stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.fr-rate.up.on svg, .fr-rate.down.on svg { fill: none; stroke-width: 2.6; }
+@media (max-width: 900px) { .fr-tagline { display: none; } }
+@media (max-width: 640px) { .fr-tagline { display: inline; font-size: .66rem; margin-left: .6rem; } }
