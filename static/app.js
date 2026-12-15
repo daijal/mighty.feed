@@ -815,7 +815,7 @@ function viewSettings() {
     h('p', { class: 'fr-sub' }, h('kbd', {}, '/'), ' search blogs · ', h('kbd', {}, 'g'), ' then ', h('kbd', {}, 'h'), '/', h('kbd', {}, 'b'), '/', h('kbd', {}, 'c'), ' go to Home/Blogs/Muse’s Pick · ',
       h('kbd', {}, 'Esc'), ' back · in a post: ', h('kbd', {}, '+'), ' vote up, ', h('kbd', {}, '-'), ' vote down, ', h('kbd', {}, 's'), ' favourite, ', h('kbd', {}, 'l'), ' read later, ', h('kbd', {}, 'm'), ' read / unread, ', h('kbd', {}, 'o'), ' open original'),
     h('h2', {}, 'Your data'),
-    h('p', { class: 'fr-sub' }, 'Everything is in the data folder next to reader.py: state.json (subscriptions, ratings, reading positions, filters) and one HTML file per post. Copy that folder to move or back it up.'),
+    h('p', { class: 'fr-sub' }, 'Everything is in one folder' + (S.dataDir ? ': ' : '.'), S.dataDir ? h('code', {}, S.dataDir) : null, '. It holds state.json (subscriptions, ratings, reading positions, filters) and one HTML file per post. Copy that folder to move or back it up.'),
   );
 }
 function globalRules() {

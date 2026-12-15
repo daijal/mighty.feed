@@ -6,7 +6,7 @@ A small, local feed reader that tries to follow the six "laws" in dynomight's
 didn't ask for.
 
 - **One Python file** (`reader.py`). It uses only the standard library, with no `pip install`.
-- **Your data stays with you**: `data/state.json` (subscriptions, filters, ratings,
+- **Your data stays with you**: `state.json` (subscriptions, filters, ratings,
   reading positions) plus one sanitised HTML file per post. It's plain JSON you can read,
   back up or move.
 - **OPML import/export**, so you can leave whenever you like.
@@ -15,33 +15,35 @@ didn't ask for.
 
 **Try it without installing:** [open the demo](https://claude.ai/artifact/S2qVYGrPxdLk6EihxsnBDg). It uses invented sample blogs and keeps your clicks in your own browser.
 
-## Run it
+## Install
 
-```sh
-git clone https://github.com/daijal/mightyfeed
-cd mightyfeed
-python3 reader.py            # needs Python 3.9+
-# open http://127.0.0.1:8765
-```
+MightyFeed runs on your own computer and opens in your browser. It needs Python 3.9 or newer (free).
 
-**On Windows**, step by step:
-1. Install Python from python.org (tick "Add python.exe to PATH").
-2. On GitHub, click **Code → Download ZIP** and extract it.
-3. Open the folder that contains `reader.py`, type `cmd` in the address bar, press Enter.
-4. Type `py reader.py` and press Enter. Leave that window open while you read.
-5. Open http://127.0.0.1:8765 in your browser.
+1. **Download:** click the green **Code** button above, then **Download ZIP**, and unzip it.
+2. **Start:**
+   - **Windows:** double-click **`start-windows.bat`**. If Python is missing, it opens the download
+     page: install it, tick **"Add python.exe to PATH"**, then double-click again.
+   - **Mac:** double-click **`start-mac.command`**. The first time, macOS may refuse: right-click it,
+     choose **Open**, then **Open** again. If it asks to install developer tools, click Install and wait.
+   - **Linux / command line:** `python3 reader.py`
+3. Your browser opens **http://127.0.0.1:8765**. Keep the small black window open while you read;
+   closing it stops MightyFeed.
 
-If `py` says "no installs", run `py install default` once, then try again.
+It starts with one blog (dynomight.net). Add more under **Subscriptions**, or import an OPML file
+from another reader.
 
-On first run it subscribes to dynomight.net as a starter (use `--no-seed` to skip that).
-It checks every blog in the background each hour (adjustable in Settings).
+**Your data** (blogs, votes, stars, reading positions) lives in a folder called **`MightyFeed`** in your
+home folder, as plain JSON, so you can read it, back it up or move it. (Older copies that already have a
+`data` folder next to `reader.py` keep using that.)
 
-Options: `--port 8765`, `--data ./data`, `--host 127.0.0.1`, `--no-refresh`.
+**Updating:** download the ZIP again and start the new copy. Your data isn't in the program folder, so
+nothing is lost. You can delete the old folder.
 
-`--host 0.0.0.0` lets your phone reach it over your home network, but there's
-**no login**. Only do that on a network you trust, or behind something like
-Tailscale or a reverse proxy with auth.
+**On your phone:** MightyFeed has no logins, so it only listens to the computer it runs on. To read on a
+phone, run it on an always-on computer and reach it through something private like
+[Tailscale](https://tailscale.com/) (`python3 reader.py --host 0.0.0.0`). Don't expose it to the open internet.
 
+Options: `--port 8765`, `--data <folder>`, `--host 127.0.0.1`, `--no-browser`, `--no-refresh`, `--no-seed`.
 Tests: `python3 -m unittest test_reader`
 
 ## What's where

@@ -12,6 +12,7 @@ All state lives in ./data (plain JSON + one HTML file per post), so it is
 yours to back up, inspect, or move.
 """
 import argparse
+import webbrowser
 import hashlib
 import html
 import json
@@ -991,7 +992,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(302, {}, headers={"Location": "/#/subs?add=" + urllib.parse.quote(target, safe="")})
         if p == "/api/state":
             with STORE.lock:
-                body = json.dumps(STORE.d, ensure_ascii=False).encode("utf-8")
+                body = json.dumps({**STORE.d, "dataDir": os.path.abspath(STORE.dir)}, ensure_ascii=False).encode("utf-8")
             return self._send(200, body=body)
         m = re.fullmatch(r"/api/content/([0-9a-f]{16})", p)
         if m:
@@ -1050,15 +1051,33 @@ class Handler(BaseHTTPRequestHandler):
             self._send(400, {"error": str(getattr(e, "reason", None) or e)[:300]})
 
 
+def default_data_dir():
+    # Older copies kept data next to reader.py; keep using it if it's there.
+    # New installs keep it in the home folder, so updating the program never touches it.
+    local = os.path.join(HERE, "data")
+    return local if os.path.isdir(local) else os.path.join(os.path.expanduser("~"), "MightyFeed")
+
+
 def main():
     global STORE
     ap = argparse.ArgumentParser(description="MightyFeed: a local feed reader")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--host", default="127.0.0.1", help="interface to listen on (default: only this computer)")
-    ap.add_argument("--data", default=os.path.join(HERE, "data"), help="where subscriptions and reading state live")
+    ap.add_argument("--data", default=default_data_dir(), help="where subscriptions and reading state live "
+                    "(default: a 'data' folder next to reader.py if there is one, else 'MightyFeed' in your home folder)")
+    ap.add_argument("--no-browser", action="store_true", help="don't open the browser on start")
     ap.add_argument("--no-seed", action="store_true", help="on first run, don't subscribe to dynomight.net")
     ap.add_argument("--no-refresh", action="store_true", help="don't fetch feeds in the background")
     a = ap.parse_args()
+    url = f"http://{'127.0.0.1' if a.host in ('0.0.0.0', '') else a.host}:{a.port}"
+    try:
+        srv = ThreadingHTTPServer((a.host, a.port), Handler)
+    except OSError:
+        # Most likely MightyFeed is already running: just show it.
+        print(f"Port {a.port} is busy; MightyFeed is probably already running. Opening {url}")
+        if not a.no_browser:
+            webbrowser.open(url)
+        return
     first_run = not os.path.exists(os.path.join(a.data, "state.json"))
     STORE = Store(a.data)
     if first_run and not a.no_seed:
@@ -1071,8 +1090,10 @@ def main():
     Handler.allowed_hosts = {f"127.0.0.1:{a.port}", f"localhost:{a.port}", f"{a.host}:{a.port}".lower()}
     if not a.no_refresh:
         threading.Thread(target=refresher, daemon=True).start()
-    srv = ThreadingHTTPServer((a.host, a.port), Handler)
-    print(f"MightyFeed on http://{'127.0.0.1' if a.host in ('0.0.0.0', '') else a.host}:{a.port}  (data: {a.data})")
+    print(f"MightyFeed on {url}  (data: {a.data})")
+    print("Keep this window open while you read. Close it (or press Ctrl+C) to stop MightyFeed.")
+    if not a.no_browser:
+        threading.Timer(0.8, webbrowser.open, args=(url,)).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
