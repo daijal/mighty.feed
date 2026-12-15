@@ -440,6 +440,8 @@ def parse_feed(body):
         return _parse_json_feed(body)
     if body[:1] != b"<":
         return None
+    if re.search(rb"<!DOCTYPE[^>\[]*\[", body[:65536], re.I):
+        return None  # declares its own entities: real feeds never need that, XML bombs do
     try:
         root = ET.fromstring(body)  # nosec B314 - see the note at the ET import
     except ET.ParseError:
@@ -641,7 +643,7 @@ def discover(url):
     try:
         finder.feed(r["body"].decode("utf-8", "replace"))
     except Exception:
-        pass
+        pass  # a broken page: fall back to the common feed addresses below
     base = r["url"]
     cands = [urllib.parse.urljoin(base, h) for h in finder.links]
     root = urllib.parse.urljoin(base, "/")
@@ -808,7 +810,7 @@ class Store:
                 with open(self.content_path(pid), encoding="utf-8") as f:
                     content[pid] = f.read()
             except (OSError, KeyError):
-                pass
+                pass  # no stored text for this post: back it up without
         return {"format": "mightyfeed-backup", "version": 1,
                 "exported": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 "app": "MightyFeed (computer)", "state": state, "content": content}
@@ -870,7 +872,7 @@ class Store:
 STORE = None
 
 
-def subscribe(url, title=None, note=None, categories=None):
+def subscribe(url, title=None, note=None, categories=None, level=None):
     feed_url, parsed, r, about = discover(url)
     if about is None:  # we were given the feed itself: ask the blog's home page how it describes itself
         about = site_description(parsed.get("site"), feed_url)
@@ -879,7 +881,7 @@ def subscribe(url, title=None, note=None, categories=None):
         existed = fid in STORE.d["feeds"]
         f = STORE.d["feeds"].setdefault(fid, {
             "id": fid, "url": feed_url, "title": title or parsed.get("title") or feed_url,
-            "site": parsed.get("site") or "", "level": "normal", "added": time.time(),
+            "site": parsed.get("site") or "", "level": level if level in LEVELS else "normal", "added": time.time(),
         })
         f.update({"lastFetch": time.time(), "lastError": None, "etag": r.get("etag"), "modified": r.get("modified")})
         if about or "siteDescription" not in f:
@@ -971,15 +973,38 @@ def to_opml():
 IMPORT = {"running": False, "total": 0, "done": 0, "added": [], "failed": []}
 
 
-def import_opml(text):
-    root = ET.fromstring(text.encode("utf-8"))  # nosec B314 - see the note at the ET import
+class _OutlineFinder(HTMLParser):
+    """Read the <outline> entries of an OPML file. A plain tag scanner rather than an
+    XML parser: OPML needs nothing more, and it has no entities to expand ("XML bombs")."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.outlines = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "outline":
+            self.outlines.append({k: v or "" for k, v in attrs})  # names arrive lower-cased
+
+    handle_startendtag = handle_starttag
+
+
+def parse_opml(text):
+    if "<opml" not in text[:2000].lower():
+        raise ValueError("that file isn't an OPML file")
+    finder = _OutlineFinder()
+    finder.feed(text)
+    finder.close()
     entries = []
-    for o in root.iter("outline"):
-        if not o.get("xmlUrl"):
+    for o in finder.outlines:
+        if not o.get("xmlurl"):
             continue
-        cats = [c.strip().strip("/") for c in re.split(r"[,]", o.get("category") or "") if c.strip().strip("/")]
-        entries.append({"url": o.get("xmlUrl"), "site": o.get("htmlUrl"), "title": o.get("title") or o.get("text"),
-                        "note": o.get("description"), "categories": cats})
+        cats = [c.strip().strip("/") for c in (o.get("category") or "").split(",") if c.strip().strip("/")]
+        entries.append({"url": o["xmlurl"], "site": o.get("htmlurl"), "title": o.get("title") or o.get("text"),
+                        "note": o.get("description"), "categories": cats, "level": o.get("mightyfeedlevel")})
+    return entries
+
+
+def import_opml(text):
+    entries = parse_opml(text)
     with STORE.lock:
         if IMPORT["running"]:
             raise ValueError("an import is already running; wait for it to finish")
@@ -990,7 +1015,7 @@ def import_opml(text):
             err = None
             for url in dict.fromkeys(u for u in (e["url"], e["site"]) if u):  # feed address, then the blog's page
                 try:
-                    subscribe(url, e["title"], e["note"], e["categories"])
+                    subscribe(url, e["title"], e["note"], e["categories"], e["level"])
                     err = None
                     break
                 except Exception as ex:  # noqa: BLE001
@@ -1207,7 +1232,7 @@ def main():
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
-        pass
+        pass  # Ctrl+C: stop quietly
     finally:
         STORE.save()
 

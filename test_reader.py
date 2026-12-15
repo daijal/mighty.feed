@@ -128,6 +128,26 @@ class Sanitize(unittest.TestCase):
         self.assertNotIn("<iframe", out)
 
 
+class Opml(unittest.TestCase):
+    def test_reads_what_export_writes(self):
+        text = ('<?xml version="1.0"?><opml version="2.0"><body><outline text="Group"><outline type="rss" '
+                'text="A &amp; B" xmlUrl="https://a.example/feed" htmlUrl="https://a.example/" description="My &quot;note&quot;" '
+                'category="x,/y/" mightyfeedLevel="pin"/></outline><outline text="no feed"/></body></opml>')
+        [e] = reader.parse_opml(text)
+        self.assertEqual((e["title"], e["url"], e["site"], e["note"], e["categories"], e["level"]),
+                         ("A & B", "https://a.example/feed", "https://a.example/", 'My "note"', ["x", "y"], "pin"))
+
+    def test_entities_are_not_expanded(self):
+        bomb = ('<?xml version="1.0"?><!DOCTYPE o [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;">]>'
+                '<opml><body><outline xmlUrl="https://x/&b;" text="&b;"/></body></opml>')
+        [e] = reader.parse_opml(bomb)
+        self.assertLess(len(e["url"]), 50)
+
+    def test_not_opml(self):
+        with self.assertRaises(ValueError):
+            reader.parse_opml("<html><body>hello</body></html>")
+
+
 class Fetching(unittest.TestCase):
     def test_only_web_addresses(self):
         for url in ("file:///etc/passwd", "ftp://example.com/feed", "data:text/plain,hi"):
