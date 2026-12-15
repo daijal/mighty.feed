@@ -1,0 +1,181 @@
+# Builds the Android app and the Windows .exe.
+# - On every pull request: runs the tests and builds test copies (the .apk uses a
+#   temporary debug key), downloadable from the run's page for 14 days.
+# - On a version tag (v1.2.3): builds the signed .apk and the .exe and publishes them
+#   together as a GitHub *pre-release*. After testing, untick "Set as a pre-release".
+name: Build
+
+on:
+  pull_request:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  CAP_TELEMETRY_DISABLED: '1'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Computer version tests
+        run: python3 -m unittest -v test_reader
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: '24', cache: npm, cache-dependency-path: android-app/package-lock.json }
+      - name: App tests (feed engine, sanitiser, storage) in Chrome
+        working-directory: android-app
+        run: |
+          npm ci
+          node build-www.mjs
+          CHROME_PATH="$(command -v google-chrome || command -v chromium)" node test/run-tests.mjs
+
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      fingerprint: ${{ steps.verify.outputs.fingerprint }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: '24', cache: npm, cache-dependency-path: android-app/package-lock.json }
+      - name: Assemble the app's web files
+        working-directory: android-app
+        run: |
+          npm ci
+          node build-www.mjs
+          npx cap sync android
+
+      - name: Check the tag matches the version in package.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: android-app
+        run: |
+          v="$(node -p "require('./package.json').version")"
+          if [ "v$v" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match package.json version $v"; exit 1
+          fi
+
+      - name: Build the test .apk (pull requests)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        working-directory: android-app/android
+        run: ./gradlew --no-daemon assembleDebug
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        with:
+          name: mightyfeed-test-apk
+          path: android-app/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+
+      - name: Build the signed .apk (version tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: android-app/android
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          MF_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$MF_KEY_PASSWORD" ]; then
+            echo "::error::The signing key secrets are missing (ANDROID_KEYSTORE_BASE64, ANDROID_KEY_PASSWORD). See RELEASING.md."; exit 1
+          fi
+          export MF_KEYSTORE_PATH="$RUNNER_TEMP/mightyfeed.p12"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$MF_KEYSTORE_PATH"
+          ./gradlew --no-daemon assembleRelease
+          rm -f "$MF_KEYSTORE_PATH"
+
+      - name: Verify the signature
+        id: verify
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          apk="MightyFeed-${GITHUB_REF_NAME#v}.apk"
+          mkdir -p dist
+          cp android-app/android/app/build/outputs/apk/release/app-release.apk "dist/$apk"
+          "$apksigner" verify --verbose "dist/$apk"
+          fp="$("$apksigner" verify --print-certs "dist/$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)"
+          echo "fingerprint=$fp" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: android-release
+          path: dist/
+          retention-days: 3
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: '3.13' }
+      - name: Build MightyFeed.exe (Python included)
+        shell: bash
+        run: |
+          python -m pip install --disable-pip-version-check -r packaging/windows/requirements.txt
+          pyinstaller --onefile --console --noconfirm --name MightyFeed \
+            --icon packaging/windows/mightyfeed.ico --add-data "static;static" reader.py
+      - name: Check that it starts and serves the app
+        shell: bash
+        run: |
+          ./dist/MightyFeed.exe --no-browser --no-seed --no-refresh --port 8765 --data "$RUNNER_TEMP/mf" &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8765/ -o page.html && break; sleep 1; done
+          grep -q "mighty.feed" page.html
+          curl -sf http://127.0.0.1:8765/app.js -o /dev/null
+          curl -sf http://127.0.0.1:8765/api/state -o /dev/null
+          taskkill //IM MightyFeed.exe //F || true
+      - name: Name it for the release
+        shell: bash
+        run: |
+          name="MightyFeed-${GITHUB_REF_NAME#v}-windows.exe"
+          [[ "$GITHUB_REF" == refs/tags/v* ]] || name="MightyFeed-test-windows.exe"
+          mkdir -p out && cp dist/MightyFeed.exe "out/$name"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ startsWith(github.ref, 'refs/tags/v') && 'windows-release' || 'mightyfeed-test-windows' }}
+          path: out/
+          retention-days: ${{ startsWith(github.ref, 'refs/tags/v') && 3 || 14 }}
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # to publish the release
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { path: dist, merge-multiple: true, pattern: '*-release' }
+      - name: Publish a pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FP: ${{ needs.android.outputs.fingerprint }}
+        run: |
+          cd dist
+          v="${GITHUB_REF_NAME#v}"
+          sha256sum MightyFeed-* > SHA256SUMS.txt
+          cat > ../notes.md <<NOTES
+          **MightyFeed ${GITHUB_REF_NAME}**
+
+          - **Android:** download \`MightyFeed-$v.apk\` on your phone and open it. First time? See [Install on Android](https://github.com/${GITHUB_REPOSITORY}#android).
+          - **Windows:** download \`MightyFeed-$v-windows.exe\` and double-click it. Windows may warn "Windows protected your PC": click **More info** → **Run anyway** (see [Install on Windows](https://github.com/${GITHUB_REPOSITORY}#windows)).
+
+          Official copies come only from https://github.com/${GITHUB_REPOSITORY}/releases.
+
+          Android signing certificate SHA-256 (always the same; also in the README):
+          \`$FP\`
+
+          File checksums are in SHA256SUMS.txt.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" MightyFeed-* SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" \
+            --title "MightyFeed ${GITHUB_REF_NAME}" --notes-file ../notes.md --prerelease --verify-tag
+          echo "Android signing certificate SHA-256: $FP" >> "$GITHUB_STEP_SUMMARY"

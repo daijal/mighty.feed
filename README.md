@@ -49,7 +49,20 @@ refuses to install an update signed with a different key.
 **Settings → Make a backup file** now and then. A backup file from the computer version can be
 restored on the phone and the other way round (Settings → Restore from a backup).
 
-### Computer
+### Windows (no Python needed)
+
+1. Open **[Releases](https://github.com/daijal/mighty.feed/releases)** and download the newest
+   **`MightyFeed-…-windows.exe`**. Put it wherever you like, e.g. your Desktop.
+2. Double-click it. Because the program isn't signed with a paid certificate, Windows may show
+   **"Windows protected your PC"**: click **More info**, then **Run anyway**. Your browser may also
+   warn about an uncommon download; choose **Keep**.
+3. A small black window opens, and then MightyFeed in your browser. Keep that window open while you read;
+   closing it stops MightyFeed.
+
+Your data is kept in the `MightyFeed` folder in your home folder, the same as the version below. To
+update, download the new `.exe` and use it instead of the old one.
+
+### Computer (Windows, Mac, Linux, with Python)
 
 MightyFeed runs on your own computer and opens in your browser. It needs Python 3.9 or newer (free).
 

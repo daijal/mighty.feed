@@ -35,10 +35,16 @@ Repository → **Settings** → **Advanced Security**, then turn on:
 ## Each release
 
 1. The version number lives in one place: `android-app/package.json` → `"version"` (e.g. `1.0.1`).
-2. A tag `v1.0.1` on the main branch starts the **Android app** workflow, which builds the signed
-   `.apk` and publishes it on the Releases page **as a pre-release**.
-3. Install it on your phone and try it. When happy: open the release on GitHub → **Edit** → untick
+2. A tag `v1.0.1` on the main branch starts the **Build** workflow, which builds the signed
+   `.apk` and the Windows `.exe` and publishes both on the Releases page **as a pre-release**.
+3. Install it on your phone (and try the `.exe` on a Windows computer if you have one). When happy: open the release on GitHub → **Edit** → untick
    **Set as a pre-release**, tick **Set as the latest release** → **Update release**. Only then do
    the app's "new version available" notice and Obtainium see it.
 
 The first time, add the certificate fingerprint to README.md (section *Android*, "Is my copy genuine?").
+
+## Not signed on Windows
+
+The `.exe` isn't code-signed (certificates cost money every year), so Windows shows a
+"Windows protected your PC" warning the first time; README explains *More info → Run anyway*.
+Revisit if many people use it.

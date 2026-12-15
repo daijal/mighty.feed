@@ -18,6 +18,7 @@ import html
 import json
 import os
 import re
+import sys
 import threading
 import time
 import urllib.error
@@ -33,7 +34,8 @@ from html.parser import HTMLParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-STATIC = os.path.join(HERE, "static")
+FROZEN = getattr(sys, "frozen", False)  # running as MightyFeed.exe (PyInstaller)
+STATIC = os.path.join(getattr(sys, "_MEIPASS", HERE), "static")
 UA = "MightyFeed/0.1 (self-hosted feed reader)"
 MAX_BYTES = 15 * 1024 * 1024
 KEEP_PER_FEED = 300
@@ -1137,7 +1139,7 @@ def default_data_dir():
     # Older copies kept data next to reader.py; keep using it if it's there.
     # New installs keep it in the home folder, so updating the program never touches it.
     local = os.path.join(HERE, "data")
-    return local if os.path.isdir(local) else os.path.join(os.path.expanduser("~"), "MightyFeed")
+    return local if os.path.isdir(local) and not FROZEN else os.path.join(os.path.expanduser("~"), "MightyFeed")
 
 
 def main():
