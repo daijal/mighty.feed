@@ -321,6 +321,13 @@ SHIM = r"""
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
   const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
   const NOPE = 'This demo uses sample blogs. Adding real blogs works in the installed version.';
+  function applyOps(ops) {
+    for (const { path: p, value } of ops || []) {
+      let cur = S.user; for (const k of p.slice(0, -1)) cur = cur[k] ??= {};
+      if (value === null) delete cur[p.at(-1)]; else cur[p.at(-1)] = value;
+    }
+    persist();
+  }
   const realFetch = window.fetch.bind(window);
   window.fetch = async (path, opts = {}) => {
     if (typeof path !== 'string' || !path.startsWith('/api/')) return realFetch(path, opts);
@@ -328,13 +335,7 @@ SHIM = r"""
     let m;
     if (path === '/api/state') return json(S);
     if ((m = path.match(/^\/api\/content\/(\w+)$/))) return content[m[1]] ? json({ html: content[m[1]] }) : json({ error: 'not stored' }, 404);
-    if (path === '/api/user' && method === 'POST') {
-      for (const { path: p, value } of body.ops || []) {
-        let cur = S.user; for (const k of p.slice(0, -1)) cur = cur[k] ??= {};
-        if (value === null) delete cur[p.at(-1)]; else cur[p.at(-1)] = value;
-      }
-      persist(); return json({ ok: true });
-    }
+    if (path === '/api/user' && method === 'POST') { applyOps(body.ops); return json({ ok: true }); }
     if ((m = path.match(/^\/api\/feeds\/(\w+)$/))) {
       const f = S.feeds[m[1]]; if (!f) return json({ error: 'no such feed' }, 404);
       if (body.delete) { delete S.feeds[m[1]]; for (const [pid, p] of Object.entries(S.posts)) if (p.feed === m[1] && !S.user.saved[pid]) delete S.posts[pid]; }
@@ -348,7 +349,11 @@ SHIM = r"""
     return json({ error: 'not available in the demo' }, 404);
   };
   window.confirm = () => true;   // the preview frame blocks dialogs
-  navigator.sendBeacon = () => true;
+  // On leaving the page the app sends its last changes with sendBeacon; save them here instead.
+  navigator.sendBeacon = (url, blob) => {
+    if (url === '/api/user') blob.text().then(t => applyOps(JSON.parse(t).ops)).catch(() => {});
+    return true;
+  };
   // Exports: the frame blocks downloads, so show the text with a Copy button.
   window.MF_OFFER_FILE = (name, text) => {
     const box = document.getElementById('mf-file');

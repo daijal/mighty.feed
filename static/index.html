@@ -12,7 +12,7 @@
 </head>
 <body>
 <header class="fr-top">
-  <a class="fr-brand" href="#/home" aria-label="MightyFeed, home"><span class="fr-prompt" aria-hidden="true">&gt;</span>mighty.feed<span class="fr-cursor" aria-hidden="true"></span></a>
+  <a class="fr-brand" href="#/home" aria-label="MightyFeed, home"><span class="fr-prompt" aria-hidden="true">&gt;</span>mighty.feed</a>
   <nav class="fr-nav" aria-label="Views">
     <a href="#/home" data-view="home">Today</a>
     <a href="#/blogs" data-view="blogs">Blogs</a>
@@ -20,13 +20,10 @@
     <a href="#/all" data-view="all">Everything</a>
     <a href="#/saved" data-view="saved">Saved</a>
     <a href="#/subs" data-view="subs">Subscriptions</a>
+    <a href="#/settings" data-view="settings">Settings</a>
   </nav>
-  <a class="fr-gear" href="#/settings" data-view="settings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8l1.6 2.3 2.7-.7.7 2.7 2.6 1-.9 2.6 1.7 2.3-2.3 1.6.1 2.8-2.8.2-1.3 2.5-2.5-1.2-2.5 1.2-1.3-2.5-2.8-.2.1-2.8L2.6 13.1l1.7-2.3-.9-2.6 2.6-1 .7-2.7 2.7.7z"/></svg></a>
 </header>
-<div class="fr-shell">
-  <aside class="fr-side" id="fr-side" aria-label="Your blogs"></aside>
-  <main id="fr-main" tabindex="-1"></main>
-</div>
+<main id="fr-main" tabindex="-1"></main>
 <div id="fr-toast" role="status" aria-live="polite"></div>
 <div id="fr-pop" role="note" hidden></div>
 <script type="module" src="/app.js"></script>

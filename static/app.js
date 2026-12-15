@@ -61,8 +61,18 @@ function flushOps(useBeacon) {
 }
 addEventListener('pagehide', () => { saveProgress(); flushOps(true); });
 
+// Accent colour: one hue for buttons, links and highlights. Stored in prefs.
+const ACCENTS = { purple: '#c58af9', green: '#7ee06a', blue: '#6fb4ff', teal: '#4fd8c4', orange: '#ffa35c', pink: '#ff7eb6', yellow: '#f2d36b' };
+function applyAccent() {
+  const c = ACCENTS[S?.user?.prefs?.accent] || ACCENTS.purple, st = document.documentElement.style;
+  st.setProperty('--accent', c);
+  st.setProperty('--accent-2', `color-mix(in srgb, ${c} 80%, black)`);
+  st.setProperty('--accent-soft', `color-mix(in srgb, ${c} 15%, transparent)`);
+  st.setProperty('--line', `color-mix(in srgb, ${c} 26%, #15131b)`);
+}
 async function load() {
   S = await api('GET', '/api/state');
+  applyAccent();
   reindex();
 }
 function reindex() {
@@ -326,24 +336,6 @@ function postItem(p, opts = {}) {
 }
 
 // ---------- views ----------
-// Sidebar: your blogs, newest first, pinned on top. Just links; no counts.
-function renderSide() {
-  const side = document.getElementById('fr-side');
-  if (!side) return;
-  const latest = fid => (byFeed.get(fid) || [])[0]?.date || 0;
-  const feeds = Object.values(S.feeds).sort((a, b) =>
-    ((levelOf(b.id) === 'pin') - (levelOf(a.id) === 'pin')) || (latest(b.id) - latest(a.id)) || a.title.localeCompare(b.title));
-  const shown = feeds.slice(0, 9);
-  fill(side,
-    h('div', { class: 'fr-side-head' }, h('h2', {}, 'Subscriptions'),
-      h('a', { class: 'fr-side-add', href: '#/subs', title: 'Add a blog', 'aria-label': 'Add a blog' }, '+')),
-    h('ul', { class: 'fr-side-list' }, shown.map(f => h('li', {},
-      h('a', { href: '#/feed/' + f.id, class: location.hash === '#/feed/' + f.id ? 'on' : '' },
-        h('i', { class: 'fr-dot', style: `--h:${hue(f.title)}`, 'aria-hidden': 'true' }), feedTitle(f.id))))),
-    feeds.length ? h('a', { class: 'fr-side-all', href: '#/blogs' }, `Show all (${feeds.length}) →`) : null,
-    h('footer', { class: 'fr-side-foot' }, h('div', {}, 'independent feed reader'),
-      h('a', { href: 'https://github.com/daijal/mightyfeed', target: '_blank', rel: 'noopener noreferrer' }, 'Source ↗')));
-}
 function setNav(view) {
   for (const a of document.querySelectorAll('a[data-view]')) a.classList.toggle('on', a.dataset.view === view);
 }
@@ -683,6 +675,13 @@ function viewSettings() {
   fill(main, 
     pageHead('Settings'),
     h('div', { class: 'fr-field' }, h('strong', {}, 'Home layout '), layout),
+    h('div', { class: 'fr-field' }, h('strong', {}, 'Colour '),
+      h('div', { class: 'fr-swatches', role: 'group', 'aria-label': 'Accent colour' },
+        ...Object.entries(ACCENTS).map(([k, c]) => {
+          const on = (p.accent || 'purple') === k;
+          return h('button', { class: 'fr-swatch' + (on ? ' on' : ''), style: `--c:${c}`, title: k, 'aria-label': k, 'aria-pressed': String(on),
+            onclick: () => { patchUser(['prefs', 'accent'], k, { now: true }); applyAccent(); viewSettings(); } });
+        }))),
     h('label', { class: 'fr-field' }, h('strong', {}, 'What should “you’ll probably like this” mean?'),
       h('p', { class: 'fr-sub' }, 'This only affects Picky blogs, rarely-read Normal blogs, Side Quest and the “maybe this” hints. Nothing is ever reordered on Home by it.'),
       slider, h('div', { class: 'fr-ends' }, h('span', {}, '← What I actually read'), h('span', {}, 'What I say I want (my votes) →'))),
@@ -919,7 +918,6 @@ function route() {
   const [, view, arg] = path.split('/');
   if (path !== lastRoute && !path.startsWith('/post/')) scrollTo(0, 0);
   lastRoute = path;
-  queueMicrotask(renderSide);
   switch (view) {
     case 'blogs': return viewBlogs(params.get('q') || '');
     case 'chef': return viewChef();

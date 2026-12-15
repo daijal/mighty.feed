@@ -464,3 +464,31 @@ article.fr-article a { color: var(--accent); }
 }
 .fr-search { padding-left: 1rem; background-image: none; }
 .fr-actions { gap: .45rem; }
+
+/* ---------- Dec 15, round 2: no sidebar, quieter buttons, colour choice ---------- */
+main { max-width: 56rem; margin: 0 auto; padding: 1.8rem 1.5rem 6rem; }
+.fr-nav { flex: 1; justify-content: flex-start; }
+.fr-masthead { border-bottom: 0; margin-bottom: .6rem; padding-bottom: .6rem; }
+.fr-stack { padding-left: 0; }
+.fr-blog-head { margin-bottom: .35rem; }
+/* star and arrows: plain icons, quiet until you hover or choose */
+.fr-rates { gap: .1rem; }
+.fr-rate, .fr-rate.up, .fr-rate.down { width: 26px; height: 26px; border: 0; background: none; color: var(--faint); border-radius: 6px; font-size: .92rem; }
+.fr-rate:hover, .fr-rate.up:hover, .fr-rate.down:hover { color: var(--ink); background: var(--surface-2); }
+.fr-rate.star:hover { color: var(--star); background: var(--surface-2); }
+.fr-rate.up.on { background: none; color: var(--accent); }
+.fr-rate.down.on { background: none; color: var(--down); }
+.fr-rate.star.on { background: none; border: 0; color: var(--star); }
+.fr-rate.on svg { fill: currentColor; stroke: currentColor; }
+.fr-vsep { height: .9rem; margin: 0 .25rem; background: var(--line-2); }
+.fr-actions .fr-rate, .fr-end-rate .fr-rate { width: 32px; height: 32px; font-size: 1.1rem; }
+/* colour swatches */
+.fr-swatches { display: inline-flex; gap: .5rem; vertical-align: middle; flex-wrap: wrap; }
+.fr-swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; background: var(--c); padding: 0;
+  box-shadow: inset 0 0 0 3px var(--paper); }
+.fr-swatch.on { border-color: var(--c); }
+@media (max-width: 640px) {
+  main { padding: 1.1rem .8rem 5rem; }
+  .fr-rate, .fr-rate.up, .fr-rate.down { width: 32px; height: 30px; }
+}
+@media (max-width: 640px) { .fr-nav { flex: 0 0 100%; } }
