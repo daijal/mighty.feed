@@ -549,6 +549,8 @@ main { max-width: 56rem; margin: 0 auto; padding: 1.8rem 1.5rem 6rem; }
 @media (max-width: 640px) { .fr-blog .fr-lead > .fr-media { display: contents; } .fr-blog .fr-lead > .fr-media > .fr-rates { order: -1; align-self: flex-end; } }
 /* page footer */
 .fr-foot { text-align: center; font-family: var(--mono); font-size: .8rem; color: var(--muted); padding: 1.5rem 1rem 2.5rem; border-top: 1px solid var(--line-2); max-width: 56rem; margin: 0 auto; }
+.fr-foot a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.fr-foot a:hover { color: var(--accent); }
 
 /* ---------- accessibility ---------- */
 :root { --hover-line: #3a3642; }

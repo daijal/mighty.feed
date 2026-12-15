@@ -13,9 +13,43 @@ didn't ask for.
 
 ![Today: one card per blog, newest post large with its picture, older posts below](screenshots/1-today.png)
 
+**On Android:** there is an app. See [Android](#android) below.
+
 **Try it without installing:** [open the demo](https://claude.ai/artifact/S2qVYGrPxdLk6EihxsnBDg). It uses invented sample blogs and keeps your clicks in your own browser.
 
 ## Install
+
+### Android
+
+The app keeps everything on your phone and fetches the blogs itself. It has no account,
+no ads and no tracking. It asks only for internet access.
+
+1. On your phone, open **[Releases](https://github.com/daijal/mighty.feed/releases)** and download
+   the newest **`MightyFeed-….apk`**.
+2. Open the downloaded file. The first time, Android asks whether your browser may install apps:
+   tap **Settings**, switch on **Allow from this source**, go back, and tap **Install**.
+3. Open MightyFeed. It starts with one blog (dynomight.net). To add a blog you're reading in your
+   browser, tap **Share → MightyFeed**.
+
+**Updates:** the app tells you when a new version is out (you can switch that off in Settings).
+Download and install it the same way; your data stays. To get updates automatically, you can add
+`https://github.com/daijal/mighty.feed` to [Obtainium](https://obtainium.imranr.dev/).
+
+**Is my copy genuine?** Official copies come only from this repository's Releases page. Every
+release is signed with the same key, whose certificate fingerprint (SHA-256) is:
+
+```
+(published here with the first release)
+```
+
+Apps such as [AppVerifier](https://github.com/soupslurpr/AppVerifier) can check it. Android also
+refuses to install an update signed with a different key.
+
+**Your data on the phone** stays inside the app. It isn't copied to Google Drive. Uninstalling deletes it, so use
+**Settings → Make a backup file** now and then. A backup file from the computer version can be
+restored on the phone and the other way round (Settings → Restore from a backup).
+
+### Computer
 
 MightyFeed runs on your own computer and opens in your browser. It needs Python 3.9 or newer (free).
 
@@ -33,7 +67,8 @@ It starts with one blog (dynomight.net). Add more under **Subscriptions**, or im
 from another reader.
 
 **Your data** (blogs, votes, stars, reading positions) lives in a folder called **`MightyFeed`** in your
-home folder, as plain JSON, so you can read it, back it up or move it. (Older copies that already have a
+home folder, as plain JSON, so you can read it, back it up or move it. **Settings → Make a backup file**
+puts everything in one file, which the Android app can restore too. (Older copies that already have a
 `data` folder next to `reader.py` keep using that.)
 
 **Updating:** download the ZIP again and start the new copy. Your data isn't in the program folder, so
@@ -44,7 +79,9 @@ phone, run it on an always-on computer and reach it through something private li
 [Tailscale](https://tailscale.com/) (`python3 reader.py --host 0.0.0.0`). Don't expose it to the open internet.
 
 Options: `--port 8765`, `--data <folder>`, `--host 127.0.0.1`, `--no-browser`, `--no-refresh`, `--no-seed`.
-Tests: `python3 -m unittest test_reader`
+Tests: `python3 -m unittest test_reader` (computer version) and `cd android-app && npm ci && npm test`
+(the app's feed engine and storage, in Chrome). How releases are made: [RELEASING.md](RELEASING.md).
+Security problems: see [SECURITY.md](SECURITY.md).
 
 ## What's where
 
@@ -57,7 +94,7 @@ Tests: `python3 -m unittest test_reader`
 | **Everything** | The flat firehose (title, summary, thumbnail, blog), for people who want it. Your filters still apply. |
 | **A blog's page** | *All* its posts, including hidden ones, each with the reason it's hidden. Add or remove filters here and the list updates instantly. |
 | **Subscriptions** | Add a blog by its normal web address, set every blog's level on one screen, import/export OPML. |
-| **Settings** | Theme (dark, light, or match your device), accent colour, the "engagement slider", posts per blog, refresh interval, global filters. |
+| **Settings** | Theme (dark, light, or match your device), accent colour, the "engagement slider", posts per blog, refresh interval, global filters, backup and restore. |
 
 **Buttons on each post:** tick (mark as read / unread), star (favourite), bookmark (read later), and the ^ / ⌄ arrows, which tell
 the reader "more like this" / "less like this". After you vote

@@ -33,16 +33,31 @@ function offerFile(name, text, type = 'text/plain') {
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
-// ---------- server ----------
-async function api(method, path, body) {
-  const r = await fetch(path, {
-    method, headers: body ? { 'Content-Type': 'application/json' } : {},
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const data = r.headers.get('Content-Type')?.includes('json') ? await r.json() : await r.text();
-  if (!r.ok) throw new Error(data?.error || r.statusText);
-  return data;
-}
+// ---------- data layer ----------
+// Every /api/* request goes through `backend`. Two implementations answer the
+// same requests:
+//  - server mode (below): HTTP to reader.py, for the computer version (and the
+//    demo, whose shim stands in for fetch);
+//  - device mode: the Android app sets window.MF_BACKEND (android-app/src/device.js)
+//    before this file runs, and answers on the phone itself.
+const backend = window.MF_BACKEND || {
+  device: false,
+  async request(method, path, body) {
+    const r = await fetch(path, {
+      method, headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = r.headers.get('Content-Type')?.includes('json') ? await r.json() : await r.text();
+    if (!r.ok) throw new Error(data?.error || r.statusText);
+    return data;
+  },
+  // Last changes when the page is closing; fetch may not finish then.
+  beacon(path, body) {
+    if (!navigator.sendBeacon) return false;
+    return navigator.sendBeacon(path, new Blob([JSON.stringify(body)], { type: 'application/json' }));
+  },
+};
+const api = (method, path, body) => backend.request(method, path, body);
 let pendingOps = [], opTimer = null;
 function patchUser(path, value, { now = false } = {}) {
   // apply locally, send to the server (batched)
@@ -56,9 +71,8 @@ function patchUser(path, value, { now = false } = {}) {
 function flushOps(useBeacon) {
   if (!pendingOps.length) return;
   const ops = pendingOps; pendingOps = [];
-  if (useBeacon === true && navigator.sendBeacon) {
-    navigator.sendBeacon('/api/user', new Blob([JSON.stringify({ ops })], { type: 'application/json' }));
-  } else api('POST', '/api/user', { ops }).catch(e => toast('Could not save: ' + e.message));
+  if (useBeacon === true && backend.beacon('/api/user', { ops })) return;
+  api('POST', '/api/user', { ops }).catch(e => toast('Could not save: ' + e.message));
 }
 addEventListener('pagehide', () => { saveProgress(); flushOps(true); });
 
@@ -729,7 +743,9 @@ function viewSubs(params) {
   };
   const bm = `javascript:location.href='${location.origin}/add?url='+encodeURIComponent(location.href)`;
   const feeds = Object.values(S.feeds).sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
-  const file = h('input', { type: 'file', accept: '.opml,.xml,text/xml', 'aria-label': 'OPML file', onchange: async () => {
+  // Android's file picker filters by file type, and OPML files rarely have one it knows: allow any file there.
+  const file = h('input', { type: 'file', accept: backend.device ? null : '.opml,.xml,text/xml', 'aria-label': 'OPML file', onchange: async () => {
+    if (!file.files[0]) return;
     const text = await file.files[0].text();
     try { await api('POST', '/api/opml', { text }); watchImport(); }
     catch (e) { toast('Import failed: ' + e.message); }
@@ -749,8 +765,10 @@ function viewSubs(params) {
   };
   fill(main, 
     pageHead('Subscriptions'),
-    h('div', { class: 'fr-banner' }, 'Easiest way: drag ', h('a', { href: bm, class: 'fr-btn', onclick: e => { e.preventDefault(); toast('Drag this button to your bookmarks bar, then click it while you’re on any blog.'); } }, '+ MightyFeed'),
-      ' to your bookmarks bar. Then, on any blog, click it to subscribe — no feed addresses needed.'),
+    backend.device
+      ? h('div', { class: 'fr-banner' }, 'Easiest way: while reading a blog in your browser, tap ', h('strong', {}, 'Share'), ', then ', h('strong', {}, 'MightyFeed'), '. It subscribes to that blog, no feed addresses needed.')
+      : h('div', { class: 'fr-banner' }, 'Easiest way: drag ', h('a', { href: bm, class: 'fr-btn', onclick: e => { e.preventDefault(); toast('Drag this button to your bookmarks bar, then click it while you’re on any blog.'); } }, '+ MightyFeed'),
+        ' to your bookmarks bar. Then, on any blog, click it to subscribe — no feed addresses needed.'),
     h('form', { class: 'fr-form', onsubmit: e => { e.preventDefault(); doAdd(input.value.trim()); } },
       input, h('button', { class: 'fr-btn primary' }, 'Subscribe'), status),
     h('p', { class: 'fr-sub' }, 'Paste the blog’s normal web address; the reader finds the feed itself.'),
@@ -763,7 +781,9 @@ function viewSubs(params) {
     h('h2', {}, 'Import / export'),
     importBox,
     h('div', { class: 'fr-form' }, h('label', {}, 'Import OPML from another reader: ', file),
-      h('a', { class: 'fr-btn', href: '/api/opml', download: 'subscriptions.opml' }, 'Export OPML')),
+      backend.device
+        ? h('button', { class: 'fr-btn', onclick: async () => { try { offerFile('subscriptions.opml', await api('GET', '/api/opml'), 'text/x-opml'); } catch (e) { toast(e.message); } } }, 'Export OPML')
+        : h('a', { class: 'fr-btn', href: '/api/opml', download: 'subscriptions.opml' }, 'Export OPML')),
     h('div', { class: 'fr-form' }, h('button', { class: 'fr-btn', onclick: async (e) => {
       e.target.disabled = true; e.target.textContent = 'Checking all blogs…';
       try { const r = await api('POST', '/api/refresh', {}); await load(); toast(r.new ? `${r.new} new post${r.new > 1 ? 's' : ''}.` : 'Nothing new.'); viewSubs(); }
@@ -814,12 +834,53 @@ function viewSettings() {
     h('h2', {}, 'Global filters'),
     h('p', { class: 'fr-sub' }, 'Filters for a single blog live on that blog’s page. These apply everywhere:'),
     globalRules(),
-    h('h2', {}, 'Keys'),
-    h('p', { class: 'fr-sub' }, h('kbd', {}, '/'), ' search blogs · ', h('kbd', {}, 'g'), ' then ', h('kbd', {}, 'h'), '/', h('kbd', {}, 'b'), '/', h('kbd', {}, 'c'), ' go to Home/Blogs/Muse’s Pick · ',
+    backend.device ? null : h('h2', {}, 'Keys'),
+    backend.device ? null : h('p', { class: 'fr-sub' }, h('kbd', {}, '/'), ' search blogs · ', h('kbd', {}, 'g'), ' then ', h('kbd', {}, 'h'), '/', h('kbd', {}, 'b'), '/', h('kbd', {}, 'c'), ' go to Home/Blogs/Muse’s Pick · ',
       h('kbd', {}, 'Esc'), ' back · in a post: ', h('kbd', {}, '+'), ' vote up, ', h('kbd', {}, '-'), ' vote down, ', h('kbd', {}, 's'), ' favourite, ', h('kbd', {}, 'l'), ' read later, ', h('kbd', {}, 'm'), ' read / unread, ', h('kbd', {}, 'o'), ' open original'),
     h('h2', {}, 'Your data'),
-    h('p', { class: 'fr-sub' }, 'Everything is in one folder' + (S.dataDir ? ': ' : '.'), S.dataDir ? h('code', {}, S.dataDir) : null, '. It holds state.json (subscriptions, ratings, reading positions, filters) and one HTML file per post. Copy that folder to move or back it up.'),
+    backend.device
+      ? h('p', { class: 'fr-sub' }, 'Everything is stored inside the app, on this phone only. Uninstalling the app deletes it, so make a backup file now and then and keep it somewhere safe.')
+      : h('p', { class: 'fr-sub' }, 'Everything is in one folder' + (S.dataDir ? ': ' : '.'), S.dataDir ? h('code', {}, S.dataDir) : null, '. It holds state.json (subscriptions, ratings, reading positions, filters) and one HTML file per post. Copy that folder to move or back it up.'),
+    backupBox(),
+    backend.settingsExtras ? backend.settingsExtras(h) : null,
   );
+}
+// Backup / restore: one file with everything (blogs, notes, levels, filters, votes,
+// stars, read later, read state, reading positions, settings and stored posts).
+// The same file works in the computer version and the Android app.
+function backupBox() {
+  const status = h('span', { class: 'fr-sub', role: 'status' });
+  const backup = async (e) => {
+    e.target.disabled = true; status.textContent = 'Preparing…';
+    try {
+      const data = await api('GET', '/api/backup');
+      const text = typeof data === 'string' ? data : JSON.stringify(data);
+      offerFile(`mightyfeed-backup-${new Date().toISOString().slice(0, 10)}.json`, text, 'application/json');
+      status.textContent = '';
+    } catch (err) { status.textContent = ''; toast('Backup failed: ' + err.message); }
+    e.target.disabled = false;
+  };
+  const file = h('input', { type: 'file', accept: backend.device ? null : '.json,application/json', 'aria-label': 'Backup file', onchange: async () => {
+    const f = file.files[0]; if (!f) return;
+    let data;
+    try { data = JSON.parse(await f.text()); } catch { toast('That file isn’t a MightyFeed backup.'); file.value = ''; return; }
+    if (data?.format !== 'mightyfeed-backup') { toast('That file isn’t a MightyFeed backup.'); file.value = ''; return; }
+    const n = Object.keys(data.state?.feeds || {}).length;
+    if (!confirm(`Replace everything here with this backup from ${String(data.exported || '').slice(0, 10) || 'an unknown date'} (${n} blog${n === 1 ? '' : 's'})? What is here now will be lost.`)) { file.value = ''; return; }
+    status.textContent = 'Restoring…';
+    try {
+      pendingOps = []; clearTimeout(opTimer);   // unsaved clicks would land on top of the backup
+      await api('POST', '/api/restore', { backup: data });
+      contentCache.clear();
+      await load();
+      toast('Restored.');
+      viewSettings();
+    } catch (err) { status.textContent = ''; toast('Restore failed: ' + err.message); }
+    file.value = '';
+  } });
+  return h('div', { class: 'fr-form' },
+    h('button', { class: 'fr-btn', onclick: backup }, 'Make a backup file'),
+    h('label', {}, 'Restore from a backup: ', file), status);
 }
 function globalRules() {
   const box = h('div');
@@ -1089,6 +1150,13 @@ document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState === 'visible' && !location.hash.startsWith('#/post/')) {
     try { await load(); route(); } catch { /* server not running; keep what we have */ }
   }
+});
+// Device mode fetches feeds in the page itself; when that finishes, take the new
+// posts in, but only redraw if that won't move things under the reader's finger.
+addEventListener('mf-updated', async () => {
+  try { await load(); } catch { return; }
+  const busy = document.activeElement?.closest?.('input, textarea, select');
+  if (!busy && scrollY < 80 && !location.hash.startsWith('#/post/') && !location.hash.startsWith('#/subs')) route();
 });
 
 load().then(route).catch(e => fill(main, h('p', { class: 'fr-err' }, 'Could not reach the MightyFeed server: ' + e.message)));

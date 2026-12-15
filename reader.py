@@ -135,6 +135,7 @@ class Sanitizer(HTMLParser):
         self.blocks, self.cur = [], []   # paragraph texts, for the summary
         self.aside = 0                   # depth inside figure/pre/blockquote/table/headings
         self.image = None                # first image that looks like real content
+        self.divs = []                   # for each open <div>: is it our own table wrapper?
 
     def _attrs(self, tag, attrs):
         d = {k.lower(): (v if v is not None else "") for k, v in attrs}
@@ -146,7 +147,7 @@ class Sanitizer(HTMLParser):
                 d["srcset"] = d["data-srcset"]
         out = []
         for k, v in d.items():
-            if k not in ATTRS:
+            if k not in ATTRS or (k == "name" and tag != "a"):  # <img name=...> can shadow document properties
                 continue
             if k in URL_ATTRS:
                 v = safe_url(v, self.base)
@@ -220,6 +221,11 @@ class Sanitizer(HTMLParser):
             return
         if tag in TEXT_BREAK:
             self.text.append(" ")
+        if tag == "div":
+            # Our own table wrapper (sanitising stored posts again, e.g. on restore): the table adds it back.
+            self.divs.append(dict(attrs).get("class") == "fr-table")
+            if self.divs[-1]:
+                return
         if tag not in ALLOWED:
             return
         if tag == "table":
@@ -250,6 +256,8 @@ class Sanitizer(HTMLParser):
             self._flush()
         if tag in ASIDE and self.aside > 0:
             self.aside -= 1
+        if tag == "div" and self.divs and self.divs.pop():
+            return
         if tag in ALLOWED and tag not in VOID:
             self.out.append(f"</{tag}>")
             if tag == "table" and self.tables > 0:
@@ -763,6 +771,75 @@ class Store:
         u["buckets"].pop(fid, None)
 
 
+    # -- backup / restore: one JSON file with everything, shared with the Android app --
+    def backup(self):
+        with self.lock:
+            state = json.loads(json.dumps({k: self.d[k] for k in ("feeds", "posts", "user")}))
+        content = {}
+        for pid in state["posts"]:
+            try:
+                with open(self.content_path(pid), encoding="utf-8") as f:
+                    content[pid] = f.read()
+            except (OSError, KeyError):
+                pass
+        return {"format": "mightyfeed-backup", "version": 1,
+                "exported": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "app": "MightyFeed (computer)", "state": state, "content": content}
+
+    def restore(self, data):
+        """Replace everything with a backup. The file may come from anywhere, so it is
+        checked and every stored post is sanitised again."""
+        if not isinstance(data, dict) or data.get("format") != "mightyfeed-backup":
+            raise ValueError("that file isn't a MightyFeed backup")
+        if int(data.get("version") or 0) > 1:
+            raise ValueError("this backup comes from a newer MightyFeed; update this copy first")
+        st = data.get("state")
+        if not isinstance(st, dict) or not all(isinstance(st.get(k), dict) for k in ("feeds", "posts", "user")):
+            raise ValueError("the backup is incomplete")
+        feeds, posts = {}, {}
+        for fid, f in st["feeds"].items():
+            if re.fullmatch(r"[0-9a-f]{12}", fid) and isinstance(f, dict) and str(f.get("url", "")).startswith(("http://", "https://")):
+                f["id"] = fid
+                f["level"] = f.get("level") if f.get("level") in LEVELS else "normal"
+                for k in ("site", "icon"):
+                    if f.get(k) and not str(f[k]).startswith(("http://", "https://")):
+                        f[k] = ""
+                feeds[fid] = f
+        content = data.get("content") if isinstance(data.get("content"), dict) else {}
+        for pid, p in st["posts"].items():
+            if not (re.fullmatch(r"[0-9a-f]{16}", pid) and isinstance(p, dict)):
+                continue
+            p["id"] = pid
+            if p.get("link") and not str(p["link"]).startswith(("http://", "https://")):
+                p["link"] = ""
+            if p.get("image") and not str(p["image"]).startswith(("http://", "https://")):
+                p["image"] = None
+            if not isinstance(p.get("date"), (int, float)):
+                p["date"] = time.time()
+            posts[pid] = p
+        user = {k: v for k, v in st["user"].items() if k in USER_KEYS}
+        for k, v in DEFAULT_USER.items():
+            if not isinstance(user.get(k), type(v)):
+                user[k] = json.loads(json.dumps(v))
+        for k, v in DEFAULT_USER["prefs"].items():
+            user["prefs"].setdefault(k, v)
+        with self.lock:
+            for name in os.listdir(self.cdir):
+                if name.endswith(".html"):
+                    try:
+                        os.remove(os.path.join(self.cdir, name))
+                    except OSError:
+                        pass
+            for pid, p in posts.items():
+                html_in = content.get(pid)
+                if isinstance(html_in, str):
+                    with open(self.content_path(pid), "w", encoding="utf-8") as f:
+                        f.write(sanitize(html_in, p.get("link") or "")[0])
+            self.d = {"version": 1, "feeds": feeds, "posts": posts, "user": user}
+            self.save()
+        return len(feeds)
+
+
 STORE = None
 
 
@@ -967,7 +1044,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _json(self):
         n = int(self.headers.get("Content-Length") or 0)
-        if n > 20 * 1024 * 1024:
+        if n > 200 * 1024 * 1024:  # backups with many stored posts can be large
             raise ValueError("body too large")
         raw = self.rfile.read(n) if n else b""
         if "json" not in (self.headers.get("Content-Type") or ""):
@@ -1004,6 +1081,9 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/import":
             with STORE.lock:
                 return self._send(200, IMPORT)
+        if p == "/api/backup":
+            body = json.dumps(STORE.backup(), ensure_ascii=False).encode("utf-8")
+            return self._send(200, body=body, headers={"Content-Disposition": 'attachment; filename="mightyfeed-backup.json"'})
         if p == "/api/opml":
             return self._send(200, ctype="text/x-opml; charset=utf-8", body=to_opml().encode("utf-8"),
                               headers={"Content-Disposition": 'attachment; filename="subscriptions.opml"'})
@@ -1024,6 +1104,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"new": n})
             if p == "/api/opml":
                 return self._send(200, {"queued": import_opml(str(body.get("text", "")))})
+            if p == "/api/restore":
+                return self._send(200, {"feeds": STORE.restore(body.get("backup"))})
             if p == "/api/user":
                 with STORE.lock:
                     apply_patch(STORE.d["user"], body.get("ops") or [])

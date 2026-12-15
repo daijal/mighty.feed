@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MightyFeed</string>
+    <string name="title_activity_main">MightyFeed</string>
+    <string name="share_label">Subscribe in MightyFeed</string>
+    <string name="package_name">io.github.daijal.mightyfeed</string>
+    <string name="custom_url_scheme">io.github.daijal.mightyfeed</string>
+</resources>

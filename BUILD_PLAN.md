@@ -5,6 +5,23 @@ Read this together with **README.md** (what exists, how it is used) and **DESIGN
 design choice was made). The owner is non-technical and often on an Android phone: explain in
 plain language, step by step, and ask before anything outward-facing.
 
+## Progress (updated 2026-12-15, second session)
+
+Stage 1 is built, on the branch `claude/android-app` (pull request):
+- `static/app.js` sends every `/api/*` call through one `backend` object; the app supplies
+  `window.MF_BACKEND` from `android-app/src/device.js` (IndexedDB + Capacitor native HTTP).
+  The feed engine and sanitiser are ported to `android-app/src/engine.js`; tests in
+  `android-app/test/` (33 cases, run in Chrome). Same ids as reader.py, so data moves between versions.
+- New in both versions: one-file **backup / restore** (Settings), a "Source code on GitHub" footer link.
+  The Python sanitiser now drops `name` on non-links and is idempotent (re-sanitising on restore).
+- Capacitor 9, no extra plugins; one small native plugin (`MightyFeedPlugin.java`) for links in the
+  system browser, "save as", and the share target. App id `io.github.daijal.mightyfeed` (owner approved).
+- Workflows: `.github/workflows/android.yml` (tests; test .apk on PRs; signed **pre-release** on `v*`
+  tags) and `create-signing-key.yml` (run once by the owner; key locked with a 1Password password).
+  Owner's steps: RELEASING.md.
+- Not verified yet: the Gradle build itself (no Android SDK in the sandbox; CI is the first build) and
+  everything on a real phone.
+
 ## Where things stand
 
 - Repo: `github.com/daijal/mighty.feed` (public, MIT licence, copyright "daijal").

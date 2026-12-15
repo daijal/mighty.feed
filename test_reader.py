@@ -1,4 +1,7 @@
 """Offline tests for parsing and sanitising.  Run:  python3 -m unittest test_reader"""
+import json
+import os
+import tempfile
 import unittest
 
 import reader
@@ -102,10 +105,58 @@ class Sanitize(unittest.TestCase):
         self.assertIn('href="https://s/b"', out)
         self.assertIn('href="#x"', out)  # absolute link to this same post becomes a footnote link
 
+    def test_sanitising_twice_changes_nothing(self):
+        once, _ = reader.sanitize('<p>a</p><table><tr><td>1</td></tr></table><div class="x">b</div>', "https://s/")
+        self.assertEqual(reader.sanitize(once, "https://s/")[0], once)
+
+    def test_img_name_dropped(self):
+        out, _ = reader.sanitize('<img name="querySelector" src="https://s/a.png"><a name="fn1">x</a>', "https://s/")
+        self.assertNotIn('name="querySelector"', out)
+        self.assertIn('name="fn1"', out)
+
     def test_iframe_becomes_link(self):
         out, _ = reader.sanitize('<iframe src="https://video.example/e/1"></iframe>', "https://s/")
         self.assertIn('href="https://video.example/e/1"', out)
         self.assertNotIn("<iframe", out)
+
+
+class BackupRestore(unittest.TestCase):
+    def test_round_trip_and_hostile_backup(self):
+        with tempfile.TemporaryDirectory() as d1, tempfile.TemporaryDirectory() as d2:
+            a = reader.Store(d1)
+            a.d["feeds"]["abcdef012345"] = {"id": "abcdef012345", "url": "https://a.example/feed", "title": "A", "level": "pin"}
+            a.d["posts"]["0123456789abcdef"] = {"id": "0123456789abcdef", "feed": "abcdef012345", "title": "T",
+                                                "link": "https://a.example/1", "date": 1.0, "words": 3}
+            a.d["user"]["saved"]["0123456789abcdef"] = {"at": 1}
+            with open(a.content_path("0123456789abcdef"), "w") as f:
+                f.write("<p>kept</p>")
+            backup = json.loads(json.dumps(a.backup()))
+            b = reader.Store(d2)
+            self.assertEqual(b.restore(backup), 1)
+            self.assertEqual(b.d["feeds"]["abcdef012345"]["level"], "pin")
+            self.assertIn("0123456789abcdef", b.d["user"]["saved"])
+            with open(b.content_path("0123456789abcdef")) as f:
+                self.assertEqual(f.read(), "<p>kept</p>")
+            # A hand-made file: scripts, javascript: links, path tricks, unknown keys.
+            evil = {"format": "mightyfeed-backup", "version": 1, "state": {
+                "feeds": {"abcdef012345": {"url": "https://x/", "site": "javascript:alert(1)", "level": "root"},
+                          "../../etc": {"url": "https://x/"}},
+                "posts": {"0123456789abcdef": {"feed": "abcdef012345", "title": "x", "link": "javascript:alert(1)", "date": 1},
+                          "../../../passwd0": {"feed": "abcdef012345"}},
+                "user": {"prefs": {}, "evil": 1}},
+                "content": {"0123456789abcdef": '<img src=x onerror="alert(1)"><script>alert(2)</script><p>ok</p>'}}
+            b.restore(evil)
+            self.assertEqual(list(b.d["feeds"]), ["abcdef012345"])
+            self.assertEqual((b.d["feeds"]["abcdef012345"]["site"], b.d["feeds"]["abcdef012345"]["level"]), ("", "normal"))
+            self.assertEqual((list(b.d["posts"]), b.d["posts"]["0123456789abcdef"]["link"]), (["0123456789abcdef"], ""))
+            self.assertNotIn("evil", b.d["user"])
+            with open(b.content_path("0123456789abcdef")) as f:
+                html = f.read()
+            self.assertNotIn("onerror", html)
+            self.assertNotIn("script", html)
+            self.assertEqual(sorted(os.listdir(os.path.join(d2, "content"))), ["0123456789abcdef.html"])
+            with self.assertRaises(ValueError):
+                b.restore({"format": "something else"})
 
 
 if __name__ == "__main__":
