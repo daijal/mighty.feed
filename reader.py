@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Calm Reader: a small, local feed reader built around the design "laws" in
+MightyFeed: a small, local feed reader built around the design "laws" in
 dynomight's "Feed readers have colossal screaming design issues"
 (https://dynomight.net/feed-readers/, Dec 2026).
 
@@ -32,7 +32,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
-UA = "CalmReader/0.1 (self-hosted feed reader)"
+UA = "MightyFeed/0.1 (self-hosted feed reader)"
 MAX_BYTES = 15 * 1024 * 1024
 KEEP_PER_FEED = 300
 LEVELS = ("pin", "normal", "picky", "bookmark")
@@ -782,10 +782,10 @@ def refresher():
 # --------------------------------------------------------------------------
 
 def to_opml():
-    out = ['<?xml version="1.0" encoding="UTF-8"?>', '<opml version="2.0"><head><title>Calm Reader subscriptions</title></head><body>']
+    out = ['<?xml version="1.0" encoding="UTF-8"?>', '<opml version="2.0"><head><title>MightyFeed subscriptions</title></head><body>']
     with STORE.lock:
         for f in sorted(STORE.d["feeds"].values(), key=lambda f: f["title"].lower()):
-            out.append('<outline type="rss" text="{0}" title="{0}" xmlUrl="{1}" htmlUrl="{2}" calmLevel="{3}"/>'.format(
+            out.append('<outline type="rss" text="{0}" title="{0}" xmlUrl="{1}" htmlUrl="{2}" mightyfeedLevel="{3}"/>'.format(
                 html.escape(f["title"], True), html.escape(f["url"], True), html.escape(f.get("site") or "", True), f.get("level", "normal")))
     out.append("</body></opml>")
     return "\n".join(out)
@@ -834,7 +834,7 @@ def apply_patch(user, ops):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "CalmReader"
+    server_version = "MightyFeed"
     allowed_hosts = set()
 
     def log_message(self, fmt, *args):
@@ -951,7 +951,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     global STORE
-    ap = argparse.ArgumentParser(description="Calm Reader: a local feed reader")
+    ap = argparse.ArgumentParser(description="MightyFeed: a local feed reader")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--host", default="127.0.0.1", help="interface to listen on (default: only this computer)")
     ap.add_argument("--data", default=os.path.join(HERE, "data"), help="where subscriptions and reading state live")
@@ -971,7 +971,7 @@ def main():
     if not a.no_refresh:
         threading.Thread(target=refresher, daemon=True).start()
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
-    print(f"Calm Reader on http://{'127.0.0.1' if a.host in ('0.0.0.0', '') else a.host}:{a.port}  (data: {a.data})")
+    print(f"MightyFeed on http://{'127.0.0.1' if a.host in ('0.0.0.0', '') else a.host}:{a.port}  (data: {a.data})")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

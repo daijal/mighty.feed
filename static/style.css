@@ -1,4 +1,4 @@
-/* Calm Reader: warm paper, ink, one quiet green accent.
+/* MightyFeed: warm paper, ink, one quiet green accent.
    System fonts only, so it works offline and loads nothing from third parties. */
 :root {
   --paper: #f5f1e8; --surface: #fffdf8; --surface-2: #f9f6ef; --ink: #1d1b17; --ink-2: #4b463e;

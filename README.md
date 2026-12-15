@@ -1,4 +1,4 @@
-# Calm Reader
+# MightyFeed
 
 A small, local feed reader that tries to follow the six "laws" in dynomight's
 [*Feed readers have colossal screaming design issues*](https://dynomight.net/feed-readers/)
@@ -14,6 +14,8 @@ didn't ask for.
 ## Run it
 
 ```sh
+git clone https://github.com/daijal/mightyfeed
+cd mightyfeed
 python3 reader.py            # needs Python 3.9+
 # open http://127.0.0.1:8765
 ```
@@ -54,7 +56,7 @@ opening the post would. Your browser sends no referrer, but those servers do see
 quietly skips likely-unwanted posts only if you've stopped reading the blog) ·
 Picky (only what you'll probably like) · Bookmark (never shows posts; stays in your list).
 
-**Subscribing the easy way:** on the Subscriptions page, drag the *+ Calm Reader*
+**Subscribing the easy way:** on the Subscriptions page, drag the *+ MightyFeed*
 button to your bookmarks bar, then click it on any blog. If you install the app
 as a PWA on a phone that can reach the server, it also registers as a share target.
 That part is untested (see DESIGN.md).

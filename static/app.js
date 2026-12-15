@@ -1,4 +1,4 @@
-// Calm Reader — client. See DESIGN.md for the reasoning behind each choice.
+// MightyFeed — client. See DESIGN.md for the reasoning behind each choice.
 // No build step, no dependencies. All state comes from the local server.
 
 const DAY = 86400e3;
@@ -494,7 +494,7 @@ function viewSubs(params) {
   } });
   fill(main, 
     pageHead('Subscriptions'),
-    h('div', { class: 'fr-banner' }, 'Easiest way: drag ', h('a', { href: bm, class: 'fr-btn', onclick: e => { e.preventDefault(); toast('Drag this button to your bookmarks bar, then click it while you’re on any blog.'); } }, '+ Calm Reader'),
+    h('div', { class: 'fr-banner' }, 'Easiest way: drag ', h('a', { href: bm, class: 'fr-btn', onclick: e => { e.preventDefault(); toast('Drag this button to your bookmarks bar, then click it while you’re on any blog.'); } }, '+ MightyFeed'),
       ' to your bookmarks bar. Then, on any blog, click it to subscribe — no feed addresses needed.'),
     h('form', { class: 'fr-form', onsubmit: e => { e.preventDefault(); doAdd(input.value.trim()); } },
       input, h('button', { class: 'fr-btn primary' }, 'Subscribe'), status),
@@ -810,4 +810,4 @@ document.addEventListener('visibilitychange', async () => {
   }
 });
 
-load().then(route).catch(e => fill(main, h('p', { class: 'fr-err' }, 'Could not reach the Calm Reader server: ' + e.message)));
+load().then(route).catch(e => fill(main, h('p', { class: 'fr-err' }, 'Could not reach the MightyFeed server: ' + e.message)));

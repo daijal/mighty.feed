@@ -1,6 +1,6 @@
 {
-  "name": "Calm Reader",
-  "short_name": "Calm Reader",
+  "name": "MightyFeed",
+  "short_name": "MightyFeed",
   "start_url": "/#/home",
   "display": "standalone",
   "background_color": "#faf8f4",
