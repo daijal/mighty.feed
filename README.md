@@ -13,7 +13,7 @@ didn't ask for.
 
 ![Today: one card per blog, newest post large with its picture, older posts below](screenshots/1-today.png)
 
-**Try it without installing:** there is a demo with invented sample blogs (ask the author for the link).
+**Try it without installing:** [open the demo](https://claude.ai/artifact/S2qVYGrPxdLk6EihxsnBDg). It uses invented sample blogs and keeps your clicks in your own browser.
 
 ## Run it
 
