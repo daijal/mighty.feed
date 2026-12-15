@@ -620,3 +620,18 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
   .fr-subrow .fr-seg { flex: 1 0 100%; }
   .fr-subrow .fr-seg button, .fr-toolbar .fr-seg button { flex: 1; padding-left: .3rem; padding-right: .3rem; }
 }
+@media (max-width: 640px) {
+  /* Blogs list: name and description get the full width; chips go underneath */
+  .fr-blogrow { flex-wrap: wrap; row-gap: .35rem; }
+  .fr-blogrow > .fr-av { order: 0; }
+  .fr-blogrow > .fr-blog-id { order: 1; flex: 1 1 0; }
+  .fr-blogrow > .fr-when { order: 2; }
+  .fr-blogrow > .fr-chip { order: 3; margin-top: 0; }
+  .fr-blogrow > .fr-chip:not(.fr-chip + .fr-chip) { margin-left: calc(38px + .8rem); }
+  .fr-blogrow .fr-blog-name { white-space: normal; }
+}
+@media (max-width: 640px) {
+  .fr-blogrow > .fr-blog-id { flex-basis: calc(100% - 38px - .8rem); }
+  .fr-blogrow > .fr-when { order: 4; margin: 0 0 0 auto; align-self: center; font-size: .82rem; }
+  .fr-blogrow:not(:has(> .fr-chip)) > .fr-when { margin-left: calc(38px + .8rem); }
+}
