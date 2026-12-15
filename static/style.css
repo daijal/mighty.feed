@@ -635,3 +635,8 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
   .fr-blogrow > .fr-when { order: 4; margin: 0 0 0 auto; align-self: center; font-size: .82rem; }
   .fr-blogrow:not(:has(> .fr-chip)) > .fr-when { margin-left: calc(38px + .8rem); }
 }
+
+/* RSS mark next to the logo */
+.fr-rss { width: .62em; height: .62em; margin-left: .32em; align-self: center; flex: none; overflow: visible; }
+.fr-rss circle { fill: var(--accent); }
+.fr-rss path { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; }
