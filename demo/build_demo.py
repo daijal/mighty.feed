@@ -303,7 +303,7 @@ def build_state():
 # ---------------------------------------------------------------- page
 SHIM = r"""
 (() => {
-  const DAY = 86400e3, KEY = 'mightyfeed-demo-v1';
+  const DAY = 86400e3, KEY = 'mightyfeed-demo-v2';
   const seed = JSON.parse(document.getElementById('mf-demo-data').textContent);
   // Ages in the sample data are relative, so the demo always looks current.
   function fresh() {
