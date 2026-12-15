@@ -62,7 +62,7 @@ function flushOps(useBeacon) {
 addEventListener('pagehide', () => { saveProgress(); flushOps(true); });
 
 // Accent colour: one hue for buttons, links and highlights. Stored in prefs.
-const ACCENTS = { purple: '#c58af9', green: '#7ee06a', blue: '#6fb4ff', teal: '#4fd8c4', orange: '#ffa35c', pink: '#ff7eb6', yellow: '#f2d36b' };
+const ACCENTS = { purple: '#c58af9', green: '#7ee06a', blue: '#6fb4ff', teal: '#4fd8c4', orange: '#ffa35c', pink: '#ff7eb6', yellow: '#f2d36b', grey: '#b4afbc' };
 // Theme: dark (default), light, or whatever the system uses.
 const systemLight = matchMedia('(prefers-color-scheme: light)');
 function isLight() {
