@@ -409,12 +409,8 @@ function viewHome() {
           pinnedTop ? h('span', { class: 'fr-chip accent', title: 'Pinned: stays on top until you finish its recent posts' }, 'Pinned') : null,
           h('span', { class: 'fr-when' }, ago(vis[0].date))),
         cards
-          ? (() => {
-              const pic = vis.find(p => p.image);
-              return h('div', { class: 'fr-blog-body' + (pic ? ' has-pic' : '') },
-                h('div', { class: 'fr-stack' }, vis.map((p, i) => postItem(p, { variant: 'stack', fade: isOld(p), first: i === 0 }))),
-                pic ? thumb(pic, 'side') : null);
-            })()
+          ? [postItem(vis[0], { variant: 'lead', fade: isOld(vis[0]) }),
+             vis.length > 1 ? h('div', { class: 'fr-more' }, vis.slice(1).map(p => postItem(p, { variant: 'mini', fade: isOld(p) }))) : null]
           : h('ul', { class: 'fr-compact-list' }, vis.map(p => postItem(p, { variant: 'compact', fade: isOld(p) }))));
     }),
   );

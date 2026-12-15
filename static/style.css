@@ -507,3 +507,17 @@ main { max-width: 56rem; margin: 0 auto; padding: 1.8rem 1.5rem 6rem; }
 .fr-rate.up.on svg, .fr-rate.down.on svg { fill: none; stroke-width: 2.6; }
 @media (max-width: 900px) { .fr-tagline { display: none; } }
 @media (max-width: 640px) { .fr-tagline { display: inline; font-size: .66rem; margin-left: .6rem; } }
+/* Today cards: newest post with a large picture, older posts with small thumbnails */
+.fr-blog .fr-lead { padding: .4rem 0 1rem; gap: 1.4rem; }
+.fr-blog .fr-lead .fr-t { font-size: 1.5rem; line-height: 1.2; }
+.fr-blog .fr-lead .fr-sum { -webkit-line-clamp: 3; font-size: 1rem; }
+.fr-blog .fr-lead .fr-thumb.lg { width: 36%; max-width: 250px; aspect-ratio: 4 / 3; border-radius: 12px; }
+.fr-blog .fr-mini { padding: .8rem 0; gap: 1.1rem; }
+.fr-blog .fr-mini .fr-t { font-size: 1.12rem; }
+.fr-blog .fr-mini .fr-thumb.sm { width: 64px; border-radius: 9px; }
+.fr-blog .fr-more { border-top: 1px solid var(--line-2); }
+@media (max-width: 640px) {
+  .fr-blog .fr-lead { flex-direction: column-reverse; gap: .7rem; }
+  .fr-blog .fr-lead .fr-thumb.lg { width: 100%; max-width: none; aspect-ratio: 16 / 9; }
+  .fr-blog .fr-lead .fr-t { font-size: 1.25rem; }
+}
