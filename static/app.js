@@ -422,6 +422,9 @@ function postItem(p, opts = {}) {
 // ---------- views ----------
 function setNav(view) {
   for (const a of document.querySelectorAll('a[data-view]')) a.classList.toggle('on', a.dataset.view === view);
+  // On phones the tabs scroll sideways: bring the current one into view.
+  const on = document.querySelector('.fr-nav a.on'), nav = on?.parentElement;
+  if (on && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2 - nav.offsetLeft, behavior: 'smooth' });
 }
 function emptyState() {
   return h('div', { class: 'fr-empty' }, h('div', { class: 'fr-empty-mark', 'aria-hidden': 'true' }, '❦'),
@@ -605,7 +608,7 @@ function viewAll() {
   const posts = Object.values(S.posts).filter(p => now - p.date * 1000 < 30 * DAY && visible(p))
     .sort((a, b) => b.date - a.date).slice(0, 300);
   fill(main, 
-    pageHead('Everything', 'Every visible post from the last 30 days, newest first. Filters and blog settings still apply; for a calmer view, use Home.'),
+    pageHead('Everything', 'Every visible post from the last 30 days, newest first. Filters and blog settings still apply; for a calmer view, use Today.'),
     posts.length ? h('div', { class: 'fr-card fr-list' }, posts.map(p => postItem(p, { variant: 'row', showBlog: true }))) : emptyState(),
   );
 }
@@ -910,6 +913,11 @@ async function viewPost(pid) {
 // Footnotes: any in-article link to "#something" whose target exists in the
 // article gets a popover (click or hover), regardless of the blog's markup.
 function enhanceArticle(article, post) {
+  // Wide tables scroll sideways on their own instead of widening the page.
+  for (const t of article.querySelectorAll('table')) {
+    if (t.parentElement?.classList.contains('fr-table')) continue;
+    const wrap = h('div', { class: 'fr-table' }); t.replaceWith(wrap); wrap.append(t);
+  }
   for (const a of article.querySelectorAll('a[href]')) {
     const href = a.getAttribute('href');
     if (href.startsWith('#')) {

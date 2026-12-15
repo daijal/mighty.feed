@@ -591,3 +591,25 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 .fr-rate.read.on { color: var(--up); background: none; }
 .fr-rate.read.on svg circle { fill: currentColor; }
 .fr-rate.read.on svg .tick { stroke: var(--paper); fill: none; }
+
+/* ---------- phones: post rows ---------- */
+@media (max-width: 640px) {
+  /* small and list posts: picture stays top right, the buttons get their own row underneath */
+  .fr-item.has-img:has(> .fr-media) { flex-wrap: wrap; row-gap: .3rem; }
+  .fr-item:has(> .fr-media) > .fr-item-text { flex: 1 1 0; }
+  .fr-mini > .fr-media, .fr-row > .fr-media { display: contents; }
+  .fr-mini > .fr-media > .fr-rates, .fr-row > .fr-media > .fr-rates { order: 2; flex: 0 0 100%; justify-content: flex-end; margin: 0; }
+  .fr-item:has(> .fr-media) > .fr-item-text > .fr-meta { min-height: 0; }
+  .fr-blog .fr-lead .fr-rates { margin-top: -.4rem; }
+  /* blog page: icon above the name instead of a wide empty column */
+  .fr-feedhead { flex-direction: column; align-items: flex-start; gap: .7rem; }
+  .fr-feedhead .fr-av.lg { --size: 56px; }
+  .fr-note .fr-btn.link { text-align: left; }
+}
+@media (max-width: 640px) {
+  .fr-mini > .fr-media > .fr-thumb, .fr-row > .fr-media > .fr-thumb { align-self: flex-start; order: 1; }
+  .fr-row > .fr-media > .fr-thumb.md { width: 76px; aspect-ratio: 1; }
+}
+@media (max-width: 640px) {
+  .fr-meta > .fr-meta-blog { flex-basis: 100%; }
+}
