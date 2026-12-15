@@ -638,7 +638,7 @@ def sha(s, n):
 
 DEFAULT_USER = {
     "prefs": {"perBlog": 3, "slider": 0.5, "refreshMinutes": 60, "layout": "cards"},
-    "rules": [], "ratings": {}, "reads": {}, "buckets": {}, "dismissed": {}, "saved": {},
+    "rules": [], "ratings": {}, "reads": {}, "buckets": {}, "dismissed": {}, "saved": {}, "later": {},
 }
 USER_KEYS = set(DEFAULT_USER)
 
@@ -739,7 +739,7 @@ class Store:
         u = self.d["user"]
         mine = sorted((p for p in self.d["posts"].values() if p["feed"] == fid), key=lambda p: -p["date"])
         for p in mine[KEEP_PER_FEED:]:
-            if p["id"] in u["ratings"] or p["id"] in u["reads"] or p["id"] in u["saved"]:
+            if p["id"] in u["ratings"] or p["id"] in u["reads"] or p["id"] in u["saved"] or p["id"] in u.get("later", {}):
                 continue  # keep posts the model learned from, and favourites
             self.d["posts"].pop(p["id"], None)
             try:
@@ -749,7 +749,7 @@ class Store:
 
     def remove_feed(self, fid):
         self.d["feeds"].pop(fid, None)
-        saved = self.d["user"].get("saved", {})
+        saved = {**self.d["user"].get("saved", {}), **self.d["user"].get("later", {})}
         for pid in [p for p, v in self.d["posts"].items() if v["feed"] == fid and p not in saved]:
             self.d["posts"].pop(pid, None)
             try:

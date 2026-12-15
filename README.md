@@ -37,7 +37,7 @@ Tests: `python3 -m unittest test_reader`
 |---|---|
 | **Home** | A card per blog, sorted by its latest *visible* post. The newest post shows large, with a short summary and cover image, and the next two sit underneath. Viewed posts change colour; old posts fade; nothing is counted. Prefer bare titles? Settings → Home layout → *Titles only*. |
 | **Blogs** | Search as you type (`/`). Blogs are grouped by how much you actually read them, alphabetical within each group. A group only changes after a week of consistently different reading. |
-| **Muse’s Choice** ("Chef's choice" in DESIGN.md) | At most 7 recent posts the reader thinks you shouldn't miss, no more than 2 per blog. Deliberately incomplete. |
+| **Muse’s Pick** ("Chef's choice" in DESIGN.md) | At most 7 recent posts the reader thinks you shouldn't miss, no more than 2 per blog. Deliberately incomplete. |
 | **Saved** | Posts you starred ☆, most recently saved first. Saved posts are never deleted, even if you unsubscribe from the blog. *Export as Markdown* gives you a plain list of titles, links and summaries. |
 | **Everything** | The flat firehose (title, summary, thumbnail, blog), for people who want it. Your filters still apply. |
 | **A blog's page** | *All* its posts, including hidden ones, each with the reason it's hidden. Add or remove filters here and the list updates instantly. |

@@ -219,7 +219,7 @@ const rulesFor = fid => (S.user.rules || []).filter(r => r.feed === fid || r.fee
 // Returns null if visible, else a short human reason.
 function hiddenWhy(p, { ignoreLevel = false } = {}) {
   for (const r of rulesFor(p.feed)) if (ruleMatch(r, p)) return 'filter: ' + ruleText(r) + (r.feed === '*' ? ' (all blogs)' : '');
-  if (S.user.ratings[p.id] === 1 || S.user.reads[p.id] || isSaved(p)) return null; // never hide something you engaged with
+  if (S.user.ratings[p.id] === 1 || S.user.reads[p.id] || isSaved(p) || isLater(p)) return null; // never hide something you engaged with
   const lvl = levelOf(p.feed);
   if (!ignoreLevel && lvl === 'bookmark') return 'blog is set to Bookmark';
   const picky = lvl === 'picky' || (lvl === 'normal' && bucketOf(p.feed) === 2);
@@ -279,6 +279,27 @@ function starIcon() {
   return svg;
 }
 const isSaved = p => !!S.user.saved?.[p.id];
+const isLater = p => !!S.user.later?.[p.id];
+function laterIcon() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('width', '1em'); svg.setAttribute('height', '1em');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', 'M4 2.2h8v11.6L8 10.9 4 13.8Z');
+  path.setAttribute('stroke-linejoin', 'round');
+  svg.append(path);
+  return svg;
+}
+function toggleLater(p) {
+  if (isLater(p)) patchUser(['later', p.id], null, { now: true });
+  else patchUser(['later', p.id], { at: Date.now(), feedTitle: feedTitle(p.feed) }, { now: true });
+}
+function laterButton(p, onchange) {
+  const on = isLater(p), label = on ? 'Remove from Read later' : 'Read later';
+  return h('button', { class: 'fr-rate later' + (on ? ' on' : ''), title: label, 'aria-label': label, 'aria-pressed': String(on),
+    onclick: (ev) => { ev.preventDefault(); toggleLater(p); toast(isLater(p) ? 'Added to Read later, under Saved.' : 'Removed from Read later.'); onchange?.(); } }, laterIcon());
+}
 function toggleSave(p) {
   if (isSaved(p)) patchUser(['saved', p.id], null, { now: true });
   else patchUser(['saved', p.id], { at: Date.now(), feedTitle: feedTitle(p.feed) }, { now: true });
@@ -296,6 +317,15 @@ function rateButtons(p, onchange) {
     onclick: (ev) => { ev.preventDefault(); rate(p, cur === y ? 0 : y); onchange?.(); },
   }, arrow(dir));
   return [mk(1, 'up', 'Vote up: more like this'), mk(-1, 'down', 'Vote down: less like this')];
+}
+// Plain text of a post's opening paragraphs, for longer previews (footnotes, tables and editor's notes left out).
+function bodyText(html) {
+  if (!html) return '';
+  const d = new DOMParser().parseFromString(html, 'text/html');
+  d.querySelectorAll('.footnotes, sup, table, details, figure, pre, script, style').forEach(e => e.remove());
+  return [...d.querySelectorAll('p, li')]
+    .filter(el => !(el.children.length === 1 && el.firstElementChild.tagName === 'EM' && el.textContent.trim() === el.firstElementChild.textContent.trim()))
+    .map(el => el.textContent.trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ').slice(0, 700);
 }
 function progressNote(p) {
   const r = S.user.reads[p.id];
@@ -322,15 +352,24 @@ function postItem(p, opts = {}) {
   const rerender = () => el.replaceWith(postItem(p, opts));
   const title = h('a', { class: 'fr-t', href: '#/post/' + p.id, onmouseenter: () => prefetch(p.id), onfocus: () => prefetch(p.id) }, p.title);
   const blogLine = showBlog ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null;
+  const rates = h('span', { class: 'fr-rates' }, saveButton(p, rerender), laterButton(p, rerender), h('i', { class: 'fr-vsep', 'aria-hidden': 'true' }), ...rateButtons(p, rerender));
+  const underImg = img && (variant === 'mini' || variant === 'row' || variant === 'lead');
   const meta = h('div', { class: 'fr-meta' },
     showBlog && variant !== 'lead' ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null,
     h('span', {}, ago(p.date)), h('span', {}, minutes(p.words)), progressNote(p),
     why ? h('span', { class: 'fr-why' }, why) : null,
-    h('span', { class: 'fr-rates' }, saveButton(p, rerender), h('i', { class: 'fr-vsep', 'aria-hidden': 'true' }), ...rateButtons(p, rerender)));
+    underImg ? null : rates);
   if (variant === 'compact') { el.append(title, meta); return el; }
   const sum = p.summary || p.excerpt || '';
-  el.append(h('div', { class: 'fr-item-text' }, variant === 'lead' ? blogLine : null, title, sum ? h('p', { class: 'fr-sum' }, sum) : null, meta));
-  if (img) el.append(img);
+  // Big and small cards show more of the post itself when the stored text is longer than the summary.
+  const wantMore = variant === 'lead' || variant === 'mini';
+  const sumEl = sum || wantMore ? h('p', { class: 'fr-sum', hidden: sum ? null : true }, sum) : null;
+  if (wantMore) prefetch(p.id).then(html => {
+    const t = bodyText(html);
+    if (t.length > sum.length + 20) { sumEl.textContent = t; sumEl.hidden = false; }
+  });
+  el.append(h('div', { class: 'fr-item-text' }, variant === 'lead' ? blogLine : null, title, sumEl, meta));
+  if (img) el.append(underImg ? h('div', { class: 'fr-media' }, img, rates) : img);
   return el;
 }
 
@@ -392,10 +431,10 @@ function viewHome() {
   const isOld = (p) => levelOf(p.feed) !== 'pin' && now - p.date * 1000 > 14 * DAY;
   fill(main, 
     h('header', { class: 'fr-masthead' },
-      h('div', { class: 'fr-date' }, new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }),
-        checked ? h('span', { class: 'fr-checked' }, ` · checked ${ago(checked)}`) : null),
+      h('div', { class: 'fr-date' }, new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })),
       h('h1', {}, 'From your blogs'),
-      h('p', { class: 'fr-sub fr-slogan' }, slogan())),
+      h('p', { class: 'fr-sub fr-slogan' }, slogan(),
+        checked ? h('span', { class: 'fr-checked' }, ` Last updated ${ago(checked)}`) : null)),
     rows.length ? '' : emptyState(),
     ...rows.map(({ fid, vis, pinnedTop }) => {
       const f = S.feeds[fid];
@@ -463,7 +502,7 @@ function viewBlogs(query = '') {
   input.focus();
 }
 
-// Muse’s Choice (called Chef's choice in the design notes): not comprehensive. A few recent things the model thinks you
+// Muse’s Pick (called Chef's choice in the design notes): not comprehensive. A few recent things the model thinks you
 // shouldn't miss, at most two per blog.
 function viewChef() {
   setNav('chef');
@@ -476,7 +515,7 @@ function viewChef() {
   const perFeed = {}, picks = [];
   for (const x of cands) { if ((perFeed[x.p.feed] = (perFeed[x.p.feed] || 0) + 1) <= 2) picks.push(x); if (picks.length >= 7) break; }
   fill(main, 
-    pageHead('Muse’s Choice', 'A few recent posts you probably shouldn’t miss. Not everything, on purpose.'),
+    pageHead('Muse’s Pick', 'A few recent posts you probably shouldn’t miss. Not everything, on purpose.'),
     trained < 5 ? h('div', { class: 'fr-banner' }, 'The chef doesn’t know you yet. Read a few posts, or vote with the ↑ / ↓ arrows next to titles, and suggestions will show up here.') : null,
     picks.length ? h('div', { class: 'fr-grid' }, picks.map(({ p }) => h('div', { class: 'fr-card' }, postItem(p, { variant: 'lead', showBlog: true }))))
       : trained >= 5 ? h('p', { class: 'fr-empty' }, 'Nothing stands out right now. That’s fine.') : null,
@@ -485,25 +524,32 @@ function viewChef() {
 
 // Saved: your favourites, most recently saved first. Kept forever (even if you
 // unsubscribe from the blog) and exportable as Markdown.
-function viewSaved() {
+function viewSaved(params) {
   setNav('saved');
-  const saved = S.user.saved || {};
+  const later = params?.get('tab') === 'later';
+  const saved = (later ? S.user.later : S.user.saved) || {};
   const posts = Object.keys(saved).map(pid => S.posts[pid]).filter(Boolean)
     .sort((a, b) => (saved[b.id].at || 0) - (saved[a.id].at || 0));
+  const count = o => Object.keys(o || {}).filter(pid => S.posts[pid]).length;
+  const tabs = h('div', { class: 'fr-seg', role: 'group', 'aria-label': 'Which list' },
+    ...[[false, 'Favourites', count(S.user.saved)], [true, 'Read later', count(S.user.later)]].map(([k, label, n]) => h('button', {
+      class: later === k ? 'on' : '', 'aria-pressed': String(later === k),
+      onclick: () => { location.hash = k ? '#/saved?tab=later' : '#/saved'; } }, `${label} · ${n}`)));
   const exportMd = () => {
-    const lines = ['# Saved posts', '', `Exported from MightyFeed on ${new Date().toISOString().slice(0, 10)}.`, ''];
+    const lines = [later ? '# Read later' : '# Saved posts', '', `Exported from MightyFeed on ${new Date().toISOString().slice(0, 10)}.`, ''];
     for (const p of posts) {
       lines.push(`- [${p.title.replace(/[\[\]]/g, '')}](${p.link || ''}) — ${feedTitle(p.feed, p.id)}, ${new Date(p.date * 1000).toISOString().slice(0, 10)}`);
       if (p.summary) lines.push(`  ${p.summary}`);
     }
-    offerFile('saved-posts.md', lines.join('\n') + '\n', 'text/markdown');
+    offerFile(later ? 'read-later.md' : 'saved-posts.md', lines.join('\n') + '\n', 'text/markdown');
   };
   fill(main,
-    pageHead('Saved', 'Posts you starred. They stay here, and stay stored, until you un-star them.'),
-    posts.length ? h('div', { class: 'fr-toolbar' }, h('button', { class: 'fr-btn', onclick: exportMd }, 'Export as Markdown')) : null,
+    pageHead('Saved', later ? 'Posts you put aside with the bookmark. They stay here until you remove the bookmark.'
+      : 'Posts you starred. They stay here, and stay stored, until you un-star them.'),
+    h('div', { class: 'fr-toolbar' }, tabs, posts.length ? h('button', { class: 'fr-btn', onclick: exportMd }, 'Export as Markdown') : null),
     posts.length ? h('div', { class: 'fr-card fr-list' }, posts.map(p => postItem(p, { variant: 'row', showBlog: true })))
-      : h('div', { class: 'fr-empty' }, h('div', { class: 'fr-empty-mark', 'aria-hidden': 'true' }, starIcon()),
-          h('p', {}, 'Nothing saved yet. Tap the star next to any post to keep it here.')));
+      : h('div', { class: 'fr-empty' }, h('div', { class: 'fr-empty-mark', 'aria-hidden': 'true' }, later ? laterIcon() : starIcon()),
+          h('p', {}, later ? 'Nothing to read later. Tap the bookmark next to any post to put it here.' : 'Nothing saved yet. Tap the star next to any post to keep it here.')));
 }
 
 // Everything: the flat firehose. Offered (6th law), never the default (2nd law).
@@ -705,7 +751,7 @@ function viewSettings() {
             onclick: () => { patchUser(['prefs', 'accent'], k, { now: true }); applyAccent(); viewSettings(); } });
         }))),
     h('label', { class: 'fr-field' }, h('strong', {}, 'What should “you’ll probably like this” mean?'),
-      h('p', { class: 'fr-sub' }, 'This only affects Picky blogs, rarely-read Normal blogs, Muse’s Choice and the “maybe this” hints. Nothing is ever reordered on Home by it.'),
+      h('p', { class: 'fr-sub' }, 'This only affects Picky blogs, rarely-read Normal blogs, Muse’s Pick and the “maybe this” hints. Nothing is ever reordered on Home by it.'),
       slider, h('div', { class: 'fr-ends' }, h('span', {}, '← What I actually read'), h('span', {}, 'What I say I want (my votes) →'))),
     h('p', { class: 'fr-sub' }, `The reader has learned from ${nread} post${nread === 1 ? '' : 's'} you opened and ${nr} vote${nr === 1 ? '' : 's'}.`,
       nr ? h('button', { class: 'fr-btn link', onclick: () => { if (confirm('Forget all your up/down votes?')) { for (const k of Object.keys(S.user.ratings)) patchUser(['ratings', k], null); model = train(); viewSettings(); } } }, ' Forget votes') : null),
@@ -715,8 +761,8 @@ function viewSettings() {
     h('p', { class: 'fr-sub' }, 'Filters for a single blog live on that blog’s page. These apply everywhere:'),
     globalRules(),
     h('h2', {}, 'Keys'),
-    h('p', { class: 'fr-sub' }, h('kbd', {}, '/'), ' search blogs · ', h('kbd', {}, 'g'), ' then ', h('kbd', {}, 'h'), '/', h('kbd', {}, 'b'), '/', h('kbd', {}, 'c'), ' go to Home/Blogs/Chef · ',
-      h('kbd', {}, 'Esc'), ' back · in a post: ', h('kbd', {}, '+'), ' vote up, ', h('kbd', {}, '-'), ' vote down, ', h('kbd', {}, 's'), ' save, ', h('kbd', {}, 'o'), ' open original'),
+    h('p', { class: 'fr-sub' }, h('kbd', {}, '/'), ' search blogs · ', h('kbd', {}, 'g'), ' then ', h('kbd', {}, 'h'), '/', h('kbd', {}, 'b'), '/', h('kbd', {}, 'c'), ' go to Home/Blogs/Muse’s Pick · ',
+      h('kbd', {}, 'Esc'), ' back · in a post: ', h('kbd', {}, '+'), ' vote up, ', h('kbd', {}, '-'), ' vote down, ', h('kbd', {}, 's'), ' favourite, ', h('kbd', {}, 'l'), ' read later, ', h('kbd', {}, 'o'), ' open original'),
     h('h2', {}, 'Your data'),
     h('p', { class: 'fr-sub' }, 'Everything is in the data folder next to reader.py: state.json (subscriptions, ratings, reading positions, filters) and one HTML file per post. Copy that folder to move or back it up.'),
   );
@@ -771,7 +817,7 @@ async function viewPost(pid) {
   patchUser(['reads', pid], { ...prev, opened: prev.opened || Date.now(), last: Date.now(), max: prev.max || 0, pos: prev.pos || 0 });
   const article = h('article', { class: 'fr-article' });
   const dek = p.summary ? h('p', { class: 'fr-dek' }, p.summary) : null;
-  const actionButtons = () => [saveButton(p, () => fill(actions, ...actionButtons())), ...rateButtons(p, () => fill(actions, ...actionButtons()))];
+  const actionButtons = () => [saveButton(p, () => fill(actions, ...actionButtons())), laterButton(p, () => fill(actions, ...actionButtons())), ...rateButtons(p, () => fill(actions, ...actionButtons()))];
   const actions = h('span', {}, ...actionButtons());
   fill(main, 
     h('div', { id: 'fr-progress', 'aria-hidden': 'true' }),
@@ -786,7 +832,7 @@ async function viewPost(pid) {
     article,
     h('footer', { class: 'fr-end' },
       h('div', { class: 'fr-end-rate' }, 'More like this, or less?', ...rateButtons(p, () => viewPost(pid)),
-        h('span', { class: 'fr-end-sep' }), saveButton(p, () => viewPost(pid))),
+        h('span', { class: 'fr-end-sep' }), saveButton(p, () => viewPost(pid)), laterButton(p, () => viewPost(pid))),
       h('a', { class: 'fr-end-blog', href: '#/feed/' + p.feed }, avatar(p.feed), h('span', {}, 'More from ', h('strong', {}, feedTitle(p.feed)))),
       h('a', { class: 'fr-btn', href: '#/home' }, '← Home')),
   );
@@ -944,7 +990,7 @@ function route() {
     case 'blogs': return viewBlogs(params.get('q') || '');
     case 'chef': return viewChef();
     case 'all': return viewAll();
-    case 'saved': return viewSaved();
+    case 'saved': return viewSaved(params);
     case 'subs': return viewSubs(params);
     case 'settings': return viewSettings();
     case 'feed': return viewFeed(arg);
@@ -973,6 +1019,7 @@ addEventListener('keydown', e => {
     const p = S.posts[location.hash.slice(7)]; if (!p) return;
     const y = e.key === '-' ? -1 : 1; rate(p, S.user.ratings[p.id] === y ? 0 : y); route();
   } else if (inPost && e.key === 'o') qs('#fr-orig')?.click();
+  else if (inPost && e.key === 'l') { const p = S.posts[location.hash.slice(7)]; if (p) { toggleLater(p); route(); } }
   else if (inPost && e.key === 's') { const p = S.posts[location.hash.slice(7)]; if (p) { toggleSave(p); route(); } }
 });
 

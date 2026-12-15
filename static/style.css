@@ -476,6 +476,8 @@ main { max-width: 56rem; margin: 0 auto; padding: 1.8rem 1.5rem 6rem; }
 .fr-rate, .fr-rate.up, .fr-rate.down { width: 26px; height: 26px; border: 0; background: none; color: var(--faint); border-radius: 6px; font-size: .92rem; }
 .fr-rate:hover, .fr-rate.up:hover, .fr-rate.down:hover { color: var(--ink); background: var(--surface-2); }
 .fr-rate.star:hover { color: var(--star); background: var(--surface-2); }
+.fr-rate.later:hover { color: var(--accent); background: var(--surface-2); }
+.fr-rate.later.on { background: none; color: var(--accent); }
 .fr-rate.up.on { background: none; color: var(--accent); }
 .fr-rate.down.on { background: none; color: var(--down); }
 .fr-rate.star.on { background: none; border: 0; color: var(--star); }
@@ -500,7 +502,8 @@ main { max-width: 56rem; margin: 0 auto; padding: 1.8rem 1.5rem 6rem; }
 .fr-masthead h1, .fr-pagehead h1, .fr-feedhead h1 { font-family: var(--mono); font-weight: 700; letter-spacing: -.03em; }
 .fr-masthead h1 { font-size: clamp(1.9rem, 4.6vw, 2.8rem); }
 .fr-pagehead h1, .fr-feedhead h1 { font-size: 2rem; }
-.fr-checked { color: var(--faint); text-transform: none; }
+.fr-checked { color: var(--muted); text-transform: none; white-space: nowrap; }
+.fr-brand { align-items: baseline; }
 .fr-tagline { font-family: var(--mono); font-weight: 400; font-size: .78rem; color: var(--muted); margin-left: .9rem; letter-spacing: 0; }
 .fr-rate.up.on { color: var(--up); }
 .fr-rate svg { stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
@@ -510,7 +513,8 @@ main { max-width: 56rem; margin: 0 auto; padding: 1.8rem 1.5rem 6rem; }
 /* Today cards: newest post with a large picture, older posts with small thumbnails */
 .fr-blog .fr-lead { padding: .4rem 0 1rem; gap: 1.4rem; }
 .fr-blog .fr-lead .fr-t { font-size: 1.5rem; line-height: 1.2; }
-.fr-blog .fr-lead .fr-sum { -webkit-line-clamp: 3; font-size: 1rem; }
+.fr-blog .fr-lead .fr-sum { -webkit-line-clamp: 5; font-size: 1rem; }
+.fr-blog .fr-mini .fr-sum { -webkit-line-clamp: 2; }
 .fr-blog .fr-lead .fr-thumb.lg { width: 36%; max-width: 250px; aspect-ratio: 4 / 3; border-radius: 12px; }
 .fr-blog .fr-mini { padding: .8rem 0; gap: 1.1rem; }
 .fr-blog .fr-mini .fr-t { font-size: 1.12rem; }
@@ -521,3 +525,25 @@ main { max-width: 56rem; margin: 0 auto; padding: 1.8rem 1.5rem 6rem; }
   .fr-blog .fr-lead .fr-thumb.lg { width: 100%; max-width: none; aspect-ratio: 16 / 9; }
   .fr-blog .fr-lead .fr-t { font-size: 1.25rem; }
 }
+
+@media (min-width: 641px) {
+  .fr-nav { margin-left: 1.4rem; gap: .1rem; }
+  .fr-nav a { font-size: .9rem; padding: .28rem .6rem; }
+}
+/* star and arrows sit under the small picture */
+.fr-media { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: .35rem; }
+.fr-media .fr-rates { margin-left: 0; margin-top: auto; }
+/* date and reading time line up with the star and arrows */
+.fr-item:has(> .fr-media) { align-items: stretch; }
+.fr-item:has(> .fr-media) > .fr-item-text { display: flex; flex-direction: column; }
+.fr-item:has(> .fr-media) > .fr-item-text > .fr-meta { margin-top: auto; min-height: 26px; }
+@media (max-width: 640px) { .fr-item:has(> .fr-media) > .fr-item-text > .fr-meta { min-height: 30px; } }
+/* big lead post: icons under its picture too */
+.fr-blog .fr-lead > .fr-media { width: 36%; max-width: 250px; }
+.fr-lead > .fr-media .fr-thumb.lg { width: 100%; max-width: none; }
+/* when the picture sits on top (phones, Muse's Pick), the icons go to the bottom of the post */
+.fr-grid .fr-lead > .fr-media { display: contents; }
+.fr-grid .fr-lead > .fr-media > .fr-rates { order: -1; align-self: flex-end; }
+@media (max-width: 640px) { .fr-blog .fr-lead > .fr-media { display: contents; } .fr-blog .fr-lead > .fr-media > .fr-rates { order: -1; align-self: flex-end; } }
+/* page footer */
+.fr-foot { text-align: center; font-family: var(--mono); font-size: .8rem; color: var(--muted); padding: 1.5rem 1rem 2.5rem; border-top: 1px solid var(--line-2); max-width: 56rem; margin: 0 auto; }

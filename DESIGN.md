@@ -7,7 +7,7 @@ argued with.
 
 ## Visual design update (Dec 15)
 
-Dark, terminal-flavoured look from the user's mockup: monospace chrome, serif headlines, one purple accent, logo in the top bar. (A subscriptions sidebar was tried and removed.) Accent colour is a setting: purple by default, six others. Tabs renamed: Home → Today, Chef's choice → Muse's Choice. Home's subtitle rotates through the user's slogans. The mockup's "3 new" per blog was left out on purpose (1st law). Light mode was dropped for now.
+Dark, terminal-flavoured look from the user's mockup: monospace chrome, serif headlines, one purple accent, logo in the top bar. (A subscriptions sidebar was tried and removed.) Accent colour is a setting: purple by default, six others. Tabs renamed: Home → Today, Chef's choice → Muse's Pick. Home's subtitle rotates through the user's slogans. The mockup's "3 new" per blog was left out on purpose (1st law). Light mode was dropped for now.
 
 ## The six laws → what the app does
 
