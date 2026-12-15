@@ -24,7 +24,9 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-import xml.etree.ElementTree as ET
+# Python's XML parser (expat 2.4+) refuses external entities and "billion laughs"
+# entity expansion, so feeds can be parsed with the standard library.
+import xml.etree.ElementTree as ET  # nosec B405
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -54,7 +56,21 @@ def _inflate(raw, wbits):
     return out
 
 
+class _WebOnlyRedirects(urllib.request.HTTPRedirectHandler):
+    """Follow redirects only to http(s) addresses (urllib would also follow ftp://)."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if urllib.parse.urlsplit(newurl).scheme.lower() not in ("http", "https"):
+            raise urllib.error.URLError("redirected to a non-web address")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+# Only web addresses: a feed or page must never make us open file://, ftp:// and the like.
+_OPENER = urllib.request.build_opener(_WebOnlyRedirects)
+
+
 def fetch(url, etag=None, modified=None):
+    if urllib.parse.urlsplit(url).scheme.lower() not in ("http", "https"):
+        raise ValueError("only web addresses (http/https) can be fetched")
     req = urllib.request.Request(url, headers={
         "User-Agent": UA,
         "Accept": "application/atom+xml, application/rss+xml, application/feed+json, "
@@ -66,7 +82,7 @@ def fetch(url, etag=None, modified=None):
     if modified:
         req.add_header("If-Modified-Since", modified)
     try:
-        with urllib.request.urlopen(req, timeout=25) as r:
+        with _OPENER.open(req, timeout=25) as r:  # nosec B310 - scheme checked above and on redirects
             raw = r.read(MAX_BYTES + 1)
             if len(raw) > MAX_BYTES:
                 raise ValueError("response too large")
@@ -301,12 +317,19 @@ def sanitize(raw_html, base, details=False):
 BOILER = re.compile(r"^(subscribe|share|thanks for reading|read more|continue reading|listen now|watch now|"
                     r"leave a comment|this post|the post .{0,200} appeared first|originally published|"
                     r"\[?(audio|video|image)\]?:?|photo:|source:|update:|edit:|cross-?posted)", re.I)
-TRAILING = re.compile(r"(\s*(\[(…|\.\.\.|&hellip;)\]|continue reading.*|read more.*|"
-                      r"the post .{0,200} appeared first on .*))+$", re.I)
+# Junk at the end of feed summaries. One ending at a time (see clip), without nested
+# repetition: a pattern like (….*)+ can take forever on crafted input.
+TRAILING = re.compile(r"\s*(\[(…|\.\.\.|&hellip;)\]|continue reading.*|read more.*|"
+                      r"the post .{0,200} appeared first on .*)$", re.I)
 
 
 def clip(t, limit=260):
-    t = TRAILING.sub("", re.sub(r"\s+", " ", t)).strip()
+    t = re.sub(r"\s+", " ", t)
+    for _ in range(3):  # e.g. "… [&hellip;] Continue reading"
+        t, n = TRAILING.subn("", t)
+        if not n:
+            break
+    t = t.strip()
     if len(t) <= limit:
         return t
     cut = t[:limit]
@@ -418,10 +441,10 @@ def parse_feed(body):
     if body[:1] != b"<":
         return None
     try:
-        root = ET.fromstring(body)
+        root = ET.fromstring(body)  # nosec B314 - see the note at the ET import
     except ET.ParseError:
         try:
-            root = ET.fromstring(_fix_entities(body))
+            root = ET.fromstring(_fix_entities(body))  # nosec B314
         except ET.ParseError:
             return None
     _strip_ns(root)
@@ -645,7 +668,9 @@ def discover(url):
 # --------------------------------------------------------------------------
 
 def sha(s, n):
-    return hashlib.sha1(s.encode("utf-8")).hexdigest()[:n]
+    # Short ids for feeds and posts, not security. Kept as SHA-1 so ids stay stable
+    # (and match the Android app's).
+    return hashlib.sha1(s.encode("utf-8"), usedforsecurity=False).hexdigest()[:n]
 
 
 DEFAULT_USER = {
@@ -757,7 +782,7 @@ class Store:
             try:
                 os.remove(self.content_path(p["id"]))
             except OSError:
-                pass
+                pass  # already gone: nothing to clean up
 
     def remove_feed(self, fid):
         self.d["feeds"].pop(fid, None)
@@ -767,7 +792,7 @@ class Store:
             try:
                 os.remove(self.content_path(pid))
             except OSError:
-                pass
+                pass  # already gone: nothing to clean up
         u = self.d["user"]
         u["rules"] = [r for r in u["rules"] if r.get("feed") != fid]
         u["buckets"].pop(fid, None)
@@ -831,7 +856,7 @@ class Store:
                     try:
                         os.remove(os.path.join(self.cdir, name))
                     except OSError:
-                        pass
+                        pass  # already gone: nothing to clean up
             for pid, p in posts.items():
                 html_in = content.get(pid)
                 if isinstance(html_in, str):
@@ -947,7 +972,7 @@ IMPORT = {"running": False, "total": 0, "done": 0, "added": [], "failed": []}
 
 
 def import_opml(text):
-    root = ET.fromstring(text.encode("utf-8"))
+    root = ET.fromstring(text.encode("utf-8"))  # nosec B314 - see the note at the ET import
     entries = []
     for o in root.iter("outline"):
         if not o.get("xmlUrl"):
@@ -1153,7 +1178,8 @@ def main():
     ap.add_argument("--no-seed", action="store_true", help="on first run, don't subscribe to dynomight.net")
     ap.add_argument("--no-refresh", action="store_true", help="don't fetch feeds in the background")
     a = ap.parse_args()
-    url = f"http://{'127.0.0.1' if a.host in ('0.0.0.0', '') else a.host}:{a.port}"
+    listen_all = a.host in ("0.0.0.0", "")  # nosec B104 - only to show a clickable address
+    url = f"http://{'127.0.0.1' if listen_all else a.host}:{a.port}"
     try:
         srv = ThreadingHTTPServer((a.host, a.port), Handler)
     except OSError:

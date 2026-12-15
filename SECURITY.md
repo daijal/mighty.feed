@@ -19,3 +19,9 @@ signing certificate fingerprint is listed in the [README](README.md#android).
 - The Android app asks only for internet access, excludes its data from Android's cloud
   backup, and opens links in your browser, not inside the app.
 - Backup files are checked and sanitised again when restored, since they could come from anyone.
+
+## Checked automatically
+
+Every change runs tests with hostile feed content, dependency audits (npm audit, pip-audit),
+Python and workflow security linters (bandit, zizmor) and GitHub's CodeQL scan. See
+[For developers](README.md#for-developers) for the list and how to run each one.

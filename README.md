@@ -95,10 +95,8 @@ phone, run it on an always-on computer and reach it through something private li
 [Tailscale](https://tailscale.com/) (`python3 reader.py --host 0.0.0.0`). Don't expose it to the open internet.
 
 Options: `--port 8765`, `--data <folder>`, `--host 127.0.0.1`, `--no-browser`, `--no-refresh`, `--no-seed`.
-Tests: `python3 -m unittest test_reader` (computer version) and `cd android-app && npm ci && npm test`
-(the app's feed engine and storage, in Chrome). Static checks: `ruff check .` (Python) and `npm run lint`
-in `android-app` (JavaScript). GitHub runs all of these, plus its CodeQL security scan, on every change. How releases are made: [RELEASING.md](RELEASING.md).
-Security problems: see [SECURITY.md](SECURITY.md).
+How releases are made: [RELEASING.md](RELEASING.md). Security problems: [SECURITY.md](SECURITY.md).
+For programmers: see [For developers](#for-developers) below.
 
 ## What's where
 
@@ -155,6 +153,31 @@ See [DESIGN.md](DESIGN.md) for why each choice was made and what's still open.
 | ![Light theme](screenshots/2-today-light.png) | ![Reading a post](screenshots/3-reader.png) |
 | ![Blogs, grouped by how much you read them](screenshots/4-blogs.png) | ![Saved: favourites and read later](screenshots/5-saved.png) |
 | ![A blog's page with its filters](screenshots/6-blog-page.png) | ![On a phone](screenshots/7-phone.png) |
+
+## For developers
+
+**Layout.** `reader.py` is the whole computer version (standard library only). `static/` is the one UI,
+shared by everything. `android-app/` wraps it with [Capacitor](https://capacitorjs.com/):
+`src/engine.js` ports the feed parsing and sanitising from `reader.py`, and `src/device.js`
+answers the same `/api/*` requests on the phone (IndexedDB + native HTTP). `app.js` talks to
+whichever is present through one `backend` object. `demo/` builds the browser-only demo.
+Design reasoning: [DESIGN.md](DESIGN.md); plan and status: [BUILD_PLAN.md](BUILD_PLAN.md).
+
+**What runs on every change** ([Build](.github/workflows/build.yml), [CodeQL](.github/workflows/codeql.yml)).
+Each check can also be run locally:
+
+| Check | What it looks for | Run it yourself |
+|---|---|---|
+| Tests: computer version | feed parsing, sanitiser, summaries, backups, hostile input | `python3 -m unittest test_reader` |
+| Tests: Android app | the same in JavaScript, plus storage, in Chrome | `cd android-app && npm ci && npm test` |
+| ruff | Python errors, undefined names, likely bugs | `ruff check .` |
+| ESLint | JavaScript errors and dead code | `cd android-app && npm run lint` |
+| npm audit, pip-audit | dependencies with known vulnerabilities | `npm audit` · `pip-audit -r packaging/windows/requirements.txt` |
+| bandit | risky Python (shell, unsafe parsing, open schemes) | `bandit -r reader.py --severity-level medium` |
+| zizmor | unsafe GitHub workflow patterns | `zizmor .github/workflows` |
+| CodeQL | security bugs in JavaScript, Python, Java and workflows | GitHub only |
+
+Feed content is untrusted: anything that parses or shows it should come with a hostile-input test.
 
 ## Accessibility
 

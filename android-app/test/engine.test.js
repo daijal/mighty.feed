@@ -77,6 +77,13 @@ test('trailing WordPress junk removed', () => {
   eq(E.clip('A fine opening sentence. The post X appeared first on Y.'), 'A fine opening sentence.');
 });
 
+test('crafted summaries cannot make the cleaner hang', () => {
+  const t = performance.now();
+  for (const junk of ['continue reading '.repeat(40), 'read more'.repeat(40) + '!', 'the post  appeared first on '.repeat(40) + 'x']) E.clip('A sentence. ' + junk);
+  ok(performance.now() - t < 1000, 'took ' + (performance.now() - t) + 'ms');
+  eq(E.clip('A fine opening sentence. [&hellip;] Continue reading →'), 'A fine opening sentence.');
+});
+
 test('blog description: longest meta, placeholders dropped', () => {
   eq(E.pageDescription('<html><head><meta name="description" content="Short one here."><meta property="og:description" content="A longer description of what this blog is about, with detail."></head></html>'),
     'A longer description of what this blog is about, with detail.');

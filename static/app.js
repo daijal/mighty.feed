@@ -43,6 +43,8 @@ function offerFile(name, text, type = 'text/plain') {
 const backend = window.MF_BACKEND || {
   device: false,
   async request(method, path, body) {
+    // Only ever our own server's API (ids in paths come from the page address).
+    if (!/^\/api\/[\w-]+(\/[0-9a-f]+)?$/.test(path)) throw new Error('bad request path');
     const r = await fetch(path, {
       method, headers: body ? { 'Content-Type': 'application/json' } : {},
       body: body ? JSON.stringify(body) : undefined,

@@ -166,7 +166,9 @@ export function sanitize(rawHtml, base) {
 
 // ---------------------------------------------------------------- summaries
 const BOILER = /^(subscribe|share|thanks for reading|read more|continue reading|listen now|watch now|leave a comment|this post|the post .{0,200} appeared first|originally published|\[?(audio|video|image)\]?:?|photo:|source:|update:|edit:|cross-?posted)/i;
-const TRAILING = /(\s*(\[(…|\.\.\.|&hellip;)\]|continue reading.*|read more.*|the post .{0,200} appeared first on .*))+$/i;
+// Junk at the end of feed summaries. One ending at a time (see clip), without nested
+// repetition: a pattern like (….*)+ can take forever on crafted input.
+const TRAILING = /\s*(\[(…|\.\.\.|&hellip;)\]|continue reading.*|read more.*|the post .{0,200} appeared first on .*)$/i;
 
 export function plain(s) {
   s = String(s ?? '').replace(/<[^>]+>/g, ' ');
@@ -175,7 +177,9 @@ export function plain(s) {
 }
 
 export function clip(t, limit = 260) {
-  t = t.replace(/\s+/g, ' ').replace(TRAILING, '').trim();
+  t = t.replace(/\s+/g, ' ');
+  for (let i = 0; i < 3 && TRAILING.test(t); i++) t = t.replace(TRAILING, '');  // e.g. "… [&hellip;] Continue reading"
+  t = t.trim();
   if (t.length <= limit) return t;
   const cut = t.slice(0, limit);
   const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('? '), cut.lastIndexOf('! '));

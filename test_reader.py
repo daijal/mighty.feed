@@ -67,9 +67,17 @@ class Summaries(unittest.TestCase):
         self.assertLessEqual(len(summary), 261)
         self.assertTrue(summary.endswith((".", "…")))
 
+    def test_crafted_summary_is_fast(self):
+        import time
+        t = time.time()
+        for junk in ("continue reading " * 40, "read more" * 40 + "!", "the post  appeared first on " * 40 + "x"):
+            reader.clip("A sentence. " + junk)
+        self.assertLess(time.time() - t, 1.0)
+
     def test_trailing_wordpress_junk_removed(self):
         self.assertEqual(reader.clip("A fine opening sentence that says something. [&hellip;]"), "A fine opening sentence that says something.")
         self.assertEqual(reader.clip("A fine opening sentence. The post X appeared first on Y."), "A fine opening sentence.")
+        self.assertEqual(reader.clip("A fine opening sentence. [&hellip;] Continue reading →"), "A fine opening sentence.")
 
 
 class BlogDescriptions(unittest.TestCase):
@@ -118,6 +126,25 @@ class Sanitize(unittest.TestCase):
         out, _ = reader.sanitize('<iframe src="https://video.example/e/1"></iframe>', "https://s/")
         self.assertIn('href="https://video.example/e/1"', out)
         self.assertNotIn("<iframe", out)
+
+
+class Fetching(unittest.TestCase):
+    def test_only_web_addresses(self):
+        for url in ("file:///etc/passwd", "ftp://example.com/feed", "data:text/plain,hi"):
+            with self.assertRaises(ValueError):
+                reader.fetch(url)
+
+    def test_xml_bomb_is_refused(self):
+        bomb = (b'<?xml version="1.0"?><!DOCTYPE r [<!ENTITY a "aaaaaaaaaa">'
+                + b"".join(b'<!ENTITY %c "%s">' % (98 + i, (b"&%c;" % (97 + i)) * 10) for i in range(8))
+                + b']><rss version="2.0"><channel><title>&i;</title></channel></rss>')
+        self.assertIsNone(reader.parse_feed(bomb))  # expat refuses the expansion
+
+    def test_external_entities_not_loaded(self):
+        feed = (b'<?xml version="1.0"?><!DOCTYPE r [<!ENTITY x SYSTEM "file:///etc/passwd">]>'
+                b'<rss version="2.0"><channel><title>t&x;</title></channel></rss>')
+        p = reader.parse_feed(feed)
+        self.assertTrue(p is None or "root:" not in p["title"])
 
 
 class BackupRestore(unittest.TestCase):
