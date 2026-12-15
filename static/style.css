@@ -613,3 +613,10 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 @media (max-width: 640px) {
   .fr-meta > .fr-meta-blog { flex-basis: 100%; }
 }
+@media (max-width: 640px) {
+  /* Subscriptions list: name on one line, the level switch underneath at full width */
+  .fr-subrow { flex-wrap: wrap; row-gap: .5rem; }
+  .fr-subrow .fr-grow { flex: 1 1 0; }
+  .fr-subrow .fr-seg { flex: 1 0 100%; }
+  .fr-subrow .fr-seg button, .fr-toolbar .fr-seg button { flex: 1; padding-left: .3rem; padding-right: .3rem; }
+}
