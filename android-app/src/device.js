@@ -493,7 +493,22 @@ function toastText(msg) {
   setTimeout(() => t.classList.remove('show'), 4000);
 }
 
-// "Share → MightyFeed" from a browser: subscribe to that page's blog.
+// Android's back button (MainActivity asks this first). Steps back through the
+// pages you opened in the app, then to Today; only on Today does it leave the app.
+// Returns true when it handled the press, false to let Android close the app.
+let backSteps = 0, steppingBack = false;
+addEventListener('hashchange', () => {
+  if (steppingBack) steppingBack = false;
+  else backSteps++;
+});
+window.MF_BACK = () => {
+  if (/^#?\/?(home)?$/.test(location.hash)) return false;   // on Today: leave the app
+  if (backSteps > 0) { backSteps--; steppingBack = true; history.back(); }
+  else { backSteps = 0; steppingBack = true; location.hash = '#/home'; }
+  return true;
+};
+
+// "Share → mighty_feed" from a browser: subscribe to that page's blog.
 function onShared(text) {
   const url = /https?:\/\/\S+/.exec(String(text || ''))?.[0];
   if (url) location.hash = '#/subs?add=' + encodeURIComponent(url.replace(/[)\].,;]+$/, ''));

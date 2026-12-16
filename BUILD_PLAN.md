@@ -16,7 +16,7 @@ Stage 1 is built, on the branch `claude/android-app` (pull request):
   The Python sanitiser now drops `name` on non-links and is idempotent (re-sanitising on restore).
 - Capacitor 9, no extra plugins; one small native plugin (`MightyFeedPlugin.java`) for links in the
   system browser, "save as", and the share target. App id `io.github.daijal.mightyfeed` (owner approved).
-- Stage 2 (Windows) is built too: PyInstaller one-file `MightyFeed.exe` (console window kept), icon
+- Stage 2 (Windows) is built too: PyInstaller one-file `mighty_feed.exe` (console window kept), icon
   `packaging/windows/mightyfeed.ico`; reader.py finds `static/` inside the bundle (`sys._MEIPASS`).
 - Workflows: `.github/workflows/build.yml` (tests; test .apk and .exe on PRs; signed .apk + .exe as one
   **pre-release** on `v*` tags) and `create-signing-key.yml` (run once by the owner; key locked with a 1Password password).

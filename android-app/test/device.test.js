@@ -30,6 +30,23 @@ await import('../src/device.js');
 const B = window.MF_BACKEND;
 const api = (m, p, b) => B.request(m, p, b);
 
+test('back button: steps back through pages, then Today, then leaves', async () => {
+  const wait = () => new Promise(r => setTimeout(r, 30));
+  location.hash = '#/home'; await wait();
+  eq(window.MF_BACK(), false, 'on Today, back leaves the app');
+  location.hash = '#/blogs'; await wait();
+  location.hash = '#/settings'; await wait();
+  eq(window.MF_BACK(), true); await wait(); eq(location.hash, '#/blogs');
+  eq(window.MF_BACK(), true); await wait();
+  ok(/^#?\/?(home)?$/.test(location.hash), 'back on Today (got ' + location.hash + ')');
+  eq(window.MF_BACK(), false);
+  // opened straight on a page (e.g. from Share): back goes to Today
+  history.replaceState(null, '', '#/subs');
+  eq(window.MF_BACK(), true); await wait();
+  ok(/^#?\/?(home)?$/.test(location.hash), 'back on Today (got ' + location.hash + ')');
+  location.hash = ''; await wait();
+});
+
 test('starts empty, with default settings', async () => {
   const s = await api('GET', '/api/state');
   eq([Object.keys(s.feeds).length, s.user.prefs.perBlog], [0, 3]);
