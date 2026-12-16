@@ -789,22 +789,15 @@ function viewSubs(params) {
   const file = h('input', { type: 'file', accept: backend.device ? null : '.opml,.xml,text/xml', 'aria-label': 'OPML file', onchange: async () => {
     if (!file.files[0]) return;
     const text = await file.files[0].text();
-    try { await api('POST', '/api/opml', { text }); watchImport(); }
-    catch (e) { toast('Import failed: ' + e.message); }
+    file.value = '';
+    try {
+      const r = await api('POST', '/api/opml', { text });
+      toast(r.queued ? `Importing ${r.queued} blog${r.queued === 1 ? '' : 's'}… Progress is shown above.` : 'No blogs found in that file.');
+      watchImport();
+    } catch (e) { toast('Import failed: ' + e.message); watchImport(); }
   } });
-  const importBox = h('div', { class: 'fr-import' });
+  const importBox = h('div', { class: 'fr-import', id: 'fr-import' });
   // Shows progress while an import runs, then which blogs couldn't be added and why.
-  const watchImport = async () => {
-    let st;
-    try { st = await api('GET', '/api/import'); } catch { return; }
-    if (!st.total) return;
-    fill(importBox, h('div', { class: 'fr-card fr-import-card' },
-      h('strong', {}, st.running ? `Importing… ${st.done} of ${st.total}` : `Import finished: ${st.added.length} of ${st.total} blogs added.`),
-      st.failed.length ? [h('p', { class: 'fr-sub small' }, 'Couldn’t find a feed for these. Try pasting their address above, or tell whoever made the list:'),
-        h('ul', { class: 'fr-failed' }, st.failed.map(x => h('li', {}, h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer' }, x.title), h('span', { class: 'fr-err' }, ' — ' + x.error))))] : null));
-    if (st.running) setTimeout(async () => { if (location.hash.startsWith('#/subs')) { await watchImport(); } }, 2000);
-    else if (!importBox.dataset.loaded) { importBox.dataset.loaded = '1'; await load(); }
-  };
   fill(main, 
     pageHead('Subscriptions'),
     backend.device
@@ -935,6 +928,22 @@ function syncBox() {
   return h('div', { class: 'fr-form' },
     h('button', { class: 'fr-btn', onclick: make }, 'Make a sync file'),
     h('label', {}, 'Add from another device: ', file), status);
+}
+// OPML import progress. It always writes into the box on the page as it is now:
+// on the phone, choosing a file hides the app, and coming back redraws the page.
+let importPoll = null;
+async function watchImport() {
+  clearTimeout(importPoll);
+  let st;
+  try { st = await api('GET', '/api/import'); } catch { return; }
+  const box = document.getElementById('fr-import');
+  if (!st.total || !box) return;   // nothing to show, or not on Subscriptions (it starts again there)
+  fill(box, h('div', { class: 'fr-card fr-import-card' },
+    h('strong', {}, st.running ? `Importing… ${st.done} of ${st.total}` : `Import finished: ${st.added.length} of ${st.total} blogs added.`),
+    st.failed.length ? [h('p', { class: 'fr-sub small' }, 'Couldn’t find a feed for these. Try pasting their address above, or tell whoever made the list:'),
+      h('ul', { class: 'fr-failed' }, st.failed.map(x => h('li', {}, h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer' }, x.title), h('span', { class: 'fr-err' }, ' — ' + x.error))))] : null));
+  if (st.running) importPoll = setTimeout(watchImport, 2000);
+  else if (!box.dataset.loaded) { box.dataset.loaded = '1'; await load(); }
 }
 // Backup / restore: one file with everything (blogs, notes, levels, filters, votes,
 // stars, read later, read state, reading positions, settings and stored posts).
