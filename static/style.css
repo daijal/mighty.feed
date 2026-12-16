@@ -529,7 +529,8 @@ main { max-width: 56rem; margin: 0 auto; padding: 1.8rem 1.5rem 6rem; }
 }
 
 @media (min-width: 641px) {
-  .fr-nav { margin-left: 1.4rem; gap: .1rem; }
+  /* menu on the right of the top bar (on phones it is a scrolling row under the logo) */
+  .fr-nav { margin-left: 1.4rem; gap: .1rem; justify-content: flex-end; }
   .fr-nav a { font-size: .9rem; padding: .28rem .6rem; }
 }
 /* star and arrows sit under the small picture */
