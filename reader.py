@@ -957,6 +957,8 @@ class Store:
                 for k in ("site", "icon"):
                     if f.get(k) and not str(f[k]).startswith(("http://", "https://")):
                         f[k] = ""
+                if f.get("categories") is not None:
+                    f["categories"] = _strings(f["categories"])
                 feeds[fid] = f
         for pid, p in st["posts"].items():
             if not (re.fullmatch(r"[0-9a-f]{16}", pid) and isinstance(p, dict)):
@@ -968,6 +970,8 @@ class Store:
                 p["image"] = None
             if not isinstance(p.get("date"), (int, float)):
                 p["date"] = time.time()
+            if p.get("tags") is not None:
+                p["tags"] = _strings(p["tags"])
             posts[pid] = p
         user = {k: v for k, v in st["user"].items() if k in USER_KEYS}
         for k, v in DEFAULT_USER.items():
@@ -1155,6 +1159,11 @@ def is_network_error(ex):
     if str(getattr(ex, "reason", "")).startswith("refused:"):
         return False  # a private address was refused on purpose: not an outage
     return isinstance(ex, (urllib.error.URLError, TimeoutError, ConnectionError, socket.gaierror, socket.timeout))
+
+
+def _strings(v):
+    """A list of words (tags, categories) from a file: only text, at most 50."""
+    return [t for t in v if isinstance(t, str)][:50] if isinstance(v, list) else []
 
 
 def _failure(e, error, kind):

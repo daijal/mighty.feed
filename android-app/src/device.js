@@ -475,12 +475,15 @@ function checked(data) {
   const st = data.state, obj = v => v && typeof v === 'object' && !Array.isArray(v);
   if (!obj(st) || !['feeds', 'posts', 'user'].every(k => obj(st[k]))) throw new Error('the backup is incomplete');
   const feeds = {}, posts = {};
+  // Lists of words (tags, categories) must be lists of text: the app lowercases them.
+  const strings = v => (Array.isArray(v) ? v : []).filter(t => typeof t === 'string').slice(0, 50);
   for (const [fid, f] of Object.entries(st.feeds)) {
     if (!/^[0-9a-f]{12}$/.test(fid) || !obj(f) || !isHttp(f.url)) continue;
     f.id = fid;
     f.level = LEVELS.includes(f.level) ? f.level : 'normal';
     f.title = String(f.title || f.url);
     for (const k of ['site', 'icon']) if (f[k] && !isHttp(f[k])) f[k] = '';
+    if (f.categories != null) f.categories = strings(f.categories);
     feeds[fid] = f;
   }
   for (const [pid, p] of Object.entries(st.posts)) {
@@ -490,6 +493,7 @@ function checked(data) {
     if (p.link && !isHttp(p.link)) p.link = '';
     if (p.image && !isHttp(p.image)) p.image = null;
     if (typeof p.date !== 'number') p.date = now();
+    if (p.tags != null) p.tags = strings(p.tags);
     posts[pid] = p;
   }
   const user = Object.fromEntries(Object.entries(st.user).filter(([k]) => USER_KEYS.has(k)));

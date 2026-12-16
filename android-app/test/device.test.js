@@ -229,6 +229,12 @@ test('a backup with malformed filters or settings still opens', async () => {
   await api('POST', '/api/restore', { backup: bad });
   s = await api('GET', '/api/state');
   eq(s.user.rules.map(r => r.id), ['ok']);
+  // Tags and categories that aren't text would crash the start-up.
+  bad.state = { feeds: { abcdef012345: { url: 'https://x.example/', categories: [1, 'Art', null] } },
+    posts: { '0123456789abcdef': { feed: 'abcdef012345', title: 't', date: 1, tags: 7 }, '1123456789abcdef': { feed: 'abcdef012345', title: 'u', date: 2, tags: ['A', { x: 1 }] } }, user: {} };
+  await api('POST', '/api/restore', { backup: bad });
+  s = await api('GET', '/api/state');
+  eq([s.feeds.abcdef012345.categories, s.posts['0123456789abcdef'].tags, s.posts['1123456789abcdef'].tags], [['Art'], [], ['A']]);
 });
 
 test('a backup made by the computer version (reader.py) restores', async () => {

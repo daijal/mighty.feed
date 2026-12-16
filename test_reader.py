@@ -311,6 +311,10 @@ class BackupRestore(unittest.TestCase):
                 "prefs": [], "saved": "x"}}})
             self.assertEqual([r["id"] for r in b.d["user"]["rules"]], ["ok"])
             self.assertEqual((b.d["user"]["prefs"]["perBlog"], b.d["user"]["saved"]), (3, {}))
+            b.restore({"format": "mightyfeed-backup", "version": 1, "state": {
+                "feeds": {"abcdef012345": {"url": "https://x/", "categories": [1, "Art", None]}},
+                "posts": {"0123456789abcdef": {"feed": "abcdef012345", "date": 1, "tags": 7}}, "user": {}}})
+            self.assertEqual((b.d["feeds"]["abcdef012345"]["categories"], b.d["posts"]["0123456789abcdef"]["tags"]), (["Art"], []))
             with self.assertRaises(ValueError):
                 b.restore({"format": "something else"})
 
