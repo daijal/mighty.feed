@@ -295,7 +295,8 @@ function retryImport() {
 // Errors that say "couldn't reach the internet / that site", not "no feed there".
 // Android's own wording for a blocked or missing network is "Unable to resolve host".
 const NETWORK_ERROR = /unable to resolve host|no address associated|failed to connect|timed? ?out|timeout|network|connection (reset|refused|abort|closed)|unreachable|socket|ssl|handshake|ECONN|ENOTFOUND|EAI_AGAIN/i;
-const isNetworkError = msg => NETWORK_ERROR.test(String(msg || ''));
+// (A refused private address mentions a "network" too, but it's a decision, not an outage.)
+const isNetworkError = msg => !/^refused:/.test(String(msg || '')) && NETWORK_ERROR.test(String(msg || ''));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // Android cuts an app's network when it goes to the background or the screen turns
 // off. Wait for the app to be in front again rather than failing every blog.

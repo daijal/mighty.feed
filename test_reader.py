@@ -262,6 +262,13 @@ class PrivateNetwork(unittest.TestCase):
                 reader.fetch(url)
 
 
+class OutageOrRefusal(unittest.TestCase):
+    def test_refused_private_address_is_not_an_outage(self):
+        self.assertFalse(reader.is_network_error(urllib.error.URLError(reader.PRIVATE_REFUSED)))
+        self.assertTrue(reader.is_network_error(urllib.error.URLError(socket.gaierror(-2, "Name or service not known"))))
+        self.assertTrue(reader.is_network_error(TimeoutError()))
+
+
 class BackupRestore(unittest.TestCase):
     def test_round_trip_and_hostile_backup(self):
         with tempfile.TemporaryDirectory() as d1, tempfile.TemporaryDirectory() as d2:

@@ -293,6 +293,15 @@ test('big import: network lost after 13 blogs → stops early, says so, retry ad
   eq((await api('POST', '/api/import/retry', {})).queued, 0, 'nothing left to retry');
 });
 
+test('import: blogs pointing into a private network are refused, not taken for an outage', async () => {
+  const before = log.length;
+  const many = Array.from({ length: 5 }, (_, i) => `<outline text="Evil ${i}" xmlUrl="https://evil.example/"/>`).join('');
+  await api('POST', '/api/opml', { text: `<opml version="2.0"><body>${many}<outline text="Blog 7" xmlUrl="https://n7.example/feed.xml"/></body></opml>` });
+  const st = await importDone();
+  eq([st.stopped, st.failed.length, st.failed.every(f => f.kind === 'feed')], [false, 5, true]);
+  ok(log.slice(before).filter(u => u === 'https://evil.example/').length <= 5, 'not retried as a network hiccup');
+});
+
 test('import: a missing feed is "no feed", not a network problem', async () => {
   await api('POST', '/api/opml', { text: '<opml version="2.0"><body><outline text="Gone" xmlUrl="https://gone.example/feed"/></body></opml>' });
   const st = await importDone();

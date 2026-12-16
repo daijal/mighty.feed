@@ -1152,6 +1152,8 @@ def is_network_error(ex):
     """True for "couldn't reach it" (no internet, unknown host, timeout), not "no feed there"."""
     if isinstance(ex, urllib.error.HTTPError):
         return False
+    if str(getattr(ex, "reason", "")).startswith("refused:"):
+        return False  # a private address was refused on purpose: not an outage
     return isinstance(ex, (urllib.error.URLError, TimeoutError, ConnectionError, socket.gaierror, socket.timeout))
 
 
