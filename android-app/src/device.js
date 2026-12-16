@@ -524,7 +524,15 @@ function newer(a, b) {
 async function checkForUpdate(force = false) {
   if (!force && (D.user.prefs.updateCheck === false || Date.now() - (D.meta.lastUpdateCheck || 0) < 86400e3)) return null;
   D.meta.lastUpdateCheck = Date.now(); save('meta');
-  const r = await httpGet(`https://api.github.com/repos/${REPO}/releases/latest`, { accept: 'application/vnd.github+json' });
+  let r;
+  try {
+    r = await httpGet(`https://api.github.com/repos/${REPO}/releases/latest`, { accept: 'application/vnd.github+json' });
+  } catch (e) {
+    // GitHub answers 404 here while every release is still a test version
+    // (pre-release): there is simply no finished version to point to yet.
+    if (/answered 404\b/.test(String(e && e.message))) { D.meta.latest = null; save('meta'); showUpdate(); return { none: 'no-release' }; }
+    throw e;
+  }
   const rel = JSON.parse(r.body);
   const tag = String(rel.tag_name || '');
   const page = `https://github.com/${REPO}/releases/latest`;
@@ -562,7 +570,7 @@ function settingsExtras(h) {
       h('span', { class: 'fr-sub small' }, '(asks GitHub once a day; nothing about you is sent)')),
     h('div', { class: 'fr-form' }, h('button', { class: 'fr-btn', onclick: async () => {
       status.textContent = 'Checking…';
-      try { const l = await checkForUpdate(true); status.textContent = l ? `Version ${l.version} is available.` : 'You have the latest version.'; }
+      try { const l = await checkForUpdate(true); status.textContent = l?.none ? 'No finished version on GitHub yet: test versions (pre-releases) are not announced here.' : l ? `Version ${l.version} is available.` : 'You have the latest version.'; }
       catch (e) { status.textContent = 'Couldn’t check: ' + e.message; }
     } }, 'Check for a new version now'), status),
   ];
