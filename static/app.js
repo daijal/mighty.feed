@@ -637,6 +637,7 @@ function viewChef() {
 
 // Saved: your favourites, most recently saved first. Kept forever (even if you
 // unsubscribe from the blog) and exportable as Markdown.
+let savedQuery = '';   // kept while you open a result and come back
 function viewSaved(params) {
   setNav('saved');
   const later = params?.get('tab') === 'later';
@@ -656,23 +657,34 @@ function viewSaved(params) {
     }
     offerFile(later ? 'read-later.md' : 'saved-posts.md', lines.join('\n') + '\n', 'text/markdown');
   };
+  const input = h('input', { class: 'fr-search', type: 'search', value: savedQuery,
+    placeholder: later ? 'Search read later…' : 'Search favourites…', 'aria-label': later ? 'Search read later' : 'Search favourites', autocomplete: 'off' });
+  const listBox = h('div');
+  const renderList = () => {
+    savedQuery = input.value;
+    const q = savedQuery.trim(), shown = q ? searchPosts(q, posts) : posts;
+    fill(listBox, shown.length ? h('div', { class: 'fr-card fr-list' }, shown.map(p => postItem(p, { variant: 'row', showBlog: true })))
+      : h('p', { class: 'fr-sub', role: 'status' }, `Nothing ${later ? 'in Read later' : 'in Favourites'} matches “${q}”.`));
+  };
+  let t;
+  input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(renderList, 150); });
   fill(main,
     pageHead('Saved', later ? 'Posts you put aside with the bookmark. They stay here until you remove the bookmark.'
       : 'Posts you starred. They stay here, and stay stored, until you un-star them.'),
     h('div', { class: 'fr-toolbar' }, tabs, posts.length ? h('button', { class: 'fr-btn', onclick: exportMd }, 'Export as Markdown') : null, markAllButton(posts)),
-    posts.length ? h('div', { class: 'fr-card fr-list' }, posts.map(p => postItem(p, { variant: 'row', showBlog: true })))
+    posts.length ? [h('div', { class: 'fr-searchbar' }, input), listBox]
       : h('div', { class: 'fr-empty' }, h('div', { class: 'fr-empty-mark', 'aria-hidden': 'true' }, later ? laterIcon() : starIcon()),
           h('p', {}, later ? 'Nothing to read later. Tap the bookmark next to any post to put it here.' : 'Nothing saved yet. Tap the star next to any post to keep it here.')));
+  if (posts.length) renderList();
 }
 
-// Everything: the flat firehose. Offered (6th law), never the default (2nd law).
 // Everything: the firehose, plus a search over every stored post.
 let allQuery = '';   // kept while you open a result and come back
 const fold = t => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-function searchPosts(q) {
+function searchPosts(q, pool = Object.values(S.posts)) {
   const words = fold(q).split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
-  return Object.values(S.posts).filter(p => {
+  if (!words.length) return pool;
+  return pool.filter(p => {
     const hay = fold([p.title, p.summary, p.excerpt, feedTitle(p.feed), ...(p.tags || [])].join(' '));
     return words.every(w => hay.includes(w));
   }).sort((a, b) => b.date - a.date);
