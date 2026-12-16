@@ -42,7 +42,7 @@ Download and install it the same way; your data stays. To get updates automatica
 release is signed with the same key, whose certificate fingerprint (SHA-256) is:
 
 ```
-(published here with the first release)
+BD:F9:6F:DB:7A:69:D7:46:43:E4:7A:27:28:B5:41:21:40:09:C3:56:EF:03:A6:2E:03:68:74:41:D3:DE:A4:9B
 ```
 
 Apps such as [AppVerifier](https://github.com/soupslurpr/AppVerifier) can check it. Android also
