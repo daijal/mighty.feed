@@ -374,7 +374,32 @@ function bodyText(html) {
     .filter(el => !(el.children.length === 1 && el.firstElementChild.tagName === 'EM' && el.textContent.trim() === el.firstElementChild.textContent.trim()))
     .map(el => el.textContent.trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ').slice(0, 700);
 }
-const feedOff = f => /switched off its feed/.test(f.lastError || '');
+
+// The raw error from the last fetch (Android's or Python's wording) turned
+// into what happened and what, if anything, to do about it.
+function fetchHelp(raw) {
+  const e = String(raw || ''), code = +(e.match(/\b(?:answered|HTTP Error) (\d{3})\b/) || [])[1];
+  if (/switched off its feed/.test(e)) return { short: 'feed switched off', text: e };
+  if (/resolve host|No address associated|Name or service not known|name resolution|getaddrinfo|nodename|connection abort|Connection reset|Connection refused|Failed to connect|unreachable|timed out|timeout|ECONN|EHOSTUNREACH|ENETUNREACH|socket|Remote end closed|EOF occurred/i.test(e))
+    return { short: 'couldn’t reach the site', text: 'Couldn’t reach the site last time. Usually that’s your connection, or the app was in the background while it checked. It tries again on the next refresh, so there’s nothing you need to do. If it keeps happening for days, open the blog’s website to see if it still exists.' };
+  if (/certificate|SSL|TLS|handshake/i.test(e))
+    return { short: 'security check failed', text: 'The site’s security certificate wasn’t accepted, so mighty_feed didn’t load it. This is usually a problem on the site’s side and often fixes itself. It tries again on the next refresh.' };
+  if (code === 404 || code === 410)
+    return { short: 'feed address gone', text: `The feed address no longer works (the site answered ${code}). The blog may have moved or closed. Try adding the blog’s home page again under Subscriptions; if mighty_feed finds a feed there, unsubscribe from this old one.` };
+  if (code === 401 || code === 403)
+    return { short: 'site refused', text: `The site refused the request (it answered ${code}). Some sites block feed readers. Open the website to check that it still exists; if this keeps happening, the site probably doesn’t want to be read this way.` };
+  if (code === 429)
+    return { short: 'asked to slow down', text: 'The site asked mighty_feed to check less often (it answered 429). It tries again later by itself; nothing to do.' };
+  if (code >= 500)
+    return { short: 'site having problems', text: `The site had a problem of its own (it answered ${code}). That’s on their side; mighty_feed tries again on the next refresh.` };
+  if (/no longer returns a feed/.test(e))
+    return { short: 'no feed any more', text: 'The address now gives an ordinary web page instead of a feed. The blog may have moved its feed. Try adding the blog’s home page again under Subscriptions; if mighty_feed finds a feed there, unsubscribe from this old one.' };
+  if (/too large/.test(e))
+    return { short: 'feed too large', text: 'The feed was larger than mighty_feed accepts (it protects your phone’s memory). Nothing to do; if it keeps happening, the blog may publish a smaller feed elsewhere.' };
+  if (/own network|private/i.test(e))
+    return { short: 'address refused', text: e };
+  return { short: 'fetch failing', text: 'Couldn’t fetch the latest posts last time. It tries again on the next refresh.' };
+}
 const isRead = p => (S.user.reads[p.id]?.max || 0) >= 0.9;
 function checkIcon() {
   const NS = 'http://www.w3.org/2000/svg';
@@ -763,7 +788,9 @@ function viewFeed(fid) {
         noteBox(fid),
         f.categories?.length ? h('p', { class: 'fr-cats' }, catChips(fid)) : null,
         h('p', { class: 'fr-sub small' }, f.site ? h('a', { href: f.site, target: '_blank', rel: 'noopener noreferrer' }, f.site.replace(/^https?:\/\//, '').replace(/\/$/, '') + ' ↗') : f.url,
-          f.lastError ? h('span', { class: 'fr-err' }, feedOff(f) ? ' · ' + f.lastError : ' · last fetch failed: ' + f.lastError) : null))),
+          f.lastError ? h('span', { class: 'fr-err' }, ' · ' + fetchHelp(f.lastError).short) : null),
+        f.lastError ? h('div', { class: 'fr-fetchhelp' }, h('p', {}, fetchHelp(f.lastError).text),
+          fetchHelp(f.lastError).text === f.lastError ? null : h('details', {}, h('summary', {}, 'Technical details'), h('code', {}, f.lastError))) : null)),
     h('div', { class: 'fr-toolbar' }, levelSeg(fid, refresh),
       h('button', { class: 'fr-btn link', onclick: () => unsubscribe(fid) }, 'Unsubscribe')),
     h('details', { class: 'fr-card fr-filters', open: rulesFor(fid).length ? true : null },
@@ -900,7 +927,7 @@ function viewSubs(params) {
     feeds.length > 1 ? h('div', { class: 'fr-list-head fr-sort' }, h('label', {}, 'Sort: ', sortPick)) : null,
     feeds.length ? h('div', { class: 'fr-card fr-list' }, feeds.map(f => h('div', { class: 'fr-subrow' },
       avatar(f.id, 'sm'),
-      h('a', { class: 'fr-grow', href: '#/feed/' + f.id }, f.title, f.lastError ? h('span', { class: 'fr-err', title: f.lastError }, feedOff(f) ? ' · feed switched off' : ' · fetch failing') : null),
+      h('a', { class: 'fr-grow', href: '#/feed/' + f.id }, f.title, f.lastError ? h('span', { class: 'fr-err', title: fetchHelp(f.lastError).text }, ' · ' + fetchHelp(f.lastError).short) : null),
       levelSeg(f.id)))) : emptyState(),
     h('h2', {}, 'Import / export'),
     importBox,
