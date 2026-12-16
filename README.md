@@ -28,11 +28,11 @@ The app keeps everything on your phone and fetches the blogs itself. It has no a
 no ads and no tracking. It asks only for internet access.
 
 1. On your phone, open **[Releases](https://github.com/daijal/mighty_feed/releases)** and download
-   the newest **`MightyFeed-….apk`**.
+   the newest **`mighty_feed-….apk`**.
 2. Open the downloaded file. The first time, Android asks whether your browser may install apps:
    tap **Settings**, switch on **Allow from this source**, go back, and tap **Install**.
 3. Open MightyFeed. It starts with one blog (dynomight.net). To add a blog you're reading in your
-   browser, tap **Share → MightyFeed**.
+   browser, tap **Share → mighty_feed**.
 
 **Updates:** the app tells you when a new version is out (you can switch that off in Settings).
 Download and install it the same way; your data stays. To get updates automatically, you can add
@@ -55,7 +55,7 @@ restored on the phone and the other way round (Settings → Restore from a backu
 ### Windows (no Python needed)
 
 1. Open **[Releases](https://github.com/daijal/mighty_feed/releases)** and download the newest
-   **`MightyFeed-…-windows.exe`**. Put it wherever you like, e.g. your Desktop.
+   **`mighty_feed-…-windows.exe`**. Put it wherever you like, e.g. your Desktop.
 2. Double-click it. Because the program isn't signed with a paid certificate, Windows may show
    **"Windows protected your PC"**: click **More info**, then **Run anyway**. Your browser may also
    warn about an uncommon download; choose **Keep**.

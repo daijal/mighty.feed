@@ -36,7 +36,7 @@ from html.parser import HTMLParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FROZEN = getattr(sys, "frozen", False)  # running as MightyFeed.exe (PyInstaller)
+FROZEN = getattr(sys, "frozen", False)  # running as mighty_feed.exe (PyInstaller)
 STATIC = os.path.join(getattr(sys, "_MEIPASS", HERE), "static")
 UA = "MightyFeed/0.1 (self-hosted feed reader)"
 MAX_BYTES = 15 * 1024 * 1024

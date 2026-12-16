@@ -1,6 +1,6 @@
 {
   "appId": "io.github.daijal.mightyfeed",
-  "appName": "MightyFeed",
+  "appName": "mighty_feed",
   "webDir": "www",
   "backgroundColor": "#07060a",
   "loggingBehavior": "none",
