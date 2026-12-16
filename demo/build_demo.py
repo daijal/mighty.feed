@@ -388,7 +388,7 @@ DEMO_CSS = """
 #mf-file .row { display: flex; gap: .5rem; justify-content: flex-end; margin-top: .6rem; }
 """
 
-DEMO_BODY_TOP = """<div id="mf-demo" role="region" aria-label="About this demo"><span><strong>MightyFeed demo</strong> with invented sample blogs. Votes, stars and notes are kept in this browser only.</span>
+DEMO_BODY_TOP = """<div id="mf-demo" role="region" aria-label="About this demo"><span><strong>mighty_feed demo</strong> with invented sample blogs. Votes, stars and notes are kept in this browser only.</span>
 <button type="button" id="mf-reset">Reset demo</button></div>"""
 DEMO_BODY_END = """<div id="mf-file" hidden><div role="dialog" aria-label="Exported file"><h2>file</h2>
 <p class="fr-sub small">Downloads are blocked in this preview, so here is the file's text to copy.</p>

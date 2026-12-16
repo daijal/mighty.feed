@@ -274,17 +274,15 @@ jobs:
           v="${GITHUB_REF_NAME#v}"
           sha256sum mighty_feed-* > SHA256SUMS.txt
           cat > ../notes.md <<NOTES
-          **MightyFeed ${GITHUB_REF_NAME}**
+          ### Download
 
-          - **Android:** download \`mighty_feed-$v.apk\` on your phone and open it. First time? See [Install on Android](https://github.com/${GITHUB_REPOSITORY}#android).
-          - **Windows:** download \`mighty_feed-$v-windows.exe\` and double-click it. Windows may warn "Windows protected your PC": click **More info** → **Run anyway** (see [Install on Windows](https://github.com/${GITHUB_REPOSITORY}#windows-no-python-needed)).
+          - **Android phone:** tap \`mighty_feed-$v.apk\` below, then open the downloaded file. Already have mighty_feed? It installs as an update and keeps your blogs. Installing for the first time? [Step by step](https://github.com/${GITHUB_REPOSITORY}#android).
+          - **Windows:** download \`mighty_feed-$v-windows.exe\` and double-click it. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**. [Step by step](https://github.com/${GITHUB_REPOSITORY}#windows).
+          - **Mac and Linux:** use the source code ZIP below; see [the instructions](https://github.com/${GITHUB_REPOSITORY}#mac-and-linux).
 
-          Official copies come only from https://github.com/${GITHUB_REPOSITORY}/releases.
+          ### Is it genuine?
 
-          Android signing certificate SHA-256 (always the same; also in the README):
-          \`$FP\`
-
-          File checksums are in SHA256SUMS.txt.
+          Official copies come only from https://github.com/${GITHUB_REPOSITORY}/releases. The Android app is always signed with the same key; its certificate fingerprint (SHA-256) is \`$FP\`. Checksums for all files are in SHA256SUMS.txt.
           NOTES
           # The release already exists (made on the Releases page): attach the files and
           # add the standard notes under whatever was written there.

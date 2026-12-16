@@ -38,8 +38,9 @@ Repository → **Settings** → **Advanced Security**, then turn on:
 2. On GitHub: **Releases** → **Draft a new release** (on a phone: **Releases**, then the **…**
    or **Draft a new release** button).
    - **Choose a tag** → type `v1.0.1` → tap **Create new tag: v1.0.1 on publish**. Target: `main`.
-   - Title: `MightyFeed v1.0.1`. The description can stay empty; the build adds the
-     download notes and the certificate fingerprint.
+   - Title: `mighty_feed v1.0.1`. In the description, write a few lines on what's new, if you
+     like (e.g. "Back button now goes to Today first"). The build adds the download steps and the
+     certificate fingerprint underneath.
    - Tick **Set as a pre-release**, then **Publish release**.
 
    This starts the **Build** workflow. About 10 minutes later the signed `.apk`, the Windows
