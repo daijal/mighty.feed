@@ -1183,7 +1183,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if not self._host_ok():
-            return
+            return None
         u = urllib.parse.urlsplit(self.path)
         p = u.path
         if p in STATIC_FILES:
@@ -1221,7 +1221,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not self._host_ok():
-            return
+            return None
         p = urllib.parse.urlsplit(self.path).path
         try:
             body = self._json()
