@@ -1348,8 +1348,13 @@ function route() {
   const arg = /^[0-9a-f]{1,64}$/.test(rawArg || '') ? rawArg : '';
   const full = '#' + (path || '/home') + (query ? '?' + query : '');
   const fromPost = lastRoute.startsWith('/post/');
-  if (path.startsWith('/post/') && !fromPost && lastFull) listMemo = { full: lastFull, y: scrollY };
-  const restoreY = fromPost && listMemo?.full === full && !window.MF_TOP ? listMemo.y : null;
+  // Remember where the list was, and where the opened post's link sat on the
+  // screen: posts far off screen aren't laid out (content-visibility), so going
+  // back lines that post up again instead of trusting the pixel position alone.
+  const postLink = id => main.querySelector(`a[href="#/post/${id}"]`);
+  if (path.startsWith('/post/') && !fromPost && lastFull) listMemo = { full: lastFull, y: scrollY, id: arg, top: arg ? postLink(arg)?.getBoundingClientRect().top : null };
+  const memo = fromPost && listMemo?.full === full && !window.MF_TOP ? listMemo : null;
+  const restoreY = memo ? memo.y : null;
   window.MF_TOP = false;
   if (path !== lastRoute && !path.startsWith('/post/')) scrollTo(0, 0);
   lastRoute = path; lastFull = full;
@@ -1366,7 +1371,20 @@ function route() {
       default: return viewHome();
     }
   })();
-  if (restoreY != null) Promise.resolve(shown).then(() => requestAnimationFrame(() => scrollTo(0, restoreY)));
+  if (restoreY != null) Promise.resolve(shown).then(() => requestAnimationFrame(() => {
+    scrollTo(0, restoreY);
+    // Posts near the screen get laid out as it moves, which can shift things a
+    // little: line the opened post up again for a few frames.
+    let tries = 4;
+    const align = () => {
+      const el = memo.id && memo.top != null ? postLink(memo.id) : null;
+      if (!el) return;
+      const off = el.getBoundingClientRect().top - memo.top;
+      if (Math.abs(off) > 1) scrollBy(0, off);
+      if (--tries > 0) requestAnimationFrame(align);
+    };
+    align();
+  }));
   return shown;
 }
 addEventListener('hashchange', route);
