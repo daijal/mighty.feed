@@ -381,7 +381,7 @@ function fetchHelp(raw) {
   const e = String(raw || ''), code = +(e.match(/\b(?:answered|HTTP Error) (\d{3})\b/) || [])[1];
   if (/switched off its feed/.test(e)) return { short: 'feed switched off', text: e };
   if (/resolve host|No address associated|Name or service not known|name resolution|getaddrinfo|nodename|connection abort|Connection reset|Connection refused|Failed to connect|unreachable|timed out|timeout|ECONN|EHOSTUNREACH|ENETUNREACH|socket|Remote end closed|EOF occurred/i.test(e))
-    return { short: 'couldn’t reach the site', text: 'Couldn’t reach the site last time. Usually that’s your connection, or the app was in the background while it checked. It tries again on the next refresh, so there’s nothing you need to do. If it keeps happening for days, open the blog’s website to see if it still exists.' };
+    return { short: 'couldn’t reach the site', text: 'Couldn’t reach the site last time. Usually that’s your connection, or the app was in the background while it checked. mighty_feed tries again on the next refresh. To try right away, tap “Check all blogs now” under Subscriptions and keep the app open until it’s done. If it keeps happening for days, open the blog’s website to see whether it still exists.' };
   if (/certificate|SSL|TLS|handshake/i.test(e))
     return { short: 'security check failed', text: 'The site’s security certificate wasn’t accepted, so mighty_feed didn’t load it. This is usually a problem on the site’s side and often fixes itself. It tries again on the next refresh.' };
   if (code === 404 || code === 410)
@@ -389,13 +389,13 @@ function fetchHelp(raw) {
   if (code === 401 || code === 403)
     return { short: 'site refused', text: `The site refused the request (it answered ${code}). Some sites block feed readers. Open the website to check that it still exists; if this keeps happening, the site probably doesn’t want to be read this way.` };
   if (code === 429)
-    return { short: 'asked to slow down', text: 'The site asked mighty_feed to check less often (it answered 429). It tries again later by itself; nothing to do.' };
+    return { short: 'asked to slow down', text: 'The site asked mighty_feed to check less often (it answered 429). mighty_feed waits and tries again later by itself. You can still read the blog on its website in the meantime.' };
   if (code >= 500)
     return { short: 'site having problems', text: `The site had a problem of its own (it answered ${code}). That’s on their side; mighty_feed tries again on the next refresh.` };
   if (/no longer returns a feed/.test(e))
     return { short: 'no feed any more', text: 'The address now gives an ordinary web page instead of a feed. The blog may have moved its feed. Try adding the blog’s home page again under Subscriptions; if mighty_feed finds a feed there, unsubscribe from this old one.' };
   if (/too large/.test(e))
-    return { short: 'feed too large', text: 'The feed was larger than mighty_feed accepts (it protects your phone’s memory). Nothing to do; if it keeps happening, the blog may publish a smaller feed elsewhere.' };
+    return { short: 'feed too large', text: 'The feed was larger than mighty_feed accepts (it protects your phone’s memory). If it keeps happening, look on the blog’s website for another feed link (for example a summary-only feed) and subscribe to that instead.' };
   if (/own network|private/i.test(e))
     return { short: 'address refused', text: e };
   return { short: 'fetch failing', text: 'Couldn’t fetch the latest posts last time. It tries again on the next refresh.' };
