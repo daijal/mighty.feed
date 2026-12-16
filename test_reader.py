@@ -61,7 +61,7 @@ class Summaries(unittest.TestCase):
         body = ('<p>Subscribe now</p><figure><img src="/px.gif" width="1" height="1"><figcaption>A caption that is long enough to be mistaken for text.</figcaption></figure>'
                 '<p><img src="/hero.png">We, as a civilization, have issues. Tiny snippets of text can’t deal, because stuff is complicated. '
                 'Formal papers can deal, but they’re slow and kind of boring. So blogs are good. ' + 'More words here. ' * 30 + '</p>')
-        _, _, paras, img = reader.sanitize(body, "https://d.example/post/", details=True)
+        _, _, paras, img = reader.sanitize_details(body, "https://d.example/post/")
         self.assertEqual(img, "https://d.example/hero.png")
         summary = reader.make_summary("", paras, "Title")
         self.assertTrue(summary.startswith("We, as a civilization"))
