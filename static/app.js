@@ -392,6 +392,7 @@ function readButton(p, onchange) {
 function progressNote(p) {
   const r = S.user.reads[p.id];
   if (r?.pos > 0.03 && r.pos < 0.9) return h('span', { class: 'fr-resume', title: 'You stopped here; it reopens at this point' }, 'Resume · ' + Math.round(r.pos * 100) + '%');
+  if ((r?.max || 0) >= 0.9) return h('span', { class: 'fr-done' }, 'Read');
   return null;
 }
 
@@ -417,7 +418,8 @@ function postItem(p, opts = {}) {
   const underImg = img && (variant === 'mini' || variant === 'row' || variant === 'lead');
   const meta = h('div', { class: 'fr-meta' },
     showBlog && variant !== 'lead' ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null,
-    h('span', {}, ago(p.date)), h('span', {}, minutes(p.words)), readButton(p, rerender), progressNote(p),
+    h('span', {}, ago(p.date)), h('span', {}, minutes(p.words)),
+    h('span', { class: 'fr-readstate' }, readButton(p, rerender), progressNote(p)),
     why ? h('span', { class: 'fr-why' }, why) : null,
     underImg ? null : rates);
   if (variant === 'compact') { el.append(title, meta); return el; }

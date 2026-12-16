@@ -643,5 +643,9 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 .fr-rss circle { fill: var(--accent); }
 .fr-rss path { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; }
 
-/* the read tick sits right after the reading time ("5 min ✓") */
-.fr-meta .fr-rate.read { margin-left: -.3rem; padding: .05rem .2rem; font-size: .95rem; }
+/* the read tick sits after the reading time: "5 min · ✓ Read" (always faintly visible there) */
+.fr-done { color: var(--muted); }
+.fr-readstate { display: inline-flex; align-items: center; gap: .15rem; }
+.fr-meta .fr-rate.read { margin-left: -.15rem; padding: .05rem .15rem; font-size: .95rem; opacity: .55; }
+.fr-item:hover .fr-meta .fr-rate.read, .fr-item:focus-within .fr-meta .fr-rate.read, .fr-meta .fr-rate.read.on { opacity: 1; }
+@media (pointer: fine) { .fr-meta .fr-rate.read { width: 22px; height: 22px; } }  /* touch screens keep the big tap area */
