@@ -9,7 +9,7 @@ import { VERSION } from './build-info.js';
 const KEEP_PER_FEED = 300;
 const MAX_BYTES = 15 * 1024 * 1024;
 const LEVELS = ['pin', 'normal', 'picky', 'bookmark'];
-const REPO = 'daijal/mighty.feed';
+const REPO = 'daijal/mighty_feed';
 const DEFAULT_USER = {
   prefs: { perBlog: 3, slider: 0.5, refreshMinutes: 60, layout: 'cards' },
   rules: [], ratings: {}, reads: {}, buckets: {}, dismissed: {}, saved: {}, later: {},

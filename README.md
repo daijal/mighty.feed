@@ -1,7 +1,7 @@
 # MightyFeed
 
-[![Build](https://github.com/daijal/mighty.feed/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/daijal/mighty.feed/actions/workflows/build.yml)
-[![CodeQL](https://github.com/daijal/mighty.feed/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/daijal/mighty.feed/actions/workflows/codeql.yml)
+[![Build](https://github.com/daijal/mighty_feed/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/daijal/mighty_feed/actions/workflows/build.yml)
+[![CodeQL](https://github.com/daijal/mighty_feed/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/daijal/mighty_feed/actions/workflows/codeql.yml)
 
 A small, local feed reader that tries to follow the six "laws" in dynomight's
 [*Feed readers have colossal screaming design issues*](https://dynomight.net/feed-readers/)
@@ -27,7 +27,7 @@ didn't ask for.
 The app keeps everything on your phone and fetches the blogs itself. It has no account,
 no ads and no tracking. It asks only for internet access.
 
-1. On your phone, open **[Releases](https://github.com/daijal/mighty.feed/releases)** and download
+1. On your phone, open **[Releases](https://github.com/daijal/mighty_feed/releases)** and download
    the newest **`MightyFeed-….apk`**.
 2. Open the downloaded file. The first time, Android asks whether your browser may install apps:
    tap **Settings**, switch on **Allow from this source**, go back, and tap **Install**.
@@ -36,7 +36,7 @@ no ads and no tracking. It asks only for internet access.
 
 **Updates:** the app tells you when a new version is out (you can switch that off in Settings).
 Download and install it the same way; your data stays. To get updates automatically, you can add
-`https://github.com/daijal/mighty.feed` to [Obtainium](https://obtainium.imranr.dev/).
+`https://github.com/daijal/mighty_feed` to [Obtainium](https://obtainium.imranr.dev/).
 
 **Is my copy genuine?** Official copies come only from this repository's Releases page. Every
 release is signed with the same key, whose certificate fingerprint (SHA-256) is:
@@ -54,7 +54,7 @@ restored on the phone and the other way round (Settings → Restore from a backu
 
 ### Windows (no Python needed)
 
-1. Open **[Releases](https://github.com/daijal/mighty.feed/releases)** and download the newest
+1. Open **[Releases](https://github.com/daijal/mighty_feed/releases)** and download the newest
    **`MightyFeed-…-windows.exe`**. Put it wherever you like, e.g. your Desktop.
 2. Double-click it. Because the program isn't signed with a paid certificate, Windows may show
    **"Windows protected your PC"**: click **More info**, then **Run anyway**. Your browser may also

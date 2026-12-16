@@ -232,7 +232,7 @@ jobs:
         run: |
           ./dist/MightyFeed.exe --no-browser --no-seed --no-refresh --port 8765 --data "$RUNNER_TEMP/mf" &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8765/ -o page.html && break; sleep 1; done
-          grep -q "mighty.feed" page.html
+          grep -q "mighty_feed" page.html
           curl -sf http://127.0.0.1:8765/app.js -o /dev/null
           curl -sf http://127.0.0.1:8765/api/state -o /dev/null
           taskkill //IM MightyFeed.exe //F || true
