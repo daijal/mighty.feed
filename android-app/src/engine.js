@@ -396,6 +396,16 @@ const COMMON_PATHS = ['feed.xml', 'feed', 'rss.xml', 'atom.xml', 'index.xml', 'r
 
 // Given a blog page or feed URL, find its feed. `fetchText(url)` resolves to
 // {status, body, url, etag, modified} or throws.
+// Some sites (WordPress can do this) switch their feed off and answer with an
+// error page saying so. Recognise that, so people get a clear reason.
+export const FEED_OFF = 'This site has switched off its feed, so there are no posts to fetch. You can still read it on its website.';
+export function feedSwitchedOff(text) {
+  return /no feed available/i.test(String(text || '').slice(0, 4000));
+}
+export function feedOffError() {
+  const e = new Error(FEED_OFF); e.feedOff = true; return e;
+}
+
 export async function discover(url, fetchText) {
   url = String(url).trim();
   if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
@@ -409,13 +419,15 @@ export async function discover(url, fetchText) {
   for (const p of COMMON_PATHS) {
     cands.push(new URL(p, base.endsWith('/') ? base : base + '/').href, new URL(p, root).href);
   }
+  let off = false;
   for (const c of [...new Set(cands)]) {
     if (!/^https?:/i.test(c)) continue;
     let rr;
-    try { rr = await fetchText(c); } catch { continue; }
+    try { rr = await fetchText(c); } catch (e) { off ||= !!e?.feedOff; continue; }
     const pp = parseFeed(rr.body || '');
     if (pp) return { feedUrl: rr.url, parsed: pp, response: rr, about };
   }
+  if (off) throw feedOffError();
   throw new Error('Couldn’t find a feed at that address. Try the blog’s home page, or its feed link.');
 }
 

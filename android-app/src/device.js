@@ -131,7 +131,7 @@ async function httpGet(url, { etag, modified, accept } = {}) {
     else if (r.error || ct.includes('application/json')) body = r.data;
     else body = decode(b64bytes(r.data), ct);
     if (body.length > MAX_BYTES) throw new Error('response too large');
-    if (status >= 400) throw new Error(`the site answered ${status}`);
+    if (status >= 400) throw E.feedSwitchedOff(body) ? E.feedOffError() : new Error(`the site answered ${status}`);
     return { status, body, url, etag: header(r.headers, 'etag'), modified: header(r.headers, 'last-modified') };
   }
   throw new Error('too many redirects');

@@ -167,6 +167,54 @@ class Fetching(unittest.TestCase):
         self.assertTrue(p is None or "root:" not in p["title"])
 
 
+class FeedSwitchedOff(unittest.TestCase):
+    WP_ERROR = (b'<error><code>wp_die</code><message><![CDATA[No feed available, please visit the '
+                b'&lt;a href=&quot;https://x/&quot;&gt;homepage&lt;/a&gt;!]]></message></error>')
+
+    def test_error_page_is_recognised(self):
+        import http.server
+        import threading
+
+        body = self.WP_ERROR
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(500)
+                self.send_header("Content-Type", "text/xml")
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            with self.assertRaises(reader.FeedOff) as cm:
+                reader.fetch(f"http://127.0.0.1:{srv.server_address[1]}/feed/")
+            self.assertIn("switched off its feed", str(cm.exception))
+        finally:
+            srv.shutdown()
+
+    def test_discover_says_why(self):
+        page = b'<html><head><link rel="alternate" type="application/rss+xml" href="/feed/"></head></html>'
+
+        def fake_fetch(url, etag=None, modified=None):
+            if url.rstrip("/").endswith("example"):
+                return {"status": 200, "body": page, "url": "https://rhf.example/"}
+            if url.endswith("/feed/"):
+                raise reader.FeedOff(reader.FEED_OFF)
+            raise ValueError("404")
+
+        real = reader.fetch
+        reader.fetch = fake_fetch
+        try:
+            with self.assertRaises(reader.FeedOff):
+                reader.discover("https://rhf.example")
+        finally:
+            reader.fetch = real
+
+
 class BackupRestore(unittest.TestCase):
     def test_round_trip_and_hostile_backup(self):
         with tempfile.TemporaryDirectory() as d1, tempfile.TemporaryDirectory() as d2:
