@@ -1,6 +1,6 @@
 {
-  "name": "MightyFeed",
-  "short_name": "MightyFeed",
+  "name": "mighty_feed",
+  "short_name": "mighty_feed",
   "start_url": "/#/home",
   "display": "standalone",
   "background_color": "#07060a",

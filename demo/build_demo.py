@@ -414,14 +414,14 @@ def main():
     svg = open(os.path.join(STATIC, "icon.svg"), encoding="utf-8").read()
     icon_uri = "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
     data = json.dumps(state, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    page = page.replace("<title>MightyFeed</title>",
-                        "<title>MightyFeed demo</title>\n<meta name=\"claude:search\" content=\"A working demo of MightyFeed, a calm "
+    page = page.replace("<title>mighty_feed</title>",
+                        "<title>mighty_feed demo</title>\n<meta name=\"claude:search\" content=\"A working demo of MightyFeed, a calm "
                         "feed reader for blogs without unread counts. Browse sample blogs as cards with summaries and cover images, "
                         "read posts with footnote pop-ups, vote with up and down arrows, star favourites and filter posts. "
                         "Similar to an RSS reader or newsletter inbox.\">")
     page = page.replace('<link rel="stylesheet" href="/style.css">', f"<style>{css}\n{DEMO_CSS}</style>")
     page = page.replace('<link rel="manifest" href="/manifest.webmanifest">\n', "")
-    page = page.replace('href="/icon.svg"', f'href="{icon_uri}"').replace('src="/icon.svg"', f'src="{icon_uri}"')
+    page = page.replace('href="/icon.svg?v=2"', f'href="{icon_uri}"').replace('src="/icon.svg"', f'src="{icon_uri}"')
     page = page.replace("<body>", "<body>\n" + DEMO_BODY_TOP, 1)
     page = page.replace('<script type="module" src="/app.js"></script>',
                         f'<script type="application/json" id="mf-demo-data">{data}</script>\n'
