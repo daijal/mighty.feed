@@ -39,6 +39,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FROZEN = getattr(sys, "frozen", False)  # running as mighty_feed.exe (PyInstaller)
+VERSION = "1.0.2"  # kept equal to android-app/package.json (the release build checks)
 STATIC = os.path.join(getattr(sys, "_MEIPASS", HERE), "static")
 UA = "mighty_feed/1.0 (self-hosted feed reader; +https://github.com/daijal/mighty_feed)"
 MAX_BYTES = 15 * 1024 * 1024
@@ -892,9 +893,55 @@ class Store:
                 "exported": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 "app": "mighty_feed (computer)", "state": state, "content": content}
 
-    def restore(self, data):
-        """Replace everything with a backup. The file may come from anywhere, so it is
-        checked and every stored post is sanitised again."""
+    # -- sync between devices: blogs, favourites and read-later only, merged in --
+    def sync_export(self):
+        with self.lock:
+            u = self.d["user"]
+            keep = set(u.get("saved") or {}) | set(u.get("later") or {})
+            state = json.loads(json.dumps({
+                "feeds": self.d["feeds"],
+                "posts": {pid: p for pid, p in self.d["posts"].items() if pid in keep},
+                "user": {"saved": u.get("saved") or {}, "later": u.get("later") or {}}}))
+        content = {}
+        for pid in state["posts"]:
+            try:
+                with open(self.content_path(pid), encoding="utf-8") as f:
+                    content[pid] = f.read()
+            except (OSError, KeyError):
+                pass  # no stored text for this post: send it without
+        return {"format": "mightyfeed-backup", "version": 1, "kind": "sync",
+                "exported": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "app": "mighty_feed (computer)", "state": state, "content": content}
+
+    def merge_sync(self, data):
+        """Add what a sync (or backup) file has and this copy hasn't: blogs, favourites
+        and read-later posts. Nothing here is changed or removed."""
+        feeds, posts, user, content = self._checked(data)
+        new_feeds, added = [], 0
+        with self.lock:
+            d = self.d
+            for fid, f in feeds.items():
+                if fid not in d["feeds"]:
+                    f.update({"lastFetch": 0, "lastError": None, "etag": None, "modified": None})
+                    d["feeds"][fid] = f
+                    new_feeds.append(fid)
+            for kind in ("saved", "later"):
+                for pid, entry in (user.get(kind) or {}).items():
+                    if (not re.fullmatch(r"[0-9a-f]{16}", pid) or pid in d["user"][kind] or not isinstance(entry, dict) or (pid not in posts and pid not in d["posts"])):
+                        continue
+                    if pid not in d["posts"]:
+                        d["posts"][pid] = posts[pid]
+                        html_in = content.get(pid)
+                        if isinstance(html_in, str):
+                            with open(self.content_path(pid), "w", encoding="utf-8") as f:
+                                f.write(sanitize(html_in, posts[pid].get("link") or "")[0])
+                    d["user"][kind][pid] = entry
+                    added += 1
+            self.save()
+        return {"blogs": len(new_feeds), "posts": added, "newFeeds": new_feeds}
+
+    def _checked(self, data):
+        """A backup or sync file may come from anywhere: keep only well-formed parts."""
         if not isinstance(data, dict) or data.get("format") != "mightyfeed-backup":
             raise ValueError("that file isn't a mighty_feed backup")
         if int(data.get("version") or 0) > 1:
@@ -911,7 +958,6 @@ class Store:
                     if f.get(k) and not str(f[k]).startswith(("http://", "https://")):
                         f[k] = ""
                 feeds[fid] = f
-        content = data.get("content") if isinstance(data.get("content"), dict) else {}
         for pid, p in st["posts"].items():
             if not (re.fullmatch(r"[0-9a-f]{16}", pid) and isinstance(p, dict)):
                 continue
@@ -929,6 +975,14 @@ class Store:
                 user[k] = json.loads(json.dumps(v))
         for k, v in DEFAULT_USER["prefs"].items():
             user["prefs"].setdefault(k, v)
+        content = data.get("content") if isinstance(data.get("content"), dict) else {}
+        return feeds, posts, user, content
+
+    def restore(self, data):
+        """Replace everything with a backup. Every stored post is sanitised again."""
+        if isinstance(data, dict) and data.get("kind") == "sync":
+            raise ValueError("that's a sync file: use “Add from another device” instead")
+        feeds, posts, user, content = self._checked(data)
         with self.lock:
             for name in os.listdir(self.cdir):
                 if name.endswith(".html"):
@@ -1047,7 +1101,7 @@ def to_opml():
     return "\n".join(out)
 
 
-IMPORT = {"running": False, "total": 0, "done": 0, "added": [], "failed": []}
+IMPORT = {"running": False, "paused": False, "stopped": False, "total": 0, "done": 0, "added": [], "failed": []}
 
 
 class _OutlineFinder(HTMLParser):
@@ -1081,26 +1135,63 @@ def parse_opml(text):
 
 
 def import_opml(text):
-    entries = parse_opml(text)
+    return run_import(parse_opml(text))
+
+
+def retry_import():
+    """Try again with the blogs that failed; ones already added are recognised, not doubled."""
+    with STORE.lock:
+        entries = [f["entry"] for f in IMPORT["failed"] if f.get("entry")]
+    return run_import(entries)
+
+
+def is_network_error(ex):
+    """True for "couldn't reach it" (no internet, unknown host, timeout), not "no feed there"."""
+    if isinstance(ex, urllib.error.HTTPError):
+        return False
+    return isinstance(ex, (urllib.error.URLError, TimeoutError, ConnectionError, socket.gaierror, socket.timeout))
+
+
+def _failure(e, error, kind):
+    return {"title": e["title"] or e["url"], "url": e["site"] or e["url"], "error": error, "kind": kind, "entry": e}
+
+
+def run_import(entries, waits=(2, 6)):
     with STORE.lock:
         if IMPORT["running"]:
             raise ValueError("an import is already running; wait for it to finish")
-        IMPORT.update({"running": True, "total": len(entries), "done": 0, "added": [], "failed": []})
+        IMPORT.update({"running": True, "paused": False, "stopped": False, "total": len(entries), "done": 0,
+                       "added": [], "failed": []})
 
     def work():
-        for e in entries:
-            err = None
-            for url in dict.fromkeys(u for u in (e["url"], e["site"]) if u):  # feed address, then the blog's page
-                try:
-                    subscribe(url, e["title"], e["note"], e["categories"], e["level"])
-                    err = None
+        net_streak = 0
+        for i, e in enumerate(entries):
+            if net_streak >= 4:  # the network itself is down: stop, and offer a retry
+                with STORE.lock:
+                    IMPORT["stopped"] = True
+                    IMPORT["failed"] += [_failure(r, "not tried: the network stopped answering", "network") for r in entries[i:]]
+                    IMPORT["done"] = len(entries)
+                break
+            err, net = None, False
+            for attempt in range(3):
+                err, net = None, False
+                for url in dict.fromkeys(u for u in (e["url"], e["site"]) if u):  # feed address, then the blog's page
+                    try:
+                        subscribe(url, e["title"], e["note"], e["categories"], e["level"])
+                        err = None
+                        break
+                    except Exception as ex:  # noqa: BLE001
+                        err, net = str(getattr(ex, "reason", None) or ex)[:200], is_network_error(ex)
+                if not err or not net or attempt >= len(waits):
                     break
-                except Exception as ex:  # noqa: BLE001
-                    err = str(getattr(ex, "reason", None) or ex)[:200]
+                time.sleep(waits[attempt])  # a network hiccup: wait a little, then try again
+            net_streak = net_streak + 1 if err and net else 0
             with STORE.lock:
                 IMPORT["done"] += 1
-                (IMPORT["failed"] if err else IMPORT["added"]).append(
-                    {"title": e["title"] or e["url"], "url": e["site"] or e["url"], **({"error": err} if err else {})})
+                if err:
+                    IMPORT["failed"].append(_failure(e, err, "network" if net else "feed"))
+                else:
+                    IMPORT["added"].append({"title": e["title"] or e["url"], "url": e["site"] or e["url"]})
         with STORE.lock:
             IMPORT["running"] = False
     threading.Thread(target=work, daemon=True).start()
@@ -1197,9 +1288,12 @@ class Handler(BaseHTTPRequestHandler):
                 m = re.search(r"https?://\S+", (q.get("text") or [""])[0])
                 target = m.group(0) if m else ""
             return self._send(302, {}, headers={"Location": "/#/subs?add=" + urllib.parse.quote(target, safe="")})
+        if p == "/api/version":
+            return self._send(200, {"app": "mighty_feed", "version": VERSION})
         if p == "/api/state":
             with STORE.lock:
-                body = json.dumps({**STORE.d, "dataDir": os.path.abspath(STORE.dir)}, ensure_ascii=False).encode("utf-8")
+                body = json.dumps({**STORE.d, "dataDir": os.path.abspath(STORE.dir), "version": VERSION,
+                                   "canQuit": True}, ensure_ascii=False).encode("utf-8")
             return self._send(200, body=body)
         m = re.fullmatch(r"/api/content/([0-9a-f]{16})", p)
         if m:
@@ -1211,6 +1305,8 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/import":
             with STORE.lock:
                 return self._send(200, IMPORT)
+        if p == "/api/sync":
+            return self._send(200, STORE.sync_export())
         if p == "/api/backup":
             body = json.dumps(STORE.backup(), ensure_ascii=False).encode("utf-8")
             return self._send(200, body=body, headers={"Content-Disposition": 'attachment; filename="mightyfeed-backup.json"'})
@@ -1223,6 +1319,13 @@ class Handler(BaseHTTPRequestHandler):
         if not self._host_ok():
             return None
         p = urllib.parse.urlsplit(self.path).path
+        if p == "/api/quit":
+            # The "Quit" button in Settings, or a newer copy taking over.
+            with STORE.lock:
+                STORE.save()
+            self._send(200, {"ok": True})
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
+            return None
         try:
             body = self._json()
             if p == "/api/subscribe":
@@ -1234,8 +1337,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"new": n})
             if p == "/api/opml":
                 return self._send(200, {"queued": import_opml(str(body.get("text", "")))})
+            if p == "/api/import/retry":
+                return self._send(200, {"queued": retry_import()})
             if p == "/api/restore":
                 return self._send(200, {"feeds": STORE.restore(body.get("backup"))})
+            if p == "/api/merge":
+                r = STORE.merge_sync(body.get("backup"))
+                for fid in r.pop("newFeeds"):  # fetch the new blogs' posts right away
+                    threading.Thread(target=refresh_feed, args=(fid,), daemon=True).start()
+                return self._send(200, r)
             if p == "/api/user":
                 with STORE.lock:
                     apply_patch(STORE.d["user"], body.get("ops") or [])
@@ -1270,6 +1380,54 @@ def default_data_dir():
     return local if os.path.isdir(local) and not FROZEN else os.path.join(os.path.expanduser("~"), "MightyFeed")
 
 
+def tell(msg):
+    """Show a message: a small dialog for the Windows program, else the terminal."""
+    print(msg)
+    if FROZEN and os.name == "nt":
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(0, msg, "mighty_feed", 0x40)
+
+
+def _version_tuple(v):
+    return tuple(int(x) for x in re.findall(r"\d+", v)[:3])
+
+
+def start_server(a, url):
+    """Open the port. If mighty_feed already runs there: an older copy is asked to
+    step aside; the same or a newer one is simply shown in the browser."""
+    local = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # straight to this computer
+    for attempt in range(2):
+        try:
+            return ThreadingHTTPServer((a.host, a.port), Handler)
+        except OSError:
+            if attempt:
+                break
+        base = f"http://127.0.0.1:{a.port}"
+        running = None
+        try:
+            with local.open(base + "/api/version", timeout=3) as r:
+                running = json.load(r).get("version")
+        except urllib.error.HTTPError:
+            running = "0"  # answers, but too old to know its version
+        except (OSError, ValueError):
+            break  # something else holds the port
+        if _version_tuple(running) >= _version_tuple(VERSION):
+            print(f"mighty_feed {running} is already running. Opening {url}")
+            if not a.no_browser:
+                webbrowser.open(url)
+            return None
+        try:
+            req = urllib.request.Request(base + "/api/quit", data=b"{}", method="POST",
+                                         headers={"Content-Type": "application/json"})
+            local.open(req, timeout=3).close()
+        except (OSError, ValueError):
+            tell("An older mighty_feed is still running. Close its black window, then start this one again.")
+            return None
+        time.sleep(1.5)
+    tell(f"mighty_feed couldn't start: port {a.port} is in use by another program.")
+    return None
+
+
 def main():
     global STORE
     ap = argparse.ArgumentParser(description="mighty_feed: a local feed reader")
@@ -1283,13 +1441,15 @@ def main():
     a = ap.parse_args()
     listen_all = a.host in ("0.0.0.0", "")  # nosec B104 - only to show a clickable address
     url = f"http://{'127.0.0.1' if listen_all else a.host}:{a.port}"
-    try:
-        srv = ThreadingHTTPServer((a.host, a.port), Handler)
-    except OSError:
-        # Most likely mighty_feed is already running: just show it.
-        print(f"Port {a.port} is busy; mighty_feed is probably already running. Opening {url}")
-        if not a.no_browser:
-            webbrowser.open(url)
+    os.makedirs(a.data, exist_ok=True)
+    for stream in (sys.stdout, sys.stderr):  # a Windows pipe can't show every character: never crash on one
+        if stream is not None and hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
+    if sys.stdout is None:  # the Windows program has no window to print to: keep a log instead
+        log = open(os.path.join(a.data, "mighty_feed.log"), "a", encoding="utf-8", buffering=1)  # noqa: SIM115
+        sys.stdout = sys.stderr = log
+    srv = start_server(a, url)
+    if srv is None:
         return
     first_run = not os.path.exists(os.path.join(a.data, "state.json"))
     STORE = Store(a.data)
@@ -1303,8 +1463,8 @@ def main():
     Handler.allowed_hosts = {f"127.0.0.1:{a.port}", f"localhost:{a.port}", f"{a.host}:{a.port}".lower()}
     if not a.no_refresh:
         threading.Thread(target=refresher, daemon=True).start()
-    print(f"mighty_feed on {url}  (data: {a.data})")
-    print("Keep this window open while you read. Close it (or press Ctrl+C) to stop mighty_feed.")
+    print(f"mighty_feed {VERSION} on {url}  (data: {a.data})")
+    print("To stop it: Settings > Quit mighty_feed" + ("." if FROZEN else ", or press Ctrl+C here."))
     if not a.no_browser:
         threading.Timer(0.8, webbrowser.open, args=(url,)).start()
     try:

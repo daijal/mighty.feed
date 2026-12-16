@@ -277,28 +277,80 @@ function refreshAll() {
 }
 
 // ---------------------------------------------------------------- OPML import (runs in the background)
-const IMPORT = { running: false, total: 0, done: 0, added: [], failed: [] };
+const IMPORT = { running: false, paused: false, stopped: false, total: 0, done: 0, added: [], failed: [] };
 function importOpml(text) {
   const entries = E.parseOpml(text);
   if (IMPORT.running) throw new Error('an import is already running; wait for it to finish');
-  Object.assign(IMPORT, { running: true, total: entries.length, done: 0, added: [], failed: [] });
+  runImport(entries);
+  return entries.length;
+}
+// Try again with the blogs that failed. Ones already added are recognised, not doubled.
+function retryImport() {
+  if (IMPORT.running) throw new Error('an import is already running; wait for it to finish');
+  const entries = IMPORT.failed.map(f => f.entry).filter(Boolean);
+  runImport(entries);
+  return entries.length;
+}
+
+// Errors that say "couldn't reach the internet / that site", not "no feed there".
+// Android's own wording for a blocked or missing network is "Unable to resolve host".
+const NETWORK_ERROR = /unable to resolve host|no address associated|failed to connect|timed? ?out|timeout|network|connection (reset|refused|abort|closed)|unreachable|socket|ssl|handshake|ECONN|ENOTFOUND|EAI_AGAIN/i;
+const isNetworkError = msg => NETWORK_ERROR.test(String(msg || ''));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Android cuts an app's network when it goes to the background or the screen turns
+// off. Wait for the app to be in front again rather than failing every blog.
+function whenVisible() {
+  if (document.visibilityState === 'visible') return Promise.resolve();
+  IMPORT.paused = true;
+  return new Promise(resolve => {
+    const on = () => {
+      if (document.visibilityState !== 'visible') return;
+      document.removeEventListener('visibilitychange', on);
+      IMPORT.paused = false;
+      setTimeout(resolve, 1500);   // give the network a moment to come back
+    };
+    document.addEventListener('visibilitychange', on);
+  });
+}
+
+function runImport(entries) {
+  Object.assign(IMPORT, { running: true, paused: false, stopped: false, total: entries.length, done: 0, added: [], failed: [] });
   (async () => {
-    for (const e of entries) {
-      let err = null;
-      for (const url of [...new Set([e.url, e.site].filter(Boolean))]) {  // feed address, then the blog's page
-        try {
-          await subscribe(url, { title: e.title, note: e.note, categories: e.categories, level: e.level });
-          err = null; break;
-        } catch (ex) { err = String(ex.message || ex).slice(0, 200); }
+    let netStreak = 0;
+    for (const [i, e] of entries.entries()) {
+      if (netStreak >= 4) {   // the network itself is down: stop, and offer a retry
+        IMPORT.stopped = true;
+        for (const rest of entries.slice(i)) IMPORT.failed.push(failure(rest, 'not tried: the network stopped answering', 'network'));
+        IMPORT.done = entries.length;
+        break;
       }
+      let err = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await whenVisible();
+        err = null;
+        for (const url of [...new Set([e.url, e.site].filter(Boolean))]) {  // feed address, then the blog's page
+          try {
+            await subscribe(url, { title: e.title, note: e.note, categories: e.categories, level: e.level });
+            err = null; break;
+          } catch (ex) { err = String(ex.message || ex).slice(0, 200); }
+        }
+        if (!err || !isNetworkError(err)) break;
+        await sleep((window.MF_IMPORT_WAITS || [2000, 6000])[attempt] || 0);   // a network hiccup: wait, then try again
+      }
+      const kind = err ? (isNetworkError(err) ? 'network' : 'feed') : null;
+      netStreak = kind === 'network' ? netStreak + 1 : 0;
       IMPORT.done++;
-      (err ? IMPORT.failed : IMPORT.added).push({ title: e.title || e.url, url: e.site || e.url, ...(err ? { error: err } : {}) });
+      if (err) IMPORT.failed.push(failure(e, err, kind));
+      else IMPORT.added.push({ title: e.title || e.url, url: e.site || e.url });
+      if (IMPORT.done % 10 === 0) { await flush(); updated(); }   // new blogs show up as it goes
     }
-    IMPORT.running = false;
+    IMPORT.running = false; IMPORT.paused = false;
     await flush();
     updated();
   })();
-  return entries.length;
+}
+function failure(e, error, kind) {
+  return { title: e.title || e.url, url: e.site || e.url, error, kind, entry: e };
 }
 
 // ---------------------------------------------------------------- backup / restore
@@ -313,8 +365,51 @@ async function backup() {
     app: `mighty_feed for Android ${VERSION}`, state: clone({ feeds: D.feeds, posts: D.posts, user: D.user }), content };
 }
 
-// The file may come from anywhere: check it and sanitise every stored post again.
-async function restore(data) {
+// Sync between devices: blogs, favourites and read-later only, merged in.
+async function syncExport() {
+  const keep = new Set([...Object.keys(D.user.saved || {}), ...Object.keys(D.user.later || {})]);
+  const posts = Object.fromEntries(Object.entries(D.posts).filter(([pid]) => keep.has(pid)));
+  const content = {};
+  await tx('content', 'readonly', s => Promise.all([...keep].filter(pid => pid in posts).map(pid => new Promise(resolve => {
+    const r = s.get(pid);
+    r.onsuccess = () => { if (typeof r.result === 'string') content[pid] = r.result; resolve(); };
+    r.onerror = () => resolve();
+  }))));
+  return { format: 'mightyfeed-backup', version: 1, kind: 'sync', exported: new Date().toISOString().slice(0, 19) + 'Z',
+    app: `mighty_feed for Android ${VERSION}`,
+    state: clone({ feeds: D.feeds, posts, user: { saved: D.user.saved || {}, later: D.user.later || {} } }), content };
+}
+
+// Add what the file has and this phone hasn't. Nothing here is changed or removed.
+async function mergeSync(data) {
+  const { feeds, posts, user, content } = checked(data);
+  const newFeeds = [], cleaned = [];
+  let added = 0;
+  for (const [fid, f] of Object.entries(feeds)) {
+    if (D.feeds[fid]) continue;
+    Object.assign(f, { lastFetch: 0, lastError: null, etag: null, modified: null });
+    D.feeds[fid] = f; newFeeds.push(fid);
+  }
+  for (const kind of ['saved', 'later']) {
+    D.user[kind] ??= {};
+    for (const [pid, entry] of Object.entries(user[kind] || {})) {
+      if (!/^[0-9a-f]{16}$/.test(pid) || pid in D.user[kind] || !entry || typeof entry !== 'object' || (!(pid in posts) && !(pid in D.posts))) continue;
+      if (!(pid in D.posts)) {
+        D.posts[pid] = posts[pid];
+        if (typeof content[pid] === 'string') cleaned.push([pid, E.sanitize(content[pid], posts[pid].link || '').html]);
+      }
+      D.user[kind][pid] = entry; added++;
+    }
+  }
+  if (cleaned.length) await tx('content', 'readwrite', s => { for (const [pid, html] of cleaned) s.put(html, pid); });
+  save('feeds', 'posts', 'user');
+  await flush();
+  for (const fid of newFeeds) refreshFeed(fid).catch(() => {});   // fetch the new blogs' posts
+  return { blogs: newFeeds.length, posts: added };
+}
+
+// A backup or sync file may come from anywhere: keep only well-formed parts.
+function checked(data) {
   if (!data || typeof data !== 'object' || data.format !== 'mightyfeed-backup') throw new Error('that file isn’t a mighty_feed backup');
   if (+(data.version || 0) > 1) throw new Error('this backup comes from a newer mighty_feed; update the app first');
   const st = data.state, obj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -341,6 +436,13 @@ async function restore(data) {
   for (const [k, v] of Object.entries(DEFAULT_USER)) if (!obj(user[k]) && !(Array.isArray(v) && Array.isArray(user[k]))) user[k] = clone(v);
   for (const [k, v] of Object.entries(DEFAULT_USER.prefs)) if (!(k in user.prefs)) user.prefs[k] = v;
   const content = obj(data.content) ? data.content : {};
+  return { feeds, posts, user, content };
+}
+
+// Replace everything with a backup; every stored post is sanitised again.
+async function restore(data) {
+  if (data && data.kind === 'sync') throw new Error('that’s a sync file: use “Add from another device” instead');
+  const { feeds, posts, user, content } = checked(data);
   const cleaned = Object.keys(posts).filter(pid => typeof content[pid] === 'string')
     .map(pid => [pid, E.sanitize(content[pid], posts[pid].link || '').html]);
   await tx('content', 'readwrite', s => { s.clear(); for (const [pid, html] of cleaned) s.put(html, pid); });
@@ -377,11 +479,14 @@ async function handle(method, path, body = {}) {
     if (path === '/api/import') return clone(IMPORT);
     if (path === '/api/opml') return E.toOpml(Object.values(D.feeds));
     if (path === '/api/backup') return backup();
+    if (path === '/api/sync') return syncExport();
   } else {
     if (path === '/api/subscribe') { const r = await subscribe(String(body.url || '')); await flush(); return r; }
     if (path === '/api/refresh') return { new: await refreshAll() };
     if (path === '/api/opml') return { queued: importOpml(String(body.text || '')) };
+    if (path === '/api/import/retry') return { queued: retryImport() };
     if (path === '/api/restore') return { feeds: await restore(body.backup) };
+    if (path === '/api/merge') return mergeSync(body.backup);
     if (path === '/api/user') { applyOps(body.ops); return { ok: true }; }
     if ((m = /^\/api\/feeds\/([0-9a-f]{12})$/.exec(path))) {
       const f = D.feeds[m[1]];
@@ -497,8 +602,11 @@ function toastText(msg) {
   setTimeout(() => t.classList.remove('show'), 4000);
 }
 
-// Android's back button (MainActivity asks this first). Steps back through the
-// pages you opened in the app, then to Today; only on Today does it leave the app.
+// Android's back button (MainActivity asks this first):
+// 1. in a post: back to the list you opened it from, scrolled where you were
+//    (app.js restores the scroll);
+// 2. anywhere else: Today, at the top;
+// 3. on Today scrolled down: to the top;  4. on Today at the top: leave the app.
 // Returns true when it handled the press, false to let Android close the app.
 let backSteps = 0, steppingBack = false;
 addEventListener('hashchange', () => {
@@ -506,10 +614,17 @@ addEventListener('hashchange', () => {
   else backSteps++;
 });
 window.MF_BACK = () => {
-  if (/^#?\/?(home)?$/.test(location.hash)) return false;   // on Today: leave the app
-  if (backSteps > 0) { backSteps--; steppingBack = true; history.back(); }
-  else { backSteps = 0; steppingBack = true; location.hash = '#/home'; }
-  return true;
+  const h = location.hash;
+  if (h.startsWith('#/post/') && backSteps > 0) {
+    backSteps--; steppingBack = true; history.back();
+    return true;
+  }
+  if (!/^#?\/?(home)?$/.test(h)) {
+    backSteps = 0; steppingBack = true; window.MF_TOP = true; location.hash = '#/home';
+    return true;
+  }
+  if (scrollY > 0) { scrollTo(0, 0); return true; }
+  return false;
 };
 
 // "Share → mighty_feed" from a browser: subscribe to that page's blog.

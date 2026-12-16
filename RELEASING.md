@@ -34,7 +34,7 @@ Repository → **Settings** → **Advanced Security**, then turn on:
 
 ## Each release
 
-1. The version number lives in one place: `android-app/package.json` → `"version"` (e.g. `1.0.1`).
+1. The version number lives in two places, kept equal: `android-app/package.json` → `"version"` (e.g. `1.0.2`) and `VERSION` near the top of `reader.py`. The release build stops if they differ from the tag.
 2. On GitHub: **Releases** → **Draft a new release** (on a phone: **Releases**, then the **…**
    or **Draft a new release** button).
    - **Choose a tag** → type `v1.0.1` → tap **Create new tag: v1.0.1 on publish**. Target: `main`.

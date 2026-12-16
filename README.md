@@ -53,8 +53,9 @@ The app asks only for internet access. It doesn't need Google Play.
 2. Double-click it. Windows may show **"Windows protected your PC"**, because the program isn't
    signed with a paid certificate: click **More info**, then **Run anyway**. Your browser may also
    warn about an uncommon download; choose **Keep**.
-3. A small black window opens, then mighty_feed in your browser. Keep the black window open while
-   you read; closing it stops mighty_feed.
+3. mighty_feed opens in your browser. It keeps running quietly in the background (no window),
+   also when you close the tab, and keeps fetching new posts. To stop it: **Settings → Quit mighty_feed**.
+   Double-clicking it again just opens the page.
 
 ### Mac and Linux
 
