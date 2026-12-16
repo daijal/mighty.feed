@@ -297,6 +297,13 @@ class BackupRestore(unittest.TestCase):
             self.assertNotIn("onerror", html)
             self.assertNotIn("script", html)
             self.assertEqual(sorted(os.listdir(os.path.join(d2, "content"))), ["0123456789abcdef.html"])
+            # Malformed filters or settings would stop the page from opening.
+            b.restore({"format": "mightyfeed-backup", "version": 1, "state": {"feeds": {}, "posts": {}, "user": {
+                "rules": [None, 3, "x", {"kind": "title"}, {"kind": "title", "feed": "*", "value": {}},
+                          {"id": "ok", "kind": "title", "feed": "*", "value": "Open thread"}],
+                "prefs": [], "saved": "x"}}})
+            self.assertEqual([r["id"] for r in b.d["user"]["rules"]], ["ok"])
+            self.assertEqual((b.d["user"]["prefs"]["perBlog"], b.d["user"]["saved"]), (3, {}))
             with self.assertRaises(ValueError):
                 b.restore({"format": "something else"})
 

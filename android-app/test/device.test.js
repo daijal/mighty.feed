@@ -219,6 +219,18 @@ test('hostile backup: bad ids, javascript: links and scripts are cleaned', async
   ok(refused);
 });
 
+test('a backup with malformed filters or settings still opens', async () => {
+  const bad = { format: 'mightyfeed-backup', version: 1, state: { feeds: {}, posts: {},
+    user: { rules: { a: 1 }, prefs: [], saved: 'x', reads: null } } };
+  await api('POST', '/api/restore', { backup: bad });
+  let s = await api('GET', '/api/state');
+  eq([Array.isArray(s.user.rules), Array.isArray(s.user.prefs), typeof s.user.saved, typeof s.user.reads], [true, false, 'object', 'object']);
+  bad.state.user = { rules: [null, 3, 'x', { kind: 'title' }, { kind: 'title', feed: '*', value: { toLowerCase: 1 } }, { id: 'ok', kind: 'title', feed: '*', value: 'Open thread' }] };
+  await api('POST', '/api/restore', { backup: bad });
+  s = await api('GET', '/api/state');
+  eq(s.user.rules.map(r => r.id), ['ok']);
+});
+
 test('a backup made by the computer version (reader.py) restores', async () => {
   const fromPython = { format: 'mightyfeed-backup', version: 1, exported: '2026-12-15T10:00:00+00:00', app: 'MightyFeed (computer)',
     state: { feeds: { '53777b2fb2eb': { id: '53777b2fb2eb', url: 'https://dynomight.net/feed.xml', title: 'DYNOMIGHT', site: 'https://dynomight.net/', level: 'normal', added: 1 } },

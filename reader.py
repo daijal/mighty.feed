@@ -975,6 +975,9 @@ class Store:
                 user[k] = json.loads(json.dumps(v))
         for k, v in DEFAULT_USER["prefs"].items():
             user["prefs"].setdefault(k, v)
+        # A malformed filter would stop the page from opening.
+        user["rules"] = [r for r in user["rules"] if isinstance(r, dict) and isinstance(r.get("kind"), str)
+                         and isinstance(r.get("feed"), str) and isinstance(r.get("value"), (str, int, float))]
         content = data.get("content") if isinstance(data.get("content"), dict) else {}
         return feeds, posts, user, content
 

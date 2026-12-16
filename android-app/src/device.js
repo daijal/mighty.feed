@@ -492,7 +492,11 @@ function checked(data) {
     posts[pid] = p;
   }
   const user = Object.fromEntries(Object.entries(st.user).filter(([k]) => USER_KEYS.has(k)));
-  for (const [k, v] of Object.entries(DEFAULT_USER)) if (!obj(user[k]) && !(Array.isArray(v) && Array.isArray(user[k]))) user[k] = clone(v);
+  // Each part must have the same shape as the default (a list stays a list):
+  // a malformed part would otherwise stop the app from opening.
+  for (const [k, v] of Object.entries(DEFAULT_USER)) if (Array.isArray(v) ? !Array.isArray(user[k]) : !obj(user[k])) user[k] = clone(v);
+  user.rules = user.rules.filter(r => obj(r) && typeof r.kind === 'string' && typeof r.feed === 'string'
+    && ['string', 'number'].includes(typeof r.value));
   for (const [k, v] of Object.entries(DEFAULT_USER.prefs)) if (!(k in user.prefs)) user.prefs[k] = v;
   const content = obj(data.content) ? data.content : {};
   return { feeds, posts, user, content };
