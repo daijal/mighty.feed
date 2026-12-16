@@ -88,10 +88,10 @@ Your blogs and reading history are never stored inside the program, so updating 
 | **Today** | One card per blog, newest first, each with its latest few posts. Prefer a plain list? Settings → Home layout → *Titles only*. |
 | **Blogs** | All your blogs, grouped by how much you actually read them. Type to search. |
 | **Muse's Pick** | At most seven recent posts you probably shouldn't miss, no more than two per blog. Deliberately short. |
-| **Everything** | Every recent post in one list, for when you do want the firehose. Your filters still apply. |
-| **Saved** | Posts you starred (*Favourites*) or bookmarked (*Read later*). Saved posts are kept even if you unsubscribe from the blog. |
-| **Subscriptions** | Add blogs, set each blog's level on one screen, and import or export your list (OPML). |
-| **Settings** | Light or dark theme, accent colour, whether the Muse follows what you actually read or what you vote for, how often to check for new posts, backups. |
+| **Everything** | Every recent post in one list, for when you do want the firehose. Your filters still apply. The search box at the top finds any stored post by title, summary, blog name or tag. |
+| **Saved** | Posts you starred (*Favourites*) or bookmarked (*Read later*), each with its own search box. Saved posts are kept even if you unsubscribe from the blog. |
+| **Subscriptions** | Add blogs, set each blog's level on one screen, sort the list (A–Z, recently added, first added, latest post, level, or your taste), and import or export your list (OPML). |
+| **Settings** | Light or dark theme, accent colour, whether the Muse follows what you actually read or what you vote for, how often to check for new posts, an optional *Mark all as read* button, backups (automatic on the phone) and syncing with another device. |
 
 **A blog's own page** (click its name) lists *all* its posts, including hidden ones with the reason
 they're hidden. That's also where you add filters ("hide posts with *Open Thread* in the title"),
@@ -104,6 +104,10 @@ change the blog's level, or write your own note about it.
 - **Bookmark** keeps it for later.
 - **↑ / ↓** tell the Muse "more like this" or "less like this". Vote down three posts from one blog
   that share a phrase, and it offers to hide that phrase for you.
+
+**Mark all as read** is off by default, because it pulls toward treating your blogs as a backlog.
+If it really makes reading nicer for you, turn it on in **Settings**. A small link then appears above
+each list; it asks before it marks anything, and afterwards you have a few seconds to **Undo**.
 
 **Summaries and pictures** come from the posts themselves, not from an AI.
 
@@ -122,6 +126,9 @@ change the blog's level, or write your own note about it.
   files you can read, copy or move.
 - **Backups move between versions:** a backup file from the computer can be restored on the phone,
   and the other way round (**Settings → Restore from a backup**).
+- **Phone and computer side by side:** **Settings → Sync with another device → Make a sync file**, move
+  the file over (email it to yourself, a cloud folder, a cable), then **Add from another device** there.
+  It only adds blogs and saved posts that are missing; nothing is changed or removed.
 - **What blogs can see:** pictures and blog icons load straight from each blog, just as when you visit
   it, so those blogs see your IP address.
 - **Nothing else leaves your device.** mighty_feed only fetches your blogs and, on Android, asks GitHub
@@ -158,7 +165,7 @@ For security problems, please follow [SECURITY.md](SECURITY.md) instead.
 | | |
 |---|---|
 | ![Light theme](screenshots/2-today-light.png) | ![Reading a post](screenshots/3-reader.png) |
-| ![Blogs, grouped by how much you read them](screenshots/4-blogs.png) | ![Saved: favourites and read later](screenshots/5-saved.png) |
+| ![Blogs, grouped by how much you read them](screenshots/4-blogs.png) | ![Saved: favourites and read later, with a search box](screenshots/5-saved.png) |
 | ![A blog's page, with its level and filters](screenshots/6-blog-page.png) | ![On a phone](screenshots/7-phone.png) |
 
 ## For developers
