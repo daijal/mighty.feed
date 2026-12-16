@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MightyFeed</string>
-    <string name="title_activity_main">MightyFeed</string>
-    <string name="share_label">Subscribe in MightyFeed</string>
+    <string name="app_name">mighty_feed</string>
+    <string name="title_activity_main">mighty_feed</string>
+    <string name="share_label">Subscribe in mighty_feed</string>
 </resources>
