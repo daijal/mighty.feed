@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// MightyFeed feed engine for the Android app: a port of the parsing, sanitising
+// mighty_feed feed engine for the Android app: a port of the parsing, sanitising
 // and summary code in reader.py. Pure functions; network access is passed in.
 // Feed content is untrusted: it is parsed into inert documents (DOMParser runs
 // no scripts and loads no images) and rebuilt as text from an allow-list.
@@ -434,7 +434,7 @@ export async function discover(url, fetchText) {
 // ---------------------------------------------------------------- OPML
 export function toOpml(feeds) {
   const e = s => escapeHtml(s ?? '');
-  const out = ['<?xml version="1.0" encoding="UTF-8"?>', '<opml version="2.0"><head><title>MightyFeed subscriptions</title></head><body>'];
+  const out = ['<?xml version="1.0" encoding="UTF-8"?>', '<opml version="2.0"><head><title>mighty_feed subscriptions</title></head><body>'];
   for (const f of [...feeds].sort((a, b) => a.title.toLowerCase().localeCompare(b.title.toLowerCase()))) {
     const about = f.note || f.siteDescription || f.subtitle || '';
     out.push(`<outline type="rss" text="${e(f.title)}" title="${e(f.title)}" xmlUrl="${e(f.url)}" htmlUrl="${e(f.site || '')}" description="${e(about)}" category="${e((f.categories || []).join(','))}" mightyfeedLevel="${e(f.level || 'normal')}"/>`);

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* MightyFeed: dark, terminal-flavoured chrome, serif headlines, one purple accent.
+/* mighty_feed: dark, terminal-flavoured chrome, serif headlines, one purple accent.
    System fonts only, so it works offline and loads nothing from third parties. */
 :root {
   --paper: #07060a; --surface: #0c0b10; --surface-2: #15131b; --ink: #f4f1f8; --ink-2: #d6d0de;

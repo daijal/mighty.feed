@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// MightyFeed "device mode": the Android app's data layer. It answers the same
+// mighty_feed "device mode": the Android app's data layer. It answers the same
 // /api/* requests as reader.py, but on the phone: feeds are fetched with
 // Capacitor's native HTTP (no browser CORS limits), and everything is stored in
 // IndexedDB inside the app. Loaded before app.js, which picks up window.MF_BACKEND.
@@ -106,7 +106,7 @@ function b64bytes(b64) {
 // that http→https hops work too.
 async function httpGet(url, { etag, modified, accept } = {}) {
   const headers = {
-    'User-Agent': `MightyFeed/${VERSION} (Android feed reader; +https://github.com/${REPO})`,
+    'User-Agent': `mighty_feed/${VERSION} (Android feed reader; +https://github.com/${REPO})`,
     Accept: accept || 'application/atom+xml, application/rss+xml, application/feed+json, application/xml;q=0.9, text/xml;q=0.9, text/html;q=0.8, */*;q=0.5',
   };
   if (etag) headers['If-None-Match'] = etag;
@@ -306,13 +306,13 @@ async function backup() {
     c.onerror = () => reject(c.error);
   }));
   return { format: 'mightyfeed-backup', version: 1, exported: new Date().toISOString().slice(0, 19) + 'Z',
-    app: `MightyFeed for Android ${VERSION}`, state: clone({ feeds: D.feeds, posts: D.posts, user: D.user }), content };
+    app: `mighty_feed for Android ${VERSION}`, state: clone({ feeds: D.feeds, posts: D.posts, user: D.user }), content };
 }
 
 // The file may come from anywhere: check it and sanitise every stored post again.
 async function restore(data) {
-  if (!data || typeof data !== 'object' || data.format !== 'mightyfeed-backup') throw new Error('that file isn’t a MightyFeed backup');
-  if (+(data.version || 0) > 1) throw new Error('this backup comes from a newer MightyFeed; update the app first');
+  if (!data || typeof data !== 'object' || data.format !== 'mightyfeed-backup') throw new Error('that file isn’t a mighty_feed backup');
+  if (+(data.version || 0) > 1) throw new Error('this backup comes from a newer mighty_feed; update the app first');
   const st = data.state, obj = v => v && typeof v === 'object' && !Array.isArray(v);
   if (!obj(st) || !['feeds', 'posts', 'user'].every(k => obj(st[k]))) throw new Error('the backup is incomplete');
   const feeds = {}, posts = {};
@@ -435,7 +435,7 @@ function showUpdate() {
   const no = document.createElement('button');
   no.className = 'fr-btn'; no.textContent = 'Not now';
   no.onclick = () => { D.meta.dismissedVersion = l.version; save('meta'); box.remove(); };
-  box.append(`MightyFeed ${l.version} is available (you have ${VERSION}). `, a, ' ', no);
+  box.append(`mighty_feed ${l.version} is available (you have ${VERSION}). `, a, ' ', no);
   document.getElementById('fr-main')?.before(box);
 }
 
@@ -447,7 +447,7 @@ function settingsExtras(h) {
   box.addEventListener('change', () => { D.user.prefs.updateCheck = box.checked; save('user'); showUpdate(); });
   return [
     h('h2', {}, 'App'),
-    h('p', { class: 'fr-sub' }, `MightyFeed for Android, version ${VERSION}. Official copies come only from `,
+    h('p', { class: 'fr-sub' }, `mighty_feed for Android, version ${VERSION}. Official copies come only from `,
       h('a', { href: `https://github.com/${REPO}/releases`, target: '_blank', rel: 'noopener noreferrer' }, `github.com/${REPO}`), '.'),
     h('label', { class: 'fr-field' }, box, ' Tell me when a new version is available ',
       h('span', { class: 'fr-sub small' }, '(asks GitHub once a day; nothing about you is sent)')),

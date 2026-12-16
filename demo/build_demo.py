@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Build a self-contained demo of MightyFeed: one HTML file with the real app
+Build a self-contained demo of mighty_feed: one HTML file with the real app
 (static/), a stand-in for the server that runs in the browser, and sample
 blogs. No installation, no network. Used for the claude.ai preview page.
 
@@ -205,7 +205,7 @@ BOARD_POST = P(
 
 
 def generic(summary, extra):
-    return P(summary, extra, "<em>This is a sample post in the MightyFeed demo, shortened to a few paragraphs.</em>")
+    return P(summary, extra, "<em>This is a sample post in the mighty_feed demo, shortened to a few paragraphs.</em>")
 
 
 POSTS = [
@@ -275,7 +275,7 @@ def build_state():
             body = generic(summary, EXTRA.get(title, "")) if not title.startswith("Ride roundup") else (
                 P(summary) + "<ul><li><a href=\"https://example.com/\">A sample link</a>: one line on why it's worth a look.</li>"
                 "<li><a href=\"https://example.com/\">Another sample link</a>: a quiet route worth a detour.</li></ul>"
-                + P("<em>This is a sample post in the MightyFeed demo.</em>"))
+                + P("<em>This is a sample post in the mighty_feed demo.</em>"))
         posts[pid] = {"id": pid, "feed": fid, "title": title, "link": f"https://example.com/sample/{pid}", "age": age,
                       "words": words, "summary": summary, "excerpt": summary, "image": covers.get(kind),
                       "tags": [], "author": "", "content": body}
@@ -370,7 +370,7 @@ SHIM = r"""
     e.preventDefault();
     const esc = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const rows = Object.values(S.feeds).map(f => `  <outline type="rss" text="${esc(f.title)}" xmlUrl="${esc(f.url)}" htmlUrl="${esc(f.site)}" category="${esc((f.categories || []).join(','))}"/>`);
-    window.MF_OFFER_FILE('subscriptions.opml', `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0"><head><title>MightyFeed subscriptions</title></head><body>\n${rows.join('\n')}\n</body></opml>\n`);
+    window.MF_OFFER_FILE('subscriptions.opml', `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0"><head><title>mighty_feed subscriptions</title></head><body>\n${rows.join('\n')}\n</body></opml>\n`);
   }, true);
   window.MF_RESET = () => { try { localStorage.removeItem(KEY); } catch {} location.hash = '#/home'; location.reload(); };
 })();
@@ -415,7 +415,7 @@ def main():
     icon_uri = "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
     data = json.dumps(state, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     page = page.replace("<title>mighty_feed</title>",
-                        "<title>mighty_feed demo</title>\n<meta name=\"claude:search\" content=\"A working demo of MightyFeed, a calm "
+                        "<title>mighty_feed demo</title>\n<meta name=\"claude:search\" content=\"A working demo of mighty_feed, a calm "
                         "feed reader for blogs without unread counts. Browse sample blogs as cards with summaries and cover images, "
                         "read posts with footnote pop-ups, vote with up and down arrows, star favourites and filter posts. "
                         "Similar to an RSS reader or newsletter inbox.\">")
