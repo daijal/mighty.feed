@@ -406,6 +406,25 @@ export function feedOffError() {
   const e = new Error(FEED_OFF); e.feedOff = true; return e;
 }
 
+// Addresses inside your own network (router, this phone, a server's metadata
+// address). Feeds, pages and redirects may not send us there; only an address you
+// typed yourself may be private. The phone can't look names up from here, so this
+// checks the address as written: localhost, *.local and private IP numbers.
+export function isPrivateHost(hostname) {
+  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+  if (!h) return false;
+  if (h === 'localhost' || /\.(localhost|local|internal|home\.arpa)$/.test(h)) return true;
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
+  if (v4) {
+    const [a, b] = [+v4[1], +v4[2]];
+    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31)
+      || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+  }
+  if (h.includes(':')) return h === '::1' || h === '::' || /^f[cd]/.test(h) || /^fe[89ab]/.test(h) || h.startsWith('::ffff:');
+  return false;
+}
+export const PRIVATE_REFUSED = 'refused: that address is inside a private network. Add it yourself if you really mean to follow it.';
+
 export async function discover(url, fetchText) {
   url = String(url).trim();
   if (!/^https?:\/\//i.test(url)) url = 'https://' + url;

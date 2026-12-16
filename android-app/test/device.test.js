@@ -12,6 +12,8 @@ const SITE = {
   'https://a.example/': { body: '<html><head><meta name="description" content="Alice writes about testing feed readers."><link rel="alternate" type="application/rss+xml" href="/feed.xml"></head></html>', type: 'text/html' },
   'https://a.example/feed.xml': { body: rss('Alice', [['First', Date.now() - 864e5], ['Second', Date.now() - 2 * 864e5, '<p>Hi<script>alert(1)</script><img src=x onerror=alert(1)></p>']]), type: 'application/rss+xml', etag: '"v1"' },
   'http://old.example/feed': { redirect: 'https://b.example/feed' },
+  'https://evil.example/': { redirect: 'http://192.168.1.1/admin' },
+  'http://192.168.1.1/admin': { body: '<rss version="2.0"><channel><title>Router</title></channel></rss>', type: 'text/xml' },
   'https://off.example/': { body: '<html><head><link rel="alternate" type="application/rss+xml" href="/feed/"></head></html>', type: 'text/html' },
   'https://off.example/feed/': { status: 500, body: '<error><code>wp_die</code><message><![CDATA[No feed available, please visit the homepage!]]></message></error>', type: 'text/xml' },
   'https://b.example/feed': { body: new Uint8Array([...new TextEncoder().encode('<?xml version="1.0" encoding="ISO-8859-1"?><rss version="2.0"><channel><title>Caf'), 0xe9, ...new TextEncoder().encode('</title><item><title>x</title><link>https://b.example/x</link></item></channel></rss>')]), type: 'text/xml' },
@@ -89,6 +91,15 @@ test('a site that switched its feed off gets a clear reason', async () => {
   let err;
   try { await api('POST', '/api/subscribe', { url: 'https://off.example/' }); } catch (e) { err = e; }
   ok(err && /switched off its feed/.test(err.message), 'got: ' + err?.message);
+});
+
+test('feeds and redirects can’t reach your own network, unless you typed the address', async () => {
+  let err;
+  try { await api('POST', '/api/subscribe', { url: 'https://evil.example/' }); } catch (e) { err = e; }
+  ok(err && /private network/.test(err.message), 'got: ' + err?.message);
+  const r = await api('POST', '/api/subscribe', { url: 'http://192.168.1.1/admin' });
+  eq(r.feed.title, 'Router');
+  await api('POST', '/api/feeds/' + r.feed.id, { delete: true });
 });
 
 test('user changes: saved, votes; bad paths refused', async () => {

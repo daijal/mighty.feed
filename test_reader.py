@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import unittest
+import urllib.error
 
 import reader
 
@@ -191,7 +192,7 @@ class FeedSwitchedOff(unittest.TestCase):
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         try:
             with self.assertRaises(reader.FeedOff) as cm:
-                reader.fetch(f"http://127.0.0.1:{srv.server_address[1]}/feed/")
+                reader.fetch(f"http://127.0.0.1:{srv.server_address[1]}/feed/", trusted_host="127.0.0.1")
             self.assertIn("switched off its feed", str(cm.exception))
         finally:
             srv.shutdown()
@@ -199,7 +200,7 @@ class FeedSwitchedOff(unittest.TestCase):
     def test_discover_says_why(self):
         page = b'<html><head><link rel="alternate" type="application/rss+xml" href="/feed/"></head></html>'
 
-        def fake_fetch(url, etag=None, modified=None):
+        def fake_fetch(url, etag=None, modified=None, trusted_host=None):
             if url.rstrip("/").endswith("example"):
                 return {"status": 200, "body": page, "url": "https://rhf.example/"}
             if url.endswith("/feed/"):
@@ -213,6 +214,49 @@ class FeedSwitchedOff(unittest.TestCase):
                 reader.discover("https://rhf.example")
         finally:
             reader.fetch = real
+
+
+class PrivateNetwork(unittest.TestCase):
+    """Feeds and redirects can't send us to addresses inside your own network."""
+
+    def setUp(self):
+        import http.server
+        import threading
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == "/hop":  # redirect to the same machine under another name
+                    self.send_response(302)
+                    self.send_header("Location", f"http://localhost:{self.server.server_address[1]}/ok")
+                    self.end_headers()
+                    return
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"ok")
+
+            def log_message(self, *a):
+                pass
+
+        self.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.base = f"http://127.0.0.1:{self.srv.server_address[1]}"
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+
+    def tearDown(self):
+        self.srv.shutdown()
+
+    def test_private_address_refused_unless_chosen(self):
+        with self.assertRaises(urllib.error.URLError):
+            reader.fetch(self.base + "/ok")
+        self.assertEqual(reader.fetch(self.base + "/ok", trusted_host="127.0.0.1")["body"], b"ok")
+
+    def test_redirect_to_another_private_host_refused(self):
+        with self.assertRaises(urllib.error.URLError):
+            reader.fetch(self.base + "/hop", trusted_host="127.0.0.1")
+
+    def test_cloud_metadata_and_lan_refused(self):
+        for url in ("http://169.254.169.254/latest/meta-data/", "http://192.168.1.1/", "http://[::1]/"):
+            with self.assertRaises(urllib.error.URLError):
+                reader.fetch(url)
 
 
 class BackupRestore(unittest.TestCase):
