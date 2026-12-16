@@ -661,3 +661,4 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 /* The read tick sits right after its dot on touch screens too (the 44px tap
    area grows to the right instead of centring the tick in empty space). */
 @media (pointer: coarse) { .fr-readstate > .fr-rate.read { width: auto; min-width: 36px; justify-content: flex-start; padding: 0; } }
+.fr-searchbar { margin: 0 0 1rem; }

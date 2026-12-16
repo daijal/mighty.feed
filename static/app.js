@@ -666,16 +666,48 @@ function viewSaved(params) {
 }
 
 // Everything: the flat firehose. Offered (6th law), never the default (2nd law).
+// Everything: the firehose, plus a search over every stored post.
+let allQuery = '';   // kept while you open a result and come back
+const fold = t => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+function searchPosts(q) {
+  const words = fold(q).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  return Object.values(S.posts).filter(p => {
+    const hay = fold([p.title, p.summary, p.excerpt, feedTitle(p.feed), ...(p.tags || [])].join(' '));
+    return words.every(w => hay.includes(w));
+  }).sort((a, b) => b.date - a.date);
+}
 function viewAll() {
   setNav('all');
-  const now = Date.now();
-  const posts = Object.values(S.posts).filter(p => now - p.date * 1000 < 30 * DAY && visible(p))
-    .sort((a, b) => b.date - a.date).slice(0, 300);
-  fill(main, 
-    pageHead('Everything', 'Every visible post from the last 30 days, newest first. Filters and blog settings still apply; for a calmer view, use Today.'),
-    markAllBar(posts),
-    posts.length ? h('div', { class: 'fr-card fr-list' }, posts.map(p => postItem(p, { variant: 'row', showBlog: true }))) : emptyState(),
+  const input = h('input', { class: 'fr-search', type: 'search', placeholder: 'Search all posts…', value: allQuery,
+    'aria-label': 'Search all posts', autocomplete: 'off' });
+  const body = h('div');
+  const render = () => {
+    allQuery = input.value;
+    const q = allQuery.trim();
+    if (!q) {
+      const now = Date.now();
+      const posts = Object.values(S.posts).filter(p => now - p.date * 1000 < 30 * DAY && visible(p))
+        .sort((a, b) => b.date - a.date).slice(0, 300);
+      fill(body, markAllBar(posts),
+        posts.length ? h('div', { class: 'fr-card fr-list' }, posts.map(p => postItem(p, { variant: 'row', showBlog: true }))) : emptyState());
+      return;
+    }
+    const found = searchPosts(q), shown = found.slice(0, 200);
+    fill(body,
+      h('p', { class: 'fr-sub', role: 'status' }, found.length
+        ? (found.length > shown.length ? `Showing the newest ${shown.length} matches. Add a word to narrow it down.` : '')
+        : `Nothing matches “${q}”. The search looks at titles, summaries, blog names and tags, not the full text.`),
+      shown.length ? h('div', { class: 'fr-card fr-list' }, shown.map(p => postItem(p, { variant: 'row', showBlog: true, explain: true }))) : null);
+  };
+  let t;
+  input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(render, 150); });
+  fill(main,
+    pageHead('Everything', 'Every visible post from the last 30 days, newest first. Filters and blog settings still apply; for a calmer view, use Today. The search covers every stored post, hidden ones too.'),
+    h('div', { class: 'fr-searchbar' }, input),
+    body,
   );
+  render();
 }
 
 // One blog: ALL posts, including filtered ones, with the reason. Filters are
