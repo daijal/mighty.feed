@@ -290,7 +290,15 @@ function thumb(p, size) {
   if (!p.image) return null;
   const a = h('a', { class: 'fr-thumb ' + size, href: '#/post/' + p.id, tabindex: '-1', 'aria-hidden': 'true' });
   a.append(h('img', { src: p.image, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer',
-    onerror: () => { a.closest('.has-img')?.classList.remove('has-img'); a.remove(); } }));
+    onerror: () => {
+      // The picture is gone (broken link, blocked site): lay the post out as one
+      // without a picture, with the star/vote buttons back in the date line.
+      const item = a.closest('.fr-item'), media = a.parentElement?.classList.contains('fr-media') ? a.parentElement : null;
+      item?.classList.remove('has-img');
+      const rates = media?.querySelector('.fr-rates'), meta = item?.querySelector('.fr-meta');
+      if (rates && meta) meta.append(rates);
+      (media || a).remove();
+    } }));
   return a;
 }
 // Vote arrows (inline SVG, so they look the same on every system). Outlined

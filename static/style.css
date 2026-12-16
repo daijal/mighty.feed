@@ -658,3 +658,6 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 .fr-markall:hover, .fr-markall:focus-visible { opacity: 1; }
 .fr-sort { justify-content: flex-end; margin: .4rem 0; font-size: .85rem; }
 .fr-sort select { font: inherit; }
+/* The read tick sits right after its dot on touch screens too (the 44px tap
+   area grows to the right instead of centring the tick in empty space). */
+@media (pointer: coarse) { .fr-readstate > .fr-rate.read { width: auto; min-width: 36px; justify-content: flex-start; padding: 0; } }
