@@ -290,7 +290,15 @@ function thumb(p, size) {
   if (!p.image) return null;
   const a = h('a', { class: 'fr-thumb ' + size, href: '#/post/' + p.id, tabindex: '-1', 'aria-hidden': 'true' });
   a.append(h('img', { src: p.image, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer',
-    onerror: () => { a.closest('.has-img')?.classList.remove('has-img'); a.remove(); } }));
+    onerror: () => {
+      // The picture is gone (broken link, blocked site): lay the post out as one
+      // without a picture, with the star/vote buttons back in the date line.
+      const item = a.closest('.fr-item'), media = a.parentElement?.classList.contains('fr-media') ? a.parentElement : null;
+      item?.classList.remove('has-img');
+      const rates = media?.querySelector('.fr-rates'), meta = item?.querySelector('.fr-meta');
+      if (rates && meta) meta.append(rates);
+      (media || a).remove();
+    } }));
   return a;
 }
 // Vote arrows (inline SVG, so they look the same on every system). Outlined
@@ -406,9 +414,12 @@ function markAllBar(posts) {
   return b ? h('div', { class: 'fr-toolbar fr-markall-bar' }, b) : null;
 }
 function markAllButton(posts) {
+  if (!S.user.prefs.markAll) return null;   // off unless turned on in Settings
   const todo = posts.filter(p => !isRead(p));
   if (todo.length < 2) return null;
-  return h('button', { class: 'fr-btn fr-markall', onclick: () => markAllRead(todo) }, `Mark all as read (${todo.length})`);
+  return h('button', { class: 'fr-btn link fr-markall', onclick: () => {
+    if (confirm(`Mark ${todo.length} post${todo.length === 1 ? '' : 's'} as read?`)) markAllRead(todo);
+  } }, 'Mark all as read');
 }
 function markAllRead(todo) {
   const before = todo.map(p => [p.id, S.user.reads[p.id] ?? null]);
@@ -626,6 +637,7 @@ function viewChef() {
 
 // Saved: your favourites, most recently saved first. Kept forever (even if you
 // unsubscribe from the blog) and exportable as Markdown.
+let savedQuery = '';   // kept while you open a result and come back
 function viewSaved(params) {
   setNav('saved');
   const later = params?.get('tab') === 'later';
@@ -645,26 +657,69 @@ function viewSaved(params) {
     }
     offerFile(later ? 'read-later.md' : 'saved-posts.md', lines.join('\n') + '\n', 'text/markdown');
   };
+  const input = h('input', { class: 'fr-search', type: 'search', value: savedQuery,
+    placeholder: later ? 'Search read later…' : 'Search favourites…', 'aria-label': later ? 'Search read later' : 'Search favourites', autocomplete: 'off' });
+  const listBox = h('div');
+  const renderList = () => {
+    savedQuery = input.value;
+    const q = savedQuery.trim(), shown = q ? searchPosts(q, posts) : posts;
+    fill(listBox, shown.length ? h('div', { class: 'fr-card fr-list' }, shown.map(p => postItem(p, { variant: 'row', showBlog: true })))
+      : h('p', { class: 'fr-sub', role: 'status' }, `Nothing ${later ? 'in Read later' : 'in Favourites'} matches “${q}”.`));
+  };
+  let t;
+  input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(renderList, 150); });
   fill(main,
     pageHead('Saved', later ? 'Posts you put aside with the bookmark. They stay here until you remove the bookmark.'
       : 'Posts you starred. They stay here, and stay stored, until you un-star them.'),
     h('div', { class: 'fr-toolbar' }, tabs, posts.length ? h('button', { class: 'fr-btn', onclick: exportMd }, 'Export as Markdown') : null, markAllButton(posts)),
-    posts.length ? h('div', { class: 'fr-card fr-list' }, posts.map(p => postItem(p, { variant: 'row', showBlog: true })))
+    posts.length ? [h('div', { class: 'fr-searchbar' }, input), listBox]
       : h('div', { class: 'fr-empty' }, h('div', { class: 'fr-empty-mark', 'aria-hidden': 'true' }, later ? laterIcon() : starIcon()),
           h('p', {}, later ? 'Nothing to read later. Tap the bookmark next to any post to put it here.' : 'Nothing saved yet. Tap the star next to any post to keep it here.')));
+  if (posts.length) renderList();
 }
 
-// Everything: the flat firehose. Offered (6th law), never the default (2nd law).
+// Everything: the firehose, plus a search over every stored post.
+let allQuery = '';   // kept while you open a result and come back
+const fold = t => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+function searchPosts(q, pool = Object.values(S.posts)) {
+  const words = fold(q).split(/\s+/).filter(Boolean);
+  if (!words.length) return pool;
+  return pool.filter(p => {
+    const hay = fold([p.title, p.summary, p.excerpt, feedTitle(p.feed), ...(p.tags || [])].join(' '));
+    return words.every(w => hay.includes(w));
+  }).sort((a, b) => b.date - a.date);
+}
 function viewAll() {
   setNav('all');
-  const now = Date.now();
-  const posts = Object.values(S.posts).filter(p => now - p.date * 1000 < 30 * DAY && visible(p))
-    .sort((a, b) => b.date - a.date).slice(0, 300);
-  fill(main, 
-    pageHead('Everything', 'Every visible post from the last 30 days, newest first. Filters and blog settings still apply; for a calmer view, use Today.'),
-    markAllBar(posts),
-    posts.length ? h('div', { class: 'fr-card fr-list' }, posts.map(p => postItem(p, { variant: 'row', showBlog: true }))) : emptyState(),
+  const input = h('input', { class: 'fr-search', type: 'search', placeholder: 'Search all posts…', value: allQuery,
+    'aria-label': 'Search all posts', autocomplete: 'off' });
+  const body = h('div');
+  const render = () => {
+    allQuery = input.value;
+    const q = allQuery.trim();
+    if (!q) {
+      const now = Date.now();
+      const posts = Object.values(S.posts).filter(p => now - p.date * 1000 < 30 * DAY && visible(p))
+        .sort((a, b) => b.date - a.date).slice(0, 300);
+      fill(body, markAllBar(posts),
+        posts.length ? h('div', { class: 'fr-card fr-list' }, posts.map(p => postItem(p, { variant: 'row', showBlog: true }))) : emptyState());
+      return;
+    }
+    const found = searchPosts(q), shown = found.slice(0, 200);
+    fill(body,
+      h('p', { class: 'fr-sub', role: 'status' }, found.length
+        ? (found.length > shown.length ? `Showing the newest ${shown.length} matches. Add a word to narrow it down.` : '')
+        : `Nothing matches “${q}”. The search looks at titles, summaries, blog names and tags, not the full text.`),
+      shown.length ? h('div', { class: 'fr-card fr-list' }, shown.map(p => postItem(p, { variant: 'row', showBlog: true, explain: true }))) : null);
+  };
+  let t;
+  input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(render, 150); });
+  fill(main,
+    pageHead('Everything', 'Every visible post from the last 30 days, newest first. Filters and blog settings still apply; for a calmer view, use Today. The search covers every stored post, hidden ones too.'),
+    h('div', { class: 'fr-searchbar' }, input),
+    body,
   );
+  render();
 }
 
 // One blog: ALL posts, including filtered ones, with the reason. Filters are
@@ -745,6 +800,36 @@ function noteBox(fid) {
   return box;
 }
 
+// ---------- sorting the subscription list ----------
+const SUB_SORTS = { az: 'A–Z', added: 'Recently added', first: 'First added', latest: 'Latest post', level: 'Level', taste: 'Your taste' };
+const byName = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
+const latestDate = f => (byFeed.get(f.id) || [])[0]?.date || 0;
+// How much you seem to like a blog: the average predicted score (from your
+// ↑/↓ votes and what you read, weighed by the slider in Settings) of its
+// latest 20 posts. null when there is nothing to go on yet.
+function blogTaste(f) {
+  const ss = (byFeed.get(f.id) || []).slice(0, 20).map(score).filter(Boolean);
+  return ss.length ? ss.reduce((t, x) => t + x.p, 0) / ss.length : null;
+}
+function sortSubs(feeds, how) {
+  const order = { pin: 0, normal: 1, picky: 2, bookmark: 3 };
+  const cmp = {
+    az: byName,
+    added: (a, b) => (b.added || 0) - (a.added || 0) || byName(a, b),
+    first: (a, b) => (a.added || 0) - (b.added || 0) || byName(a, b),
+    latest: (a, b) => latestDate(b) - latestDate(a) || byName(a, b),
+    level: (a, b) => (order[levelOf(a.id)] ?? 1) - (order[levelOf(b.id)] ?? 1) || byName(a, b),
+  }[how];
+  if (cmp) return feeds.sort(cmp);
+  // Your taste: best first; blogs with nothing to go on yet go last, A–Z.
+  const t = new Map(feeds.map(f => [f.id, blogTaste(f)]));
+  return feeds.sort((a, b) => {
+    const x = t.get(a.id), y = t.get(b.id);
+    if (x == null || y == null) return (x == null) - (y == null) || byName(a, b);
+    return y - x || byName(a, b);
+  });
+}
+
 const LEVEL_NAMES = { pin: 'Pin', normal: 'Normal', picky: 'Picky', bookmark: 'Bookmark' };
 const LEVEL_HELP = {
   pin: 'Show everything, and keep the blog at the top of Home until you’ve finished its recent posts.',
@@ -784,7 +869,10 @@ function viewSubs(params) {
     } catch (e) { status.textContent = ''; toast('Couldn’t subscribe: ' + e.message); }
   };
   const bm = `javascript:location.href='${location.origin}/add?url='+encodeURIComponent(location.href)`;
-  const feeds = Object.values(S.feeds).sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
+  const sortBy = SUB_SORTS[S.user.prefs.subsSort] ? S.user.prefs.subsSort : 'az';
+  const feeds = sortSubs(Object.values(S.feeds), sortBy);
+  const sortPick = h('select', { 'aria-label': 'Sort blogs', onchange: e => { patchUser(['prefs', 'subsSort'], e.target.value); viewSubs(); } },
+    Object.entries(SUB_SORTS).map(([k, v]) => h('option', { value: k, selected: k === sortBy ? '' : null }, v)));
   // Android's file picker filters by file type, and OPML files rarely have one it knows: allow any file there.
   const file = h('input', { type: 'file', accept: backend.device ? null : '.opml,.xml,text/xml', 'aria-label': 'OPML file', onchange: async () => {
     if (!file.files[0]) return;
@@ -809,6 +897,7 @@ function viewSubs(params) {
     h('p', { class: 'fr-sub' }, 'Paste the blog’s normal web address; the reader finds the feed itself.'),
     h('h2', {}, 'How much of each blog to show'),
     h('dl', { class: 'fr-levels fr-card' }, Object.entries(LEVEL_NAMES).flatMap(([k, v]) => [h('dt', {}, v), h('dd', {}, LEVEL_HELP[k])])),
+    feeds.length > 1 ? h('div', { class: 'fr-list-head fr-sort' }, h('label', {}, 'Sort: ', sortPick)) : null,
     feeds.length ? h('div', { class: 'fr-card fr-list' }, feeds.map(f => h('div', { class: 'fr-subrow' },
       avatar(f.id, 'sm'),
       h('a', { class: 'fr-grow', href: '#/feed/' + f.id }, f.title, f.lastError ? h('span', { class: 'fr-err', title: f.lastError }, feedOff(f) ? ' · feed switched off' : ' · fetch failing') : null),
@@ -865,6 +954,7 @@ function viewSettings() {
     h('p', { class: 'fr-sub' }, `The reader has learned from ${nread} post${nread === 1 ? '' : 's'} you opened and ${nr} vote${nr === 1 ? '' : 's'}.`,
       nr ? h('button', { class: 'fr-btn link', onclick: () => { if (confirm('Forget all your up/down votes?')) { for (const k of Object.keys(S.user.ratings)) patchUser(['ratings', k], null); model = train(); viewSettings(); } } }, ' Forget votes') : null),
     h('label', { class: 'fr-field' }, h('strong', {}, 'Posts per blog on Home '), per),
+    markAllSetting(),
     h('label', { class: 'fr-field' }, h('strong', {}, 'Check blogs every '), every, ' minutes'),
     h('h2', {}, 'Global filters'),
     h('p', { class: 'fr-sub' }, 'Filters for a single blog live on that blog’s page. These apply everywhere:'),
@@ -883,6 +973,21 @@ function viewSettings() {
     backend.settingsExtras ? backend.settingsExtras(h) : null,
     S.canQuit ? quitBox() : null,
   );
+}
+// "Mark all as read" is off by default: it pulls toward treating the reader
+// as an inbox to empty (see DESIGN.md). Turning it on asks first.
+const MARK_ALL_WARNING = 'Only turn this on if you’re sure it makes reading more enjoyable for you.\n\n' +
+  'mighty_feed is meant to feel like a menu of things you might enjoy, not a list of chores. ' +
+  'Read posts stay where they are, and nothing is counted. A “Mark all as read” button can quietly turn ' +
+  'reading back into clearing a backlog.\n\nTurn it on anyway?';
+function markAllSetting() {
+  const box = h('input', { type: 'checkbox', checked: S.user.prefs.markAll ? true : null });
+  box.addEventListener('change', () => {
+    if (box.checked && !confirm(MARK_ALL_WARNING)) { box.checked = false; return; }
+    patchUser(['prefs', 'markAll'], box.checked, { now: true });
+  });
+  return h('label', { class: 'fr-field' }, box, ' Show “Mark all as read” above lists ',
+    h('span', { class: 'fr-sub small' }, '(off by default)'));
 }
 // The computer version runs quietly in the background (no window): this stops it.
 function quitBox() {

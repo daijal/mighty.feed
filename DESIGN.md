@@ -152,3 +152,16 @@ you mostly save things to read *later*, it slightly over-weights them.
 - Marking unread forgets the reading position and stops the open post from marking itself read again.
 - A manual "mark as read" on a post you never opened is stored with `manual: true` and ignored by the preference model and the blog buckets: clearing something away isn't the same as liking it.
 - Open question: a "mark all from this blog as read" button. Left out for now; it pulls toward inbox-zero thinking.
+
+## Mark all as read is a setting (Dec 16)
+
+- Off by default. Settings → "Show “Mark all as read” above lists". Turning it on first shows a warning: only do it if it really makes reading more enjoyable, because it pulls toward clearing a backlog (the post's "marking all of Alice's posts read" cycle). Cancel leaves it off.
+- When on: a small, muted link above Today, Muse's Pick, Saved, Everything and each blog's page. It asks "Mark N posts as read?" before acting, and offers Undo for 8 seconds. Bulk marks are `manual: true`, so they teach the model nothing.
+
+## Automatic backups on the phone (Dec 16)
+
+- The problem: the app's data lives only inside the app (Google's cloud backup is off on purpose), and people forget to make backup files. Uninstalling, "Clear storage" or a new phone then loses everything.
+- The fix: Settings → Automatic backup. The user picks a folder once with Android's folder picker; the app keeps permission to write there. Once a week (checked when the app opens or comes back to the front) it saves a full backup file named `mighty_feed-auto-backup-YYYY-MM-DD-HHMM.json` and deletes older files with that prefix beyond the newest 3. Nothing else in the folder is touched.
+- Files in a user-chosen folder survive uninstalling. A folder synced by a cloud app also survives losing the phone, without the app itself sending anything anywhere.
+- A failed backup is shown in Settings and retried a day later. Restoring uses the normal "Restore from a backup".
+- Not chosen: Android's Google Drive backup (sends reading data to Google; opt-in switch possible later), and reminder nags.

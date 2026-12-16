@@ -48,6 +48,21 @@ window.MF_TEST_HTTP = async (url, headers) => {
   return { status: 200, headers: { 'Content-Type': s.type, ...(s.etag ? { ETag: s.etag } : {}) }, data: btoa(String.fromCharCode(...bytes)) };
 };
 
+// Stand-in for the Android folder picker and file writing (automatic backups).
+const folderFiles = [];
+const fakeNative = {
+  fail: false,
+  async pickBackupFolder() { return { chosen: true, folder: 'content://tree/backups', name: 'Backups' }; },
+  async writeBackup({ folder, name, text, keep }) {
+    if (fakeNative.fail) throw new Error('the folder is gone');
+    folderFiles.push({ folder, name, text });
+    folderFiles.sort((a, b) => b.name.localeCompare(a.name)).splice(keep);
+    return { saved: true };
+  },
+  async forgetBackupFolder() { fakeNative.forgotten = true; },
+};
+window.MF_TEST_NATIVE = fakeNative;
+
 await import('../src/device.js');
 const B = window.MF_BACKEND;
 const api = (m, p, b) => B.request(m, p, b);
@@ -272,3 +287,36 @@ test('import pauses while the app is in the background', async () => {
 });
 
 run();
+
+test('automatic backup: choose a folder once, then backups land there', async () => {
+  const mk = (tag, attrs = {}, ...kids) => {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v; else if (k.startsWith('on')) el.addEventListener(k.slice(2), v); else el.setAttribute(k, v);
+    }
+    for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : String(c));
+    return el;
+  };
+  const box = mk('div', {}, B.settingsExtras(mk));
+  const button = text => [...box.querySelectorAll('button')].find(b => b.textContent === text);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  ok(box.textContent.includes('Automatic backup') && box.textContent.includes('Off.'), 'starts off');
+  button('Choose a folder').click(); await wait(300);
+  eq(folderFiles.length, 1, 'first backup saved right away');
+  ok(/^mighty_feed-auto-backup-\d{4}-\d\d-\d\d-\d{4}\.json$/.test(folderFiles[0].name), folderFiles[0].name);
+  const b = JSON.parse(folderFiles[0].text);
+  eq(b.format, 'mightyfeed-backup');
+  ok(Object.keys(b.state.feeds).length > 0, 'the backup holds the blogs');
+  ok(box.textContent.includes('Backups') && box.textContent.includes('Last backup'), box.textContent);
+  fakeNative.fail = true;
+  button('Back up now').click(); await wait(300);
+  ok(box.textContent.includes('The last backup failed: the folder is gone'), 'a failure is shown');
+  fakeNative.fail = false;
+  button('Back up now').click(); await wait(300);
+  ok(!box.textContent.includes('failed'), 'and cleared once it works again');
+  const ok1 = window.confirm; window.confirm = () => true;
+  button('Turn off').click(); await wait(50);
+  window.confirm = ok1;
+  ok(fakeNative.forgotten && box.textContent.includes('Off.'), 'turned off');
+});

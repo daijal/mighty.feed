@@ -524,7 +524,15 @@ function newer(a, b) {
 async function checkForUpdate(force = false) {
   if (!force && (D.user.prefs.updateCheck === false || Date.now() - (D.meta.lastUpdateCheck || 0) < 86400e3)) return null;
   D.meta.lastUpdateCheck = Date.now(); save('meta');
-  const r = await httpGet(`https://api.github.com/repos/${REPO}/releases/latest`, { accept: 'application/vnd.github+json' });
+  let r;
+  try {
+    r = await httpGet(`https://api.github.com/repos/${REPO}/releases/latest`, { accept: 'application/vnd.github+json' });
+  } catch (e) {
+    // GitHub answers 404 here while every release is still a test version
+    // (pre-release): there is simply no finished version to point to yet.
+    if (/answered 404\b/.test(String(e && e.message))) { D.meta.latest = null; save('meta'); showUpdate(); return { none: 'no-release' }; }
+    throw e;
+  }
   const rel = JSON.parse(r.body);
   const tag = String(rel.tag_name || '');
   const page = `https://github.com/${REPO}/releases/latest`;
@@ -548,6 +556,96 @@ function showUpdate() {
   document.getElementById('fr-main')?.before(box);
 }
 
+// ---------------------------------------------------------------- automatic backups
+// The user chooses a folder once (Downloads, or a folder a cloud app syncs). Then a
+// full backup file is saved there once a week, and the newest 3 are kept. The
+// files stay when the app is uninstalled, so a forgetful reader can always restore.
+const AUTO_EVERY = 7 * 86400e3, AUTO_KEEP = 3;
+const backupNative = () => window.MF_TEST_NATIVE || (Native && isApp ? Native : null);
+function autoName(d = new Date()) {
+  const z = n => String(n).padStart(2, '0');
+  return `mighty_feed-auto-backup-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.json`;
+}
+let autoRunning = null;
+async function autoBackup(force = false) {
+  const a = D.meta.autoBackup, nat = backupNative();
+  if (!a?.folder || !nat) return null;
+  if (!force && Date.now() - (a.last || 0) < AUTO_EVERY) return null;
+  if (autoRunning) return autoRunning;
+  autoRunning = (async () => {
+    try {
+      const text = JSON.stringify(await backup());
+      await nat.writeBackup({ folder: a.folder, name: autoName(), text, keep: AUTO_KEEP });
+      a.last = Date.now(); delete a.lastError;
+    } catch (e) {
+      a.lastError = String(e?.message || e);
+      a.tried = Date.now();
+    }
+    save('meta');
+    return a;
+  })().finally(() => { autoRunning = null; });
+  return autoRunning;
+}
+// Don't hammer a folder that keeps failing: retry a failed backup after a day.
+function autoBackupDue() {
+  const a = D.meta.autoBackup;
+  return a?.folder && Date.now() - (a.last || 0) >= AUTO_EVERY && Date.now() - (a.tried || 0) >= 86400e3;
+}
+function autoBackupBox(h) {
+  const nat = backupNative();
+  if (!nat) return null;
+  const wrap = h('div');
+  const status = h('p', { class: 'fr-sub', role: 'status' });
+  const draw = () => {
+    const a = D.meta.autoBackup;
+    const when = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+    const choose = async () => {
+      try {
+        const r = await nat.pickBackupFolder();
+        if (!r?.chosen) return;
+        if (a?.folder && a.folder !== r.folder) nat.forgetBackupFolder({ folder: a.folder }).catch(() => {});
+        D.meta.autoBackup = { folder: r.folder, folderName: r.name || 'the chosen folder' };
+        save('meta');
+        status.textContent = 'Saving the first backup…'; draw();
+        const res = await autoBackup(true);
+        status.textContent = res?.lastError ? '' : 'First backup saved.';
+        draw();
+      } catch (e) { status.textContent = 'Couldn’t use that folder: ' + (e?.message || e); }
+    };
+    const now = async () => {
+      status.textContent = 'Saving…';
+      const res = await autoBackup(true);
+      status.textContent = res?.lastError ? '' : 'Backup saved.';
+      draw();
+    };
+    const off = () => {
+      if (!confirm('Stop automatic backups? The backup files already in the folder stay there.')) return;
+      nat.forgetBackupFolder({ folder: a.folder }).catch(() => {});
+      delete D.meta.autoBackup; save('meta');
+      status.textContent = 'Automatic backups are off.'; draw();
+    };
+    fill(wrap,
+      h('h2', {}, 'Automatic backup'),
+      a?.folder
+        ? h('p', { class: 'fr-sub' }, 'Once a week a backup file is saved in ', h('strong', {}, a.folderName || 'the chosen folder'),
+            `, keeping the newest ${AUTO_KEEP}. `,
+            a.last ? `Last backup: ${when(a.last)}.` : 'No backup saved yet.')
+        : h('p', { class: 'fr-sub' }, 'Off. Choose a folder once, and mighty_feed saves a backup file there every week by itself, keeping the newest ',
+            String(AUTO_KEEP), '. The files stay even if the app is uninstalled. Pick a folder inside Downloads or Documents, ',
+            'or one that a cloud app (Proton Drive, Google Drive, Nextcloud…) copies off the phone: then the backup survives losing the phone too. ',
+            'To restore, use “Restore from a backup” above and pick the newest file.'),
+      a?.lastError ? h('p', { class: 'fr-err' }, 'The last backup failed: ' + a.lastError) : null,
+      h('div', { class: 'fr-form' },
+        a?.folder ? h('button', { class: 'fr-btn', onclick: now }, 'Back up now') : null,
+        h('button', { class: 'fr-btn' + (a?.folder ? '' : ' primary'), onclick: choose }, a?.folder ? 'Change folder' : 'Choose a folder'),
+        a?.folder ? h('button', { class: 'fr-btn link', onclick: off }, 'Turn off') : null),
+      status);
+  };
+  const fill = (el, ...kids) => { el.replaceChildren(...kids.flat().filter(k => k != null)); };
+  draw();
+  return wrap;
+}
+
 function settingsExtras(h) {
   const p = D.user.prefs;
   const status = h('span', { class: 'fr-sub', role: 'status' });
@@ -555,6 +653,7 @@ function settingsExtras(h) {
   box.checked = p.updateCheck !== false;
   box.addEventListener('change', () => { D.user.prefs.updateCheck = box.checked; save('user'); showUpdate(); });
   return [
+    autoBackupBox(h),
     h('h2', {}, 'App'),
     h('p', { class: 'fr-sub' }, `mighty_feed for Android, version ${VERSION}. Official copies come only from `,
       h('a', { href: `https://github.com/${REPO}/releases`, target: '_blank', rel: 'noopener noreferrer' }, `github.com/${REPO}`), '.'),
@@ -562,7 +661,7 @@ function settingsExtras(h) {
       h('span', { class: 'fr-sub small' }, '(asks GitHub once a day; nothing about you is sent)')),
     h('div', { class: 'fr-form' }, h('button', { class: 'fr-btn', onclick: async () => {
       status.textContent = 'Checking…';
-      try { const l = await checkForUpdate(true); status.textContent = l ? `Version ${l.version} is available.` : 'You have the latest version.'; }
+      try { const l = await checkForUpdate(true); status.textContent = l?.none ? '404: no finished version on GitHub yet. Test versions (pre-releases) are not announced here.' : l ? `Version ${l.version} is available.` : 'You have the latest version.'; }
       catch (e) { status.textContent = 'Couldn’t check: ' + e.message; }
     } }, 'Check for a new version now'), status),
   ];
@@ -654,8 +753,9 @@ ready.then(() => {
   if (!firstRunPending()) refreshIfDue(true);
   setInterval(() => { if (document.visibilityState === 'visible') refreshIfDue(false); }, 60e3);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') { refreshIfDue(true); checkForUpdate().catch(() => {}); }
+    if (document.visibilityState === 'visible') { refreshIfDue(true); checkForUpdate().catch(() => {}); if (autoBackupDue()) autoBackup(); }
   });
+  setTimeout(() => { if (autoBackupDue()) autoBackup(); }, 8000);
   setTimeout(() => { showUpdate(); checkForUpdate().catch(() => {}); }, 3000);
   if (Native && isApp) {
     Native.addListener('shared', d => onShared(d?.text));  // kept by Android until we listen
