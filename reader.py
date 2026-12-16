@@ -99,7 +99,26 @@ def fetch(url, etag=None, modified=None):
     except urllib.error.HTTPError as e:
         if e.code == 304:
             return {"status": 304}
+        try:
+            page = e.read(4000).decode("utf-8", "replace")
+        except Exception:  # noqa: BLE001
+            page = ""  # no readable error page: report the plain HTTP error
+        if feed_switched_off(page):
+            raise FeedOff(FEED_OFF) from None
         raise
+
+
+# Some sites (WordPress can do this) switch their feed off and answer with an
+# error page saying so. Recognise that, so people get a clear reason.
+FEED_OFF = "This site has switched off its feed, so there are no posts to fetch. You can still read it on its website."
+
+
+class FeedOff(ValueError):
+    pass
+
+
+def feed_switched_off(text):
+    return bool(re.search(r"no feed available", (text or "")[:4000], re.I))
 
 
 # --------------------------------------------------------------------------
@@ -651,17 +670,23 @@ def discover(url):
         cands.append(urllib.parse.urljoin(base if base.endswith("/") else base + "/", p))
         cands.append(urllib.parse.urljoin(root, p))
     seen = set()
+    off = False
     for c in cands:
         if c in seen:
             continue
         seen.add(c)
         try:
             rr = fetch(c)
-        except Exception:
+        except FeedOff:
+            off = True
             continue
+        except Exception:  # noqa: BLE001
+            continue  # not a feed at this address: try the next one
         pp = parse_feed(rr.get("body") or b"")
         if pp is not None:
             return rr["url"], pp, rr, about
+    if off:
+        raise FeedOff(FEED_OFF)
     raise ValueError("Couldn't find a feed at that address. Try the blog's home page, or its feed link.")
 
 

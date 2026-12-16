@@ -12,6 +12,8 @@ const SITE = {
   'https://a.example/': { body: '<html><head><meta name="description" content="Alice writes about testing feed readers."><link rel="alternate" type="application/rss+xml" href="/feed.xml"></head></html>', type: 'text/html' },
   'https://a.example/feed.xml': { body: rss('Alice', [['First', Date.now() - 864e5], ['Second', Date.now() - 2 * 864e5, '<p>Hi<script>alert(1)</script><img src=x onerror=alert(1)></p>']]), type: 'application/rss+xml', etag: '"v1"' },
   'http://old.example/feed': { redirect: 'https://b.example/feed' },
+  'https://off.example/': { body: '<html><head><link rel="alternate" type="application/rss+xml" href="/feed/"></head></html>', type: 'text/html' },
+  'https://off.example/feed/': { status: 500, body: '<error><code>wp_die</code><message><![CDATA[No feed available, please visit the homepage!]]></message></error>', type: 'text/xml' },
   'https://b.example/feed': { body: new Uint8Array([...new TextEncoder().encode('<?xml version="1.0" encoding="ISO-8859-1"?><rss version="2.0"><channel><title>Caf'), 0xe9, ...new TextEncoder().encode('</title><item><title>x</title><link>https://b.example/x</link></item></channel></rss>')]), type: 'text/xml' },
 };
 const log = [];
@@ -21,6 +23,7 @@ window.MF_TEST_HTTP = async (url, headers) => {
   const s = SITE[url];
   if (!s) return { status: 404, headers: {}, data: 'not found', error: true };
   if (s.redirect) return { status: 301, headers: { Location: s.redirect }, data: '' };
+  if (s.status >= 400) return { status: s.status, headers: { 'Content-Type': s.type }, data: s.body, error: true };
   if (s.etag && headers['If-None-Match'] === s.etag) return { status: 304, headers: {}, data: '' };
   const bytes = typeof s.body === 'string' ? new TextEncoder().encode(s.body) : s.body;
   return { status: 200, headers: { 'Content-Type': s.type, ...(s.etag ? { ETag: s.etag } : {}) }, data: btoa(String.fromCharCode(...bytes)) };
@@ -63,6 +66,12 @@ test('refresh sends the ETag and handles "not modified"', async () => {
 test('redirects (http → https) and other charsets', async () => {
   const r = await api('POST', '/api/subscribe', { url: 'http://old.example/feed' });
   eq([r.feed.url, r.feed.title], ['https://b.example/feed', 'Café']);
+});
+
+test('a site that switched its feed off gets a clear reason', async () => {
+  let err;
+  try { await api('POST', '/api/subscribe', { url: 'https://off.example/' }); } catch (e) { err = e; }
+  ok(err && /switched off its feed/.test(err.message), 'got: ' + err?.message);
 });
 
 test('user changes: saved, votes; bad paths refused', async () => {

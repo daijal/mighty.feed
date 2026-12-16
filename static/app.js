@@ -357,6 +357,7 @@ function bodyText(html) {
     .filter(el => !(el.children.length === 1 && el.firstElementChild.tagName === 'EM' && el.textContent.trim() === el.firstElementChild.textContent.trim()))
     .map(el => el.textContent.trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ').slice(0, 700);
 }
+const feedOff = f => /switched off its feed/.test(f.lastError || '');
 const isRead = p => (S.user.reads[p.id]?.max || 0) >= 0.9;
 function checkIcon() {
   const NS = 'http://www.w3.org/2000/svg';
@@ -670,7 +671,7 @@ function viewFeed(fid) {
         noteBox(fid),
         f.categories?.length ? h('p', { class: 'fr-cats' }, catChips(fid)) : null,
         h('p', { class: 'fr-sub small' }, f.site ? h('a', { href: f.site, target: '_blank', rel: 'noopener noreferrer' }, f.site.replace(/^https?:\/\//, '').replace(/\/$/, '') + ' ↗') : f.url,
-          f.lastError ? h('span', { class: 'fr-err' }, ' · last fetch failed: ' + f.lastError) : null))),
+          f.lastError ? h('span', { class: 'fr-err' }, feedOff(f) ? ' · ' + f.lastError : ' · last fetch failed: ' + f.lastError) : null))),
     h('div', { class: 'fr-toolbar' }, levelSeg(fid, refresh),
       h('button', { class: 'fr-btn link', onclick: () => unsubscribe(fid) }, 'Unsubscribe')),
     h('details', { class: 'fr-card fr-filters', open: rulesFor(fid).length ? true : null },
@@ -778,7 +779,7 @@ function viewSubs(params) {
     h('dl', { class: 'fr-levels fr-card' }, Object.entries(LEVEL_NAMES).flatMap(([k, v]) => [h('dt', {}, v), h('dd', {}, LEVEL_HELP[k])])),
     feeds.length ? h('div', { class: 'fr-card fr-list' }, feeds.map(f => h('div', { class: 'fr-subrow' },
       avatar(f.id, 'sm'),
-      h('a', { class: 'fr-grow', href: '#/feed/' + f.id }, f.title, f.lastError ? h('span', { class: 'fr-err', title: f.lastError }, ' · fetch failing') : null),
+      h('a', { class: 'fr-grow', href: '#/feed/' + f.id }, f.title, f.lastError ? h('span', { class: 'fr-err', title: f.lastError }, feedOff(f) ? ' · feed switched off' : ' · fetch failing') : null),
       levelSeg(f.id)))) : emptyState(),
     h('h2', {}, 'Import / export'),
     importBox,
