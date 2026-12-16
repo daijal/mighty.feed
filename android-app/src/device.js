@@ -277,28 +277,80 @@ function refreshAll() {
 }
 
 // ---------------------------------------------------------------- OPML import (runs in the background)
-const IMPORT = { running: false, total: 0, done: 0, added: [], failed: [] };
+const IMPORT = { running: false, paused: false, stopped: false, total: 0, done: 0, added: [], failed: [] };
 function importOpml(text) {
   const entries = E.parseOpml(text);
   if (IMPORT.running) throw new Error('an import is already running; wait for it to finish');
-  Object.assign(IMPORT, { running: true, total: entries.length, done: 0, added: [], failed: [] });
+  runImport(entries);
+  return entries.length;
+}
+// Try again with the blogs that failed. Ones already added are recognised, not doubled.
+function retryImport() {
+  if (IMPORT.running) throw new Error('an import is already running; wait for it to finish');
+  const entries = IMPORT.failed.map(f => f.entry).filter(Boolean);
+  runImport(entries);
+  return entries.length;
+}
+
+// Errors that say "couldn't reach the internet / that site", not "no feed there".
+// Android's own wording for a blocked or missing network is "Unable to resolve host".
+const NETWORK_ERROR = /unable to resolve host|no address associated|failed to connect|timed? ?out|timeout|network|connection (reset|refused|abort|closed)|unreachable|socket|ssl|handshake|ECONN|ENOTFOUND|EAI_AGAIN/i;
+const isNetworkError = msg => NETWORK_ERROR.test(String(msg || ''));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Android cuts an app's network when it goes to the background or the screen turns
+// off. Wait for the app to be in front again rather than failing every blog.
+function whenVisible() {
+  if (document.visibilityState === 'visible') return Promise.resolve();
+  IMPORT.paused = true;
+  return new Promise(resolve => {
+    const on = () => {
+      if (document.visibilityState !== 'visible') return;
+      document.removeEventListener('visibilitychange', on);
+      IMPORT.paused = false;
+      setTimeout(resolve, 1500);   // give the network a moment to come back
+    };
+    document.addEventListener('visibilitychange', on);
+  });
+}
+
+function runImport(entries) {
+  Object.assign(IMPORT, { running: true, paused: false, stopped: false, total: entries.length, done: 0, added: [], failed: [] });
   (async () => {
-    for (const e of entries) {
-      let err = null;
-      for (const url of [...new Set([e.url, e.site].filter(Boolean))]) {  // feed address, then the blog's page
-        try {
-          await subscribe(url, { title: e.title, note: e.note, categories: e.categories, level: e.level });
-          err = null; break;
-        } catch (ex) { err = String(ex.message || ex).slice(0, 200); }
+    let netStreak = 0;
+    for (const [i, e] of entries.entries()) {
+      if (netStreak >= 4) {   // the network itself is down: stop, and offer a retry
+        IMPORT.stopped = true;
+        for (const rest of entries.slice(i)) IMPORT.failed.push(failure(rest, 'not tried: the network stopped answering', 'network'));
+        IMPORT.done = entries.length;
+        break;
       }
+      let err = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await whenVisible();
+        err = null;
+        for (const url of [...new Set([e.url, e.site].filter(Boolean))]) {  // feed address, then the blog's page
+          try {
+            await subscribe(url, { title: e.title, note: e.note, categories: e.categories, level: e.level });
+            err = null; break;
+          } catch (ex) { err = String(ex.message || ex).slice(0, 200); }
+        }
+        if (!err || !isNetworkError(err)) break;
+        await sleep((window.MF_IMPORT_WAITS || [2000, 6000])[attempt] || 0);   // a network hiccup: wait, then try again
+      }
+      const kind = err ? (isNetworkError(err) ? 'network' : 'feed') : null;
+      netStreak = kind === 'network' ? netStreak + 1 : 0;
       IMPORT.done++;
-      (err ? IMPORT.failed : IMPORT.added).push({ title: e.title || e.url, url: e.site || e.url, ...(err ? { error: err } : {}) });
+      if (err) IMPORT.failed.push(failure(e, err, kind));
+      else IMPORT.added.push({ title: e.title || e.url, url: e.site || e.url });
+      if (IMPORT.done % 10 === 0) { await flush(); updated(); }   // new blogs show up as it goes
     }
-    IMPORT.running = false;
+    IMPORT.running = false; IMPORT.paused = false;
     await flush();
     updated();
   })();
-  return entries.length;
+}
+function failure(e, error, kind) {
+  return { title: e.title || e.url, url: e.site || e.url, error, kind, entry: e };
 }
 
 // ---------------------------------------------------------------- backup / restore
@@ -432,6 +484,7 @@ async function handle(method, path, body = {}) {
     if (path === '/api/subscribe') { const r = await subscribe(String(body.url || '')); await flush(); return r; }
     if (path === '/api/refresh') return { new: await refreshAll() };
     if (path === '/api/opml') return { queued: importOpml(String(body.text || '')) };
+    if (path === '/api/import/retry') return { queued: retryImport() };
     if (path === '/api/restore') return { feeds: await restore(body.backup) };
     if (path === '/api/merge') return mergeSync(body.backup);
     if (path === '/api/user') { applyOps(body.ops); return { ok: true }; }

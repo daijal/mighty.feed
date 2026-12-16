@@ -18,10 +18,27 @@ const SITE = {
   'https://off.example/feed/': { status: 500, body: '<error><code>wp_die</code><message><![CDATA[No feed available, please visit the homepage!]]></message></error>', type: 'text/xml' },
   'https://b.example/feed': { body: new Uint8Array([...new TextEncoder().encode('<?xml version="1.0" encoding="ISO-8859-1"?><rss version="2.0"><channel><title>Caf'), 0xe9, ...new TextEncoder().encode('</title><item><title>x</title><link>https://b.example/x</link></item></channel></rss>')]), type: 'text/xml' },
 };
+// 123 small blogs for the big-import test, a few of them Atom. `net.downAfter`
+// makes the network vanish after that many feeds, the way Android cuts it off.
+const atom = (title, host) => `<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title>${title}</title>
+  <link href="https://${host}/"/><entry><title>Hello from ${title}</title><link href="https://${host}/hello"/><id>${host}-1</id>
+  <updated>2026-12-01T10:00:00Z</updated><summary>A post with enough words in it to make a summary for the test.</summary></entry></feed>`;
+for (let i = 1; i <= 123; i++) {
+  const host = `n${i}.example`;
+  SITE[`https://${host}/feed.xml`] = i % 10 === 0
+    ? { body: atom('Blog ' + i, host), type: 'application/atom+xml' }
+    : { body: rss('Blog ' + i, [['Post ' + i, Date.now() - 864e5]]).replaceAll('a.example', host), type: 'application/rss+xml' };
+}
+const net = { downAfter: Infinity, fetched: 0, down: false };
 const log = [];
 window.MF_NO_SEED = true;
+window.MF_IMPORT_WAITS = [5, 10];
 window.MF_TEST_HTTP = async (url, headers) => {
   log.push(url);
+  if (/^https:\/\/n\d+\.example\//.test(url)) {
+    if (net.down || (url.endsWith('/feed.xml') && net.fetched >= net.downAfter)) { net.down = true; throw new Error(`Unable to resolve host "${new URL(url).hostname}": No address associated with hostname`); }
+    if (url.endsWith('/feed.xml')) net.fetched++;
+  }
   const s = SITE[url];
   if (!s) return { status: 404, headers: {}, data: 'not found', error: true };
   if (s.redirect) return { status: 301, headers: { Location: s.redirect }, data: '' };
@@ -205,6 +222,53 @@ test('sync file: adds blogs and saved posts, changes and removes nothing', async
   let refused = false;
   try { await api('POST', '/api/restore', { backup: sync }); } catch { refused = true; }
   ok(refused, 'a sync file never replaces everything');
+});
+
+const opml = ids => `<?xml version="1.0"?><opml version="2.0"><head><title>t</title></head><body>${ids.map(i =>
+  `<outline type="rss" text="Blog ${i}" xmlUrl="https://n${i}.example/feed.xml" htmlUrl="https://n${i}.example/"/>`).join('')}</body></opml>`;
+const importDone = async () => {
+  for (let t = 0; t < 600; t++) { const st = await api('GET', '/api/import'); if (!st.running) return st; await new Promise(r => setTimeout(r, 50)); }
+  throw new Error('import did not finish');
+};
+
+test('big import: network lost after 13 blogs → stops early, says so, retry adds the rest once', async () => {
+  const ids = Array.from({ length: 123 }, (_, i) => i + 1);
+  Object.assign(net, { downAfter: 13, fetched: 0, down: false });
+  eq((await api('POST', '/api/opml', { text: opml(ids) })).queued, 123);
+  let st = await importDone();
+  eq([st.added.length, st.failed.length, st.stopped], [13, 110, true]);
+  ok(st.failed.every(f => f.kind === 'network'), 'every failure is marked as a network problem');
+  const triedAfterDown = log.filter(u => /n\d+\.example/.test(u)).length;
+  ok(triedAfterDown < 13 + 4 * 3 * 3 + 10, `stopped trying soon after the network went (${triedAfterDown} requests)`);
+  Object.assign(net, { downAfter: Infinity, down: false });
+  eq((await api('POST', '/api/import/retry', {})).queued, 110);
+  st = await importDone();
+  eq([st.added.length, st.failed.length, st.stopped], [110, 0, false]);
+  const s = await api('GET', '/api/state');
+  const ours = Object.values(s.feeds).filter(f => /n\d+\.example/.test(f.url));
+  eq(ours.length, 123, 'each blog once, none doubled');
+  ok(Object.values(s.posts).some(p => p.title === 'Hello from Blog 10'), 'Atom feeds import too');
+  eq((await api('POST', '/api/import/retry', {})).queued, 0, 'nothing left to retry');
+});
+
+test('import: a missing feed is "no feed", not a network problem', async () => {
+  await api('POST', '/api/opml', { text: '<opml version="2.0"><body><outline text="Gone" xmlUrl="https://gone.example/feed"/></body></opml>' });
+  const st = await importDone();
+  eq([st.failed.length, st.failed[0].kind], [1, 'feed']);
+});
+
+test('import pauses while the app is in the background', async () => {
+  for (let i = 1; i <= 3; i++) await api('POST', '/api/feeds/' + Object.values((await api('GET', '/api/state')).feeds).find(f => f.url === `https://n${i}.example/feed.xml`).id, { delete: true });
+  let state = 'hidden';
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+  await api('POST', '/api/opml', { text: opml([1, 2, 3]) });
+  await new Promise(r => setTimeout(r, 200));
+  let st = await api('GET', '/api/import');
+  eq([st.running, st.paused, st.done], [true, true, 0]);
+  state = 'visible'; document.dispatchEvent(new Event('visibilitychange'));
+  st = await importDone();
+  eq([st.added.length, st.failed.length, st.failed[0]?.error], [3, 0, undefined]);
+  delete document.visibilityState;
 });
 
 run();

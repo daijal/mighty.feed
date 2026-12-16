@@ -1,6 +1,9 @@
 """Offline tests for parsing and sanitising.  Run:  python3 -m unittest test_reader"""
 import json
 import os
+import socket
+import time
+from unittest import mock
 import tempfile
 import unittest
 import urllib.error
@@ -296,6 +299,42 @@ class BackupRestore(unittest.TestCase):
             self.assertEqual(sorted(os.listdir(os.path.join(d2, "content"))), ["0123456789abcdef.html"])
             with self.assertRaises(ValueError):
                 b.restore({"format": "something else"})
+
+
+class BigImport(unittest.TestCase):
+    def test_network_lost_after_13_then_retry(self):
+        added, state = set(), {"down_after": 13}
+
+        def fake_subscribe(url, *args):
+            if "gone" in url:
+                raise ValueError("no feed found at " + url)
+            if len(added) >= state["down_after"]:
+                raise urllib.error.URLError(socket.gaierror(-5, "No address associated with hostname"))
+            added.add(url)
+
+        def wait_done():
+            for _ in range(500):
+                with reader.STORE.lock:
+                    if not reader.IMPORT["running"]:
+                        return json.loads(json.dumps(reader.IMPORT))
+                time.sleep(0.01)
+            raise AssertionError("import did not finish")
+
+        entries = [{"url": f"https://n{i}.example/feed.xml", "site": "", "title": f"Blog {i}", "note": "",
+                    "categories": [], "level": None} for i in range(1, 124)]
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(reader, "STORE", reader.Store(d)), mock.patch.object(reader, "subscribe", fake_subscribe):
+            reader.run_import(entries, waits=(0, 0))
+            st = wait_done()
+            self.assertEqual((len(st["added"]), len(st["failed"]), st["stopped"]), (13, 110, True))
+            self.assertTrue(all(f["kind"] == "network" for f in st["failed"]))
+            state["down_after"] = 10**6
+            self.assertEqual(reader.retry_import(), 110)
+            st = wait_done()
+            self.assertEqual((len(st["added"]), len(st["failed"])), (110, 0))
+            self.assertEqual(len(added), 123)
+            reader.run_import([{**entries[0], "url": "https://gone.example/feed"}], waits=(0, 0))
+            self.assertEqual(wait_done()["failed"][0]["kind"], "feed")
 
 
 class Sync(unittest.TestCase):

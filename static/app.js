@@ -938,10 +938,26 @@ async function watchImport() {
   try { st = await api('GET', '/api/import'); } catch { return; }
   const box = document.getElementById('fr-import');
   if (!st.total || !box) return;   // nothing to show, or not on Subscriptions (it starts again there)
+  const net = st.failed.filter(x => x.kind === 'network'), nofeed = st.failed.filter(x => x.kind !== 'network');
+  const list = xs => h('ul', { class: 'fr-failed' }, xs.map(x => h('li', {},
+    h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer' }, x.title), h('span', { class: 'fr-err' }, ' — ' + x.error))));
+  const retry = async (ev) => {
+    ev.target.disabled = true;
+    try { await api('POST', '/api/import/retry', {}); box.dataset.loaded = ''; watchImport(); }
+    catch (e) { toast(e.message); ev.target.disabled = false; }
+  };
   fill(box, h('div', { class: 'fr-card fr-import-card' },
-    h('strong', {}, st.running ? `Importing… ${st.done} of ${st.total}` : `Import finished: ${st.added.length} of ${st.total} blogs added.`),
-    st.failed.length ? [h('p', { class: 'fr-sub small' }, 'Couldn’t find a feed for these. Try pasting their address above, or tell whoever made the list:'),
-      h('ul', { class: 'fr-failed' }, st.failed.map(x => h('li', {}, h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer' }, x.title), h('span', { class: 'fr-err' }, ' — ' + x.error))))] : null));
+    h('strong', {}, st.running
+      ? (st.paused ? `Paused at ${st.done} of ${st.total}: it continues when mighty_feed is back in front.` : `Importing… ${st.done} of ${st.total}`)
+      : `Import finished: ${st.added.length} of ${st.total} blogs added.`),
+    st.running ? h('p', { class: 'fr-sub small' }, 'Keep mighty_feed open until it’s done: phones cut the network of apps in the background.') : null,
+    net.length ? [
+      h('p', { class: 'fr-sub small' }, st.stopped
+        ? `The network stopped answering, so ${net.length} blog${net.length === 1 ? ' was' : 's were'} not added. Check the connection, then retry: blogs already added aren’t doubled.`
+        : `${net.length} blog${net.length === 1 ? '' : 's'} couldn’t be reached (a network problem, not the blog). Retry when the connection is good: blogs already added aren’t doubled.`),
+      st.running ? null : h('button', { class: 'fr-btn primary', onclick: retry }, `Retry ${net.length === st.failed.length ? 'these' : 'all that failed'} (${st.failed.length})`),
+      h('details', {}, h('summary', {}, 'Which ones'), list(net))] : null,
+    nofeed.length ? [h('p', { class: 'fr-sub small' }, 'No feed found for these. Try pasting their address above, or tell whoever made the list:'), list(nofeed)] : null));
   if (st.running) importPoll = setTimeout(watchImport, 2000);
   else if (!box.dataset.loaded) { box.dataset.loaded = '1'; await load(); }
 }

@@ -1101,7 +1101,7 @@ def to_opml():
     return "\n".join(out)
 
 
-IMPORT = {"running": False, "total": 0, "done": 0, "added": [], "failed": []}
+IMPORT = {"running": False, "paused": False, "stopped": False, "total": 0, "done": 0, "added": [], "failed": []}
 
 
 class _OutlineFinder(HTMLParser):
@@ -1135,26 +1135,63 @@ def parse_opml(text):
 
 
 def import_opml(text):
-    entries = parse_opml(text)
+    return run_import(parse_opml(text))
+
+
+def retry_import():
+    """Try again with the blogs that failed; ones already added are recognised, not doubled."""
+    with STORE.lock:
+        entries = [f["entry"] for f in IMPORT["failed"] if f.get("entry")]
+    return run_import(entries)
+
+
+def is_network_error(ex):
+    """True for "couldn't reach it" (no internet, unknown host, timeout), not "no feed there"."""
+    if isinstance(ex, urllib.error.HTTPError):
+        return False
+    return isinstance(ex, (urllib.error.URLError, TimeoutError, ConnectionError, socket.gaierror, socket.timeout))
+
+
+def _failure(e, error, kind):
+    return {"title": e["title"] or e["url"], "url": e["site"] or e["url"], "error": error, "kind": kind, "entry": e}
+
+
+def run_import(entries, waits=(2, 6)):
     with STORE.lock:
         if IMPORT["running"]:
             raise ValueError("an import is already running; wait for it to finish")
-        IMPORT.update({"running": True, "total": len(entries), "done": 0, "added": [], "failed": []})
+        IMPORT.update({"running": True, "paused": False, "stopped": False, "total": len(entries), "done": 0,
+                       "added": [], "failed": []})
 
     def work():
-        for e in entries:
-            err = None
-            for url in dict.fromkeys(u for u in (e["url"], e["site"]) if u):  # feed address, then the blog's page
-                try:
-                    subscribe(url, e["title"], e["note"], e["categories"], e["level"])
-                    err = None
+        net_streak = 0
+        for i, e in enumerate(entries):
+            if net_streak >= 4:  # the network itself is down: stop, and offer a retry
+                with STORE.lock:
+                    IMPORT["stopped"] = True
+                    IMPORT["failed"] += [_failure(r, "not tried: the network stopped answering", "network") for r in entries[i:]]
+                    IMPORT["done"] = len(entries)
+                break
+            err, net = None, False
+            for attempt in range(3):
+                err, net = None, False
+                for url in dict.fromkeys(u for u in (e["url"], e["site"]) if u):  # feed address, then the blog's page
+                    try:
+                        subscribe(url, e["title"], e["note"], e["categories"], e["level"])
+                        err = None
+                        break
+                    except Exception as ex:  # noqa: BLE001
+                        err, net = str(getattr(ex, "reason", None) or ex)[:200], is_network_error(ex)
+                if not err or not net or attempt >= len(waits):
                     break
-                except Exception as ex:  # noqa: BLE001
-                    err = str(getattr(ex, "reason", None) or ex)[:200]
+                time.sleep(waits[attempt])  # a network hiccup: wait a little, then try again
+            net_streak = net_streak + 1 if err and net else 0
             with STORE.lock:
                 IMPORT["done"] += 1
-                (IMPORT["failed"] if err else IMPORT["added"]).append(
-                    {"title": e["title"] or e["url"], "url": e["site"] or e["url"], **({"error": err} if err else {})})
+                if err:
+                    IMPORT["failed"].append(_failure(e, err, "network" if net else "feed"))
+                else:
+                    IMPORT["added"].append({"title": e["title"] or e["url"], "url": e["site"] or e["url"]})
         with STORE.lock:
             IMPORT["running"] = False
     threading.Thread(target=work, daemon=True).start()
@@ -1300,6 +1337,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"new": n})
             if p == "/api/opml":
                 return self._send(200, {"queued": import_opml(str(body.get("text", "")))})
+            if p == "/api/import/retry":
+                return self._send(200, {"queued": retry_import()})
             if p == "/api/restore":
                 return self._send(200, {"feeds": STORE.restore(body.get("backup"))})
             if p == "/api/merge":
