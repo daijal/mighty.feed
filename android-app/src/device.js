@@ -83,6 +83,7 @@ async function loadState() {
 }
 
 // ---------------------------------------------------------------- network
+function hostOf(url) { try { return new URL(url).hostname.toLowerCase(); } catch { return ''; } }
 function header(headers, name) {
   for (const [k, v] of Object.entries(headers || {})) if (k && k.toLowerCase() === name) return v;
   return null;
@@ -104,7 +105,7 @@ function b64bytes(b64) {
 
 // One GET through the phone's own network stack. Redirects are followed here so
 // that http→https hops work too.
-async function httpGet(url, { etag, modified, accept } = {}) {
+async function httpGet(url, { etag, modified, accept, trustedHost } = {}) {
   const headers = {
     'User-Agent': `mighty_feed/${VERSION} (Android feed reader; +https://github.com/${REPO})`,
     Accept: accept || 'application/atom+xml, application/rss+xml, application/feed+json, application/xml;q=0.9, text/xml;q=0.9, text/html;q=0.8, */*;q=0.5',
@@ -113,6 +114,8 @@ async function httpGet(url, { etag, modified, accept } = {}) {
   if (modified) headers['If-Modified-Since'] = modified;
   for (let hop = 0; hop < 6; hop++) {
     if (!isHttp(url)) throw new Error('only web addresses (http/https) can be fetched');
+    const host = new URL(url).hostname.toLowerCase();
+    if (host !== trustedHost && E.isPrivateHost(host)) throw new Error(E.PRIVATE_REFUSED);
     const r = window.MF_TEST_HTTP
       ? await window.MF_TEST_HTTP(url, headers)
       : await NativeHttp.request({ url, method: 'GET', headers, responseType: 'arraybuffer', disableRedirects: true,
@@ -142,7 +145,7 @@ async function siteDescription(site, feedUrl) {
   let target = site;
   if (!target) { try { target = new URL('/', feedUrl).href; } catch { return ''; } }
   if (!isHttp(target)) return '';
-  try { return E.pageDescription((await httpGet(target, { accept: 'text/html' })).body); } catch { return ''; }
+  try { return E.pageDescription((await httpGet(target, { accept: 'text/html', trustedHost: hostOf(feedUrl) })).body); } catch { return ''; }
 }
 
 async function merge(fid, parsed) {
@@ -208,7 +211,8 @@ async function removeFeed(fid) {
 }
 
 async function subscribe(url, { title, note, categories, level } = {}) {
-  let { feedUrl, parsed, response: r, about } = await E.discover(url, u => httpGet(u));
+  const mine = hostOf(/^https?:\/\//i.test(url) ? url : 'https://' + url);
+  let { feedUrl, parsed, response: r, about } = await E.discover(url, u => httpGet(u, { trustedHost: mine }));
   if (about == null) about = await siteDescription(isHttp(parsed.site) ? parsed.site : '', feedUrl);
   const fid = await E.sha(feedUrl, 12);
   const existed = fid in D.feeds;
@@ -229,7 +233,7 @@ async function refreshFeed(fid) {
   if (!f) return 0;
   let r, parsed = null;
   try {
-    r = await httpGet(f.url, { etag: f.etag, modified: f.modified });
+    r = await httpGet(f.url, { etag: f.etag, modified: f.modified, trustedHost: hostOf(f.url) });
     if (r.status !== 304) {
       parsed = E.parseFeed(r.body);
       if (!parsed) throw new Error('the address no longer returns a feed');

@@ -14,6 +14,8 @@ yours to back up, inspect, or move.
 import argparse
 import webbrowser
 import hashlib
+import ipaddress
+import socket
 import html
 import json
 import os
@@ -56,21 +58,58 @@ def _inflate(raw, wbits):
     return out
 
 
+# Blogs are on the public internet. A feed, a page or a redirect must not be able to
+# point us at addresses inside your own network (your router, this program, a cloud
+# server's metadata address): those are refused unless you typed that address yourself.
+PRIVATE_REFUSED = ("refused: that address is inside a private network. "
+                   "Add it yourself if you really mean to follow it.")
+
+
+def _host(url):
+    return (urllib.parse.urlsplit(url).hostname or "").lower()
+
+
+def _is_public_host(host):
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except (socket.gaierror, UnicodeError, ValueError):
+        return True  # unknown name: the request itself will fail with a clear error
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0].split("%")[0])
+        if not ip.is_global:
+            return False
+    return True
+
+
+def _check_destination(url, trusted_host):
+    host = _host(url)
+    if host and host != trusted_host and not _is_public_host(host):
+        raise urllib.error.URLError(PRIVATE_REFUSED)
+
+
 class _WebOnlyRedirects(urllib.request.HTTPRedirectHandler):
-    """Follow redirects only to http(s) addresses (urllib would also follow ftp://)."""
+    """Follow redirects only to public http(s) addresses (urllib would also follow ftp://)."""
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         if urllib.parse.urlsplit(newurl).scheme.lower() not in ("http", "https"):
             raise urllib.error.URLError("redirected to a non-web address")
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        trusted = getattr(req, "mf_trusted_host", None)
+        _check_destination(newurl, trusted)
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None:
+            new.mf_trusted_host = trusted
+        return new
 
 
 # Only web addresses: a feed or page must never make us open file://, ftp:// and the like.
 _OPENER = urllib.request.build_opener(_WebOnlyRedirects)
 
 
-def fetch(url, etag=None, modified=None):
+def fetch(url, etag=None, modified=None, trusted_host=None):
+    """GET a web address. trusted_host: the one host you chose yourself, which may be
+    on a private network; every other host (including redirects) must be public."""
     if urllib.parse.urlsplit(url).scheme.lower() not in ("http", "https"):
         raise ValueError("only web addresses (http/https) can be fetched")
+    _check_destination(url, trusted_host)
     req = urllib.request.Request(url, headers={
         "User-Agent": UA,
         "Accept": "application/atom+xml, application/rss+xml, application/feed+json, "
@@ -81,6 +120,7 @@ def fetch(url, etag=None, modified=None):
         req.add_header("If-None-Match", etag)
     if modified:
         req.add_header("If-Modified-Since", modified)
+    req.mf_trusted_host = trusted_host
     try:
         with _OPENER.open(req, timeout=25) as r:  # nosec B310 - scheme checked above and on redirects
             raw = r.read(MAX_BYTES + 1)
@@ -643,7 +683,7 @@ def site_description(site, feed_url=""):
     if not target.startswith("http"):
         return ""
     try:
-        return page_description(fetch(target)["body"])
+        return page_description(fetch(target, trusted_host=_host(feed_url) or None)["body"])
     except Exception:
         return ""
 
@@ -653,7 +693,8 @@ def discover(url):
     url = url.strip()
     if not re.match(r"^https?://", url, re.I):
         url = "https://" + url
-    r = fetch(url)
+    mine = _host(url)
+    r = fetch(url, trusted_host=mine)
     parsed = parse_feed(r["body"])
     if parsed is not None:
         return r["url"], parsed, r, None
@@ -676,7 +717,7 @@ def discover(url):
             continue
         seen.add(c)
         try:
-            rr = fetch(c)
+            rr = fetch(c, trusted_host=mine)
         except FeedOff:
             off = True
             continue
@@ -926,7 +967,7 @@ def refresh_feed(fid):
     if not f:
         return 0
     try:
-        r = fetch(f["url"], f.get("etag"), f.get("modified"))
+        r = fetch(f["url"], f.get("etag"), f.get("modified"), trusted_host=_host(f["url"]))
         parsed = None if r["status"] == 304 else parse_feed(r["body"])
         if r["status"] != 304 and parsed is None:
             raise ValueError("the address no longer returns a feed")
