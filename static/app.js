@@ -419,7 +419,7 @@ function postItem(p, opts = {}) {
   const meta = h('div', { class: 'fr-meta' },
     showBlog && variant !== 'lead' ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null,
     h('span', {}, ago(p.date)), h('span', {}, minutes(p.words)),
-    h('span', { class: 'fr-readstate' }, readButton(p, rerender), progressNote(p)),
+    h('span', { class: 'fr-readstate' }, progressNote(p), readButton(p, rerender)),
     why ? h('span', { class: 'fr-why' }, why) : null,
     underImg ? null : rates);
   if (variant === 'compact') { el.append(title, meta); return el; }
