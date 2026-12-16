@@ -114,7 +114,10 @@ change the blog's level, or write your own note about it.
 ## Your data and privacy
 
 - **On the phone,** everything stays inside the app. It isn't copied to Google's cloud backup, so
-  uninstalling the app deletes it. Make a backup file now and then: **Settings → Make a backup file**.
+  uninstalling the app deletes it. The easy fix: **Settings → Automatic backup → Choose a folder**.
+  Pick a folder once (for example in Downloads, or one a cloud app copies off the phone), and the
+  app saves a backup file there every week by itself, keeping the newest 3. Those files stay even if
+  the app is uninstalled. You can also make one by hand: **Settings → Make a backup file**.
 - **On a computer,** your data is in a folder called **`MightyFeed`** in your home folder, as plain
   files you can read, copy or move.
 - **Backups move between versions:** a backup file from the computer can be restored on the phone,
