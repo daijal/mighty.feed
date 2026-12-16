@@ -1074,6 +1074,13 @@ function backupBox() {
   const backup = async (e) => {
     e.target.disabled = true; status.textContent = 'Preparing…';
     try {
+      const name = `mightyfeed-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      // The phone app writes big backups in pieces (see device.js saveBackup).
+      if (backend.saveBackup) {
+        status.textContent = 'Saving…';
+        const done = await backend.saveBackup(name);
+        if (done !== null) { status.textContent = ''; e.target.disabled = false; return; }
+      }
       const data = await api('GET', '/api/backup');
       const text = typeof data === 'string' ? data : JSON.stringify(data);
       offerFile(`mightyfeed-backup-${new Date().toISOString().slice(0, 10)}.json`, text, 'application/json');

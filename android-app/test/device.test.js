@@ -50,15 +50,30 @@ window.MF_TEST_HTTP = async (url, headers) => {
 
 // Stand-in for the Android folder picker and file writing (automatic backups).
 const folderFiles = [];
+const openFiles = new Map();
+let nextId = 0;
 const fakeNative = {
-  fail: false,
+  fail: false, pieces: 0, picked: null,
   async pickBackupFolder() { return { chosen: true, folder: 'content://tree/backups', name: 'Backups' }; },
-  async writeBackup({ folder, name, text, keep }) {
+  async openFolderFile({ folder, name }) {
+    const id = 'f' + nextId++; openFiles.set(id, { folder, name, parts: [] }); return { id };
+  },
+  async openPickedFile({ name }) { const id = 'p' + nextId++; openFiles.set(id, { name, parts: [], picked: true }); return { chosen: true, id }; },
+  async appendFile({ id, text }) {
     if (fakeNative.fail) throw new Error('the folder is gone');
-    folderFiles.push({ folder, name, text });
-    folderFiles.sort((a, b) => b.name.localeCompare(a.name)).splice(keep);
+    ok(text.length <= 256 * 1024, 'pieces stay small: ' + text.length);
+    ok(!/[\ud800-\udbff]$/.test(text) && !/^[\udc00-\udfff]/.test(text), 'no character is cut in half');
+    fakeNative.pieces++; openFiles.get(id).parts.push(text);
+  },
+  async closeFile({ id, keep }) {
+    const f = openFiles.get(id); openFiles.delete(id);
+    const file = { folder: f.folder, name: f.name, text: f.parts.join('') };
+    if (f.picked) { fakeNative.picked = file; return { saved: true }; }
+    folderFiles.push(file);
+    if (keep) folderFiles.sort((x, y) => y.name.localeCompare(x.name)).splice(keep);
     return { saved: true };
   },
+  async abortFile({ id }) { openFiles.delete(id); fakeNative.aborted = (fakeNative.aborted || 0) + 1; },
   async forgetBackupFolder() { fakeNative.forgotten = true; },
 };
 window.MF_TEST_NATIVE = fakeNative;
@@ -312,6 +327,7 @@ test('automatic backup: choose a folder once, then backups land there', async ()
   fakeNative.fail = true;
   button('Back up now').click(); await wait(300);
   ok(box.textContent.includes('The last backup failed: the folder is gone'), 'a failure is shown');
+  ok(fakeNative.aborted >= 1 && openFiles.size === 0, 'the half-written file is given up');
   fakeNative.fail = false;
   button('Back up now').click(); await wait(300);
   ok(!box.textContent.includes('failed'), 'and cleared once it works again');
@@ -319,4 +335,27 @@ test('automatic backup: choose a folder once, then backups land there', async ()
   button('Turn off').click(); await wait(50);
   window.confirm = ok1;
   ok(fakeNative.forgotten && box.textContent.includes('Off.'), 'turned off');
+});
+
+test('backups are written in pieces and match the one-piece backup', async () => {
+  // Make the backup big enough to need many pieces.
+  const st = await api('GET', '/api/state');
+  const fid = Object.keys(st.feeds)[0];
+  const big = '<p>' + 'lorem ipsum dolor sit amet 🌱 '.repeat(4000) + '</p>';
+  for (let i = 0; i < 40; i++) {
+    const pid = (0xa000 + i).toString(16).padStart(16, '0');
+    await api('POST', '/api/merge', { backup: { format: 'mightyfeed-backup', version: 1, kind: 'sync',
+      state: { feeds: {}, posts: { [pid]: { feed: fid, title: 'Big ' + i, link: 'https://a.example/big' + i, date: 1000 + i } }, user: { saved: { [pid]: { at: 1 } }, later: {} } },
+      content: { [pid]: big } } });
+  }
+  fakeNative.pieces = 0;
+  eq(await B.saveBackup('mightyfeed-backup-test.json'), true);
+  ok(fakeNative.pieces > 10, 'written in ' + fakeNative.pieces + ' pieces');
+  const streamed = JSON.parse(fakeNative.picked.text);
+  const whole = JSON.parse(JSON.stringify(await api('GET', '/api/backup')));
+  delete streamed.exported; delete whole.exported;
+  eq(JSON.stringify(streamed.state), JSON.stringify(whole.state), 'same state');
+  eq(Object.keys(streamed.content).sort(), Object.keys(whole.content).sort(), 'same posts');
+  ok(Object.keys(streamed.content).every(k => streamed.content[k] === whole.content[k]), 'same texts');
+  eq([streamed.format, streamed.version], ['mightyfeed-backup', 1]);
 });
