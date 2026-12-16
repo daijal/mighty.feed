@@ -433,7 +433,7 @@ function markAllRead(todo) {
   toast(`Marked ${todo.length} posts as read.`, [['Undo', () => {
     for (const [pid, prev] of before) patchUser(['reads', pid], prev, { now: true });
     model = train();
-  }]], 8000);
+  }]], 8000, { countdown: true });
 }
 function progressNote(p) {
   const r = S.user.reads[p.id];
@@ -627,7 +627,7 @@ function viewChef() {
   const perFeed = {}, picks = [];
   for (const x of cands) { if ((perFeed[x.p.feed] = (perFeed[x.p.feed] || 0) + 1) <= 2) picks.push(x); if (picks.length >= 7) break; }
   fill(main, 
-    pageHead('Muse’s Pick', 'A few recent posts you probably shouldn’t miss. Not everything, on purpose.'),
+    pageHead('Muse’s Pick', 'I wonder what you’ll make of these ⋆｡°✩'),
     markAllBar(picks.map(x => x.p)),
     trained < 5 ? h('div', { class: 'fr-banner' }, 'The Muse doesn’t know you yet. Read a few posts, or vote with the ↑ / ↓ arrows next to titles, and suggestions will show up here.') : null,
     picks.length ? h('div', { class: 'fr-grid' }, picks.map(({ p }) => h('div', { class: 'fr-card' }, postItem(p, { variant: 'lead', showBlog: true }))))
@@ -976,10 +976,7 @@ function viewSettings() {
 }
 // "Mark all as read" is off by default: it pulls toward treating the reader
 // as an inbox to empty (see DESIGN.md). Turning it on asks first.
-const MARK_ALL_WARNING = 'Only turn this on if you’re sure it makes reading more enjoyable for you.\n\n' +
-  'mighty_feed is meant to feel like a menu of things you might enjoy, not a list of chores. ' +
-  'Read posts stay where they are, and nothing is counted. A “Mark all as read” button can quietly turn ' +
-  'reading back into clearing a backlog.\n\nTurn it on anyway?';
+const MARK_ALL_WARNING = 'Only turn this on if you’re really sure it makes reading more enjoyable for you. It shouldn’t feel like a backlog 🩷';
 function markAllSetting() {
   const box = h('input', { type: 'checkbox', checked: S.user.prefs.markAll ? true : null });
   box.addEventListener('change', () => {
@@ -1309,13 +1306,24 @@ function suggestRule(fid) {
 // ---------- toast ----------
 const toastEl = document.getElementById('fr-toast');
 let toastTimer;
-function toast(msg, buttons = [], ms = buttons.length ? 15000 : 4000) {
-  fill(toastEl, msg, ...buttons.map(([label, fn]) => h('button', { onclick: () => { hideToast(); fn(); route(); } }, label)));
+// With `countdown`, the seconds left are shown next to the buttons: "Undo 7".
+let toastTick = null;
+function toast(msg, buttons = [], ms = buttons.length ? 15000 : 4000, { countdown = false } = {}) {
+  clearInterval(toastTick);
+  const btns = buttons.map(([label, fn]) => h('button', { onclick: () => { hideToast(); fn(); route(); } }, label));
+  const left = countdown && btns.length ? h('span', { class: 'fr-toast-count', 'aria-hidden': 'true' }) : null;
+  fill(toastEl, msg, ...btns, left);
   toastEl.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(hideToast, ms);
+  if (left) {
+    const end = Date.now() + ms;
+    const show = () => { left.textContent = String(Math.max(0, Math.ceil((end - Date.now()) / 1000))); };
+    show();
+    toastTick = setInterval(show, 250);
+  }
 }
-function hideToast() { toastEl.classList.remove('show'); }
+function hideToast() { clearInterval(toastTick); toastEl.classList.remove('show'); }
 
 async function unsubscribe(fid) {
   if (!confirm(`Unsubscribe from ${feedTitle(fid)}? Its stored posts, filters and reading history go too. (Consider “Bookmark” instead: it keeps the blog but never shows posts.)`)) return;
