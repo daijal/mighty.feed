@@ -39,7 +39,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FROZEN = getattr(sys, "frozen", False)  # running as mighty_feed.exe (PyInstaller)
-VERSION = "1.0.3"  # kept equal to android-app/package.json (the release build checks)
+VERSION = "1.0.4"  # kept equal to android-app/package.json (the release build checks)
 STATIC = os.path.join(getattr(sys, "_MEIPASS", HERE), "static")
 UA = "mighty_feed/1.0 (self-hosted feed reader; +https://github.com/daijal/mighty_feed)"
 MAX_BYTES = 15 * 1024 * 1024

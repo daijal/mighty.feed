@@ -365,6 +365,65 @@ async function backup() {
     app: `mighty_feed for Android ${VERSION}`, state: clone({ feeds: D.feeds, posts: D.posts, user: D.user }), content };
 }
 
+// The same backup, written in pieces through write(text), so the whole file is
+// never one string in memory. With many blogs a backup is tens of megabytes, and
+// building it in one go got the page killed by Android (v1.0.3).
+const CHUNK = 256 * 1024;
+async function streamBackup(write) {
+  let buf = '';
+  const put = async t => {
+    buf += t;
+    while (buf.length >= CHUNK) {
+      // never cut between the two halves of an emoji or other astral character
+      let cut = CHUNK; const c = buf.charCodeAt(cut - 1);
+      if (c >= 0xd800 && c <= 0xdbff) cut--;
+      const piece = buf.slice(0, cut); buf = buf.slice(cut);
+      await write(piece);
+    }
+  };
+  const head = { format: 'mightyfeed-backup', version: 1, exported: new Date().toISOString().slice(0, 19) + 'Z',
+    app: `mighty_feed for Android ${VERSION}` };
+  await put(JSON.stringify(head).slice(0, -1) + ',"state":');
+  const st = JSON.stringify({ feeds: D.feeds, posts: D.posts, user: D.user });
+  for (let i = 0; i < st.length; i += CHUNK) await put(st.slice(i, i + CHUNK));
+  await put(',"content":{');
+  const keys = (await tx('content', 'readonly', s => req(s.getAllKeys()))).filter(k => Object.hasOwn(D.posts, k));
+  let first = true;
+  for (let i = 0; i < keys.length; i += 50) {
+    const batch = keys.slice(i, i + 50);
+    const vals = await tx('content', 'readonly', s => Promise.all(batch.map(k => req(s.get(k)))));
+    for (let j = 0; j < batch.length; j++) {
+      if (typeof vals[j] !== 'string') continue;
+      await put((first ? '' : ',') + JSON.stringify(batch[j]) + ':' + JSON.stringify(vals[j]));
+      first = false;
+    }
+  }
+  await put('}}');
+  if (buf) await write(buf);
+}
+// Write a backup into a file opened natively (a picked file or the backup folder).
+async function backupToFile(nat, opened, keep) {
+  if (!opened?.id) return false;
+  try {
+    await streamBackup(text => nat.appendFile({ id: opened.id, text }));
+    await nat.closeFile(keep ? { id: opened.id, keep } : { id: opened.id });
+    return true;
+  } catch (e) {
+    nat.abortFile({ id: opened.id }).catch(() => {});
+    throw e;
+  }
+}
+// Settings → Make a backup file: asks where, then writes it in pieces.
+async function saveBackup(name) {
+  const nat = backupNative();
+  if (!nat) return null;   // not in the app: app.js falls back to the one-piece download
+  const opened = await nat.openPickedFile({ name, mime: 'application/json' });
+  if (!opened?.chosen) return false;
+  await backupToFile(nat, opened);
+  toastText('Saved.');
+  return true;
+}
+
 // Sync between devices: blogs, favourites and read-later only, merged in.
 async function syncExport() {
   const keep = new Set([...Object.keys(D.user.saved || {}), ...Object.keys(D.user.later || {})]);
@@ -573,13 +632,14 @@ async function autoBackup(force = false) {
   if (!force && Date.now() - (a.last || 0) < AUTO_EVERY) return null;
   if (autoRunning) return autoRunning;
   autoRunning = (async () => {
+    // Remember the attempt before starting, so a backup that crashes the app
+    // isn't retried on every start: at most once a day.
+    a.tried = Date.now(); save('meta'); await flush();
     try {
-      const text = JSON.stringify(await backup());
-      await nat.writeBackup({ folder: a.folder, name: autoName(), text, keep: AUTO_KEEP });
+      await backupToFile(nat, await nat.openFolderFile({ folder: a.folder, name: autoName() }), AUTO_KEEP);
       a.last = Date.now(); delete a.lastError;
     } catch (e) {
       a.lastError = String(e?.message || e);
-      a.tried = Date.now();
     }
     save('meta');
     return a;
@@ -739,6 +799,7 @@ window.MF_BACKEND = {
   async request(method, path, body) { return clone(await handle(method, path, body)); },
   beacon(path, body) { handle('POST', path, body).then(flush).catch(() => {}); return true; },
   settingsExtras,
+  saveBackup,
 };
 
 ready = (async () => {
