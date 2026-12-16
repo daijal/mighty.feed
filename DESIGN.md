@@ -152,3 +152,8 @@ you mostly save things to read *later*, it slightly over-weights them.
 - Marking unread forgets the reading position and stops the open post from marking itself read again.
 - A manual "mark as read" on a post you never opened is stored with `manual: true` and ignored by the preference model and the blog buckets: clearing something away isn't the same as liking it.
 - Open question: a "mark all from this blog as read" button. Left out for now; it pulls toward inbox-zero thinking.
+
+## Mark all as read is a setting (Dec 16)
+
+- Off by default. Settings → "Show “Mark all as read” above lists". Turning it on first shows a warning: only do it if it really makes reading more enjoyable, because it pulls toward clearing a backlog (the post's "marking all of Alice's posts read" cycle). Cancel leaves it off.
+- When on: a small, muted link above Today, Muse's Pick, Saved, Everything and each blog's page. It asks "Mark N posts as read?" before acting, and offers Undo for 8 seconds. Bulk marks are `manual: true`, so they teach the model nothing.

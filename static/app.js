@@ -414,6 +414,7 @@ function markAllBar(posts) {
   return b ? h('div', { class: 'fr-toolbar fr-markall-bar' }, b) : null;
 }
 function markAllButton(posts) {
+  if (!S.user.prefs.markAll) return null;   // off unless turned on in Settings
   const todo = posts.filter(p => !isRead(p));
   if (todo.length < 2) return null;
   return h('button', { class: 'fr-btn link fr-markall', onclick: () => {
@@ -909,6 +910,7 @@ function viewSettings() {
     h('p', { class: 'fr-sub' }, `The reader has learned from ${nread} post${nread === 1 ? '' : 's'} you opened and ${nr} vote${nr === 1 ? '' : 's'}.`,
       nr ? h('button', { class: 'fr-btn link', onclick: () => { if (confirm('Forget all your up/down votes?')) { for (const k of Object.keys(S.user.ratings)) patchUser(['ratings', k], null); model = train(); viewSettings(); } } }, ' Forget votes') : null),
     h('label', { class: 'fr-field' }, h('strong', {}, 'Posts per blog on Home '), per),
+    markAllSetting(),
     h('label', { class: 'fr-field' }, h('strong', {}, 'Check blogs every '), every, ' minutes'),
     h('h2', {}, 'Global filters'),
     h('p', { class: 'fr-sub' }, 'Filters for a single blog live on that blog’s page. These apply everywhere:'),
@@ -927,6 +929,21 @@ function viewSettings() {
     backend.settingsExtras ? backend.settingsExtras(h) : null,
     S.canQuit ? quitBox() : null,
   );
+}
+// "Mark all as read" is off by default: it pulls toward treating the reader
+// as an inbox to empty (see DESIGN.md). Turning it on asks first.
+const MARK_ALL_WARNING = 'Only turn this on if you’re sure it makes reading more enjoyable for you.\n\n' +
+  'mighty_feed is meant to feel like a menu of things you might enjoy, not a list of chores. ' +
+  'Read posts stay where they are, and nothing is counted. A “Mark all as read” button can quietly turn ' +
+  'reading back into clearing a backlog.\n\nTurn it on anyway?';
+function markAllSetting() {
+  const box = h('input', { type: 'checkbox', checked: S.user.prefs.markAll ? true : null });
+  box.addEventListener('change', () => {
+    if (box.checked && !confirm(MARK_ALL_WARNING)) { box.checked = false; return; }
+    patchUser(['prefs', 'markAll'], box.checked, { now: true });
+  });
+  return h('label', { class: 'fr-field' }, box, ' Show “Mark all as read” above lists ',
+    h('span', { class: 'fr-sub small' }, '(off by default)'));
 }
 // The computer version runs quietly in the background (no window): this stops it.
 function quitBox() {
