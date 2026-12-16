@@ -654,3 +654,5 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 /* "Mark all as read": quiet, on the right above a list. */
 .fr-markall-bar { justify-content: flex-end; margin-bottom: .6rem; }
 .fr-list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.fr-markall { font-size: .8rem; opacity: .6; }
+.fr-markall:hover, .fr-markall:focus-visible { opacity: 1; }

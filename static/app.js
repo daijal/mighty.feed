@@ -408,7 +408,9 @@ function markAllBar(posts) {
 function markAllButton(posts) {
   const todo = posts.filter(p => !isRead(p));
   if (todo.length < 2) return null;
-  return h('button', { class: 'fr-btn fr-markall', onclick: () => markAllRead(todo) }, `Mark all as read (${todo.length})`);
+  return h('button', { class: 'fr-btn link fr-markall', onclick: () => {
+    if (confirm(`Mark ${todo.length} post${todo.length === 1 ? '' : 's'} as read?`)) markAllRead(todo);
+  } }, 'Mark all as read');
 }
 function markAllRead(todo) {
   const before = todo.map(p => [p.id, S.user.reads[p.id] ?? null]);
