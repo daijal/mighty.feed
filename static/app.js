@@ -392,7 +392,6 @@ function readButton(p, onchange) {
 function progressNote(p) {
   const r = S.user.reads[p.id];
   if (r?.pos > 0.03 && r.pos < 0.9) return h('span', { class: 'fr-resume', title: 'You stopped here; it reopens at this point' }, 'Resume · ' + Math.round(r.pos * 100) + '%');
-  if ((r?.max || 0) >= 0.9) return h('span', { class: 'fr-done' }, 'Read');
   return null;
 }
 
@@ -414,11 +413,11 @@ function postItem(p, opts = {}) {
   const rerender = () => el.replaceWith(postItem(p, opts));
   const title = h('a', { class: 'fr-t', href: '#/post/' + p.id, onmouseenter: () => prefetch(p.id), onfocus: () => prefetch(p.id) }, p.title);
   const blogLine = showBlog ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null;
-  const rates = h('span', { class: 'fr-rates' }, readButton(p, rerender), saveButton(p, rerender), laterButton(p, rerender), h('i', { class: 'fr-vsep', 'aria-hidden': 'true' }), ...rateButtons(p, rerender));
+  const rates = h('span', { class: 'fr-rates' }, saveButton(p, rerender), laterButton(p, rerender), h('i', { class: 'fr-vsep', 'aria-hidden': 'true' }), ...rateButtons(p, rerender));
   const underImg = img && (variant === 'mini' || variant === 'row' || variant === 'lead');
   const meta = h('div', { class: 'fr-meta' },
     showBlog && variant !== 'lead' ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null,
-    h('span', {}, ago(p.date)), h('span', {}, minutes(p.words)), progressNote(p),
+    h('span', {}, ago(p.date)), h('span', {}, minutes(p.words)), readButton(p, rerender), progressNote(p),
     why ? h('span', { class: 'fr-why' }, why) : null,
     underImg ? null : rates);
   if (variant === 'compact') { el.append(title, meta); return el; }

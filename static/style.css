@@ -87,7 +87,6 @@ a.fr-blog-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .fr-meta-blog { display: inline-flex; align-items: center; gap: .35rem; color: var(--ink-2); font-weight: 600; text-decoration: none; }
 .fr-meta-blog:hover { text-decoration: underline; }
 .fr-resume { color: var(--accent); font-weight: 600; }
-.fr-done { color: var(--muted); }
 .fr-rates { margin-left: auto; display: inline-flex; gap: .1rem; }
 .fr-rate { border: 0; background: none; padding: .05rem .3rem; border-radius: 6px; color: var(--faint); font-size: 1rem; line-height: 1;
   opacity: 0; transition: opacity .15s, background .15s, color .15s; }
@@ -643,3 +642,6 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 .fr-rss { width: .62em; height: .62em; margin-left: .32em; align-self: center; flex: none; overflow: visible; }
 .fr-rss circle { fill: var(--accent); }
 .fr-rss path { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; }
+
+/* the read tick sits right after the reading time ("5 min ✓") */
+.fr-meta .fr-rate.read { margin-left: -.3rem; padding: .05rem .2rem; font-size: .95rem; }
