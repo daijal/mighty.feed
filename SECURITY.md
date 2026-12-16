@@ -1,6 +1,6 @@
 # Security
 
-MightyFeed shows content from blogs you don't control, so a way for a feed to run
+mighty_feed shows content from blogs you don't control, so a way for a feed to run
 code, read your data or reach other sites would be a real problem. Reports are welcome.
 
 **To report a problem privately**, use GitHub's
@@ -8,7 +8,7 @@ code, read your data or reach other sites would be a real problem. Reports are w
 for this repository. Please don't open a public issue for it.
 
 Only releases from <https://github.com/daijal/mighty_feed/releases> are official. The Android app's
-signing certificate fingerprint is listed in the [README](README.md#android).
+signing certificate fingerprint is listed in the [README](README.md#questions).
 
 ## What is defended
 

@@ -32,7 +32,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- "Share → MightyFeed": subscribe to the blog of a shared web address. -->
+            <!-- "Share → mighty_feed": subscribe to the blog of a shared web address. -->
             <intent-filter android:label="@string/share_label">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

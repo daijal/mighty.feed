@@ -18,7 +18,7 @@ import java.util.Locale;
 /**
  * The few things the web page can't do by itself inside the app:
  * open links in the phone's browser, save a file where the user chooses,
- * and receive web addresses shared to MightyFeed from other apps.
+ * and receive web addresses shared to mighty_feed from other apps.
  */
 @CapacitorPlugin(name = "MightyFeed")
 public class MightyFeedPlugin extends Plugin {
@@ -73,7 +73,7 @@ public class MightyFeedPlugin extends Plugin {
         }
     }
 
-    /** "Share → MightyFeed" from a browser or another app. */
+    /** "Share → mighty_feed" from a browser or another app. */
     @Override
     protected void handleOnNewIntent(Intent intent) {
         super.handleOnNewIntent(intent);

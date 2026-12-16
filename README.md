@@ -1,167 +1,175 @@
-# MightyFeed
+# mighty_feed
 
 [![Build](https://github.com/daijal/mighty_feed/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/daijal/mighty_feed/actions/workflows/build.yml)
 [![CodeQL](https://github.com/daijal/mighty_feed/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/daijal/mighty_feed/actions/workflows/codeql.yml)
 
-A small, local feed reader that tries to follow the six "laws" in dynomight's
-[*Feed readers have colossal screaming design issues*](https://dynomight.net/feed-readers/)
-(Dec 2026). It has no unread counts, no default firehose, and no ranking you
-didn't ask for.
+**A calm reader for the blogs you follow.** No unread counts, no endless stream, no account.
+Everything you read stays on your own phone or computer.
 
-- **One Python file** (`reader.py`). It uses only the standard library, with no `pip install`.
-- **Your data stays with you**: `state.json` (subscriptions, filters, ratings,
-  reading positions) plus one sanitised HTML file per post. It's plain JSON you can read,
-  back up or move.
-- **OPML import/export**, so you can leave whenever you like.
+![Today: one card per blog, its newest post large with a picture, older posts below](screenshots/1-today.png)
 
-![Today: one card per blog, newest post large with its picture, older posts below](screenshots/1-today.png)
+**Get it:** [Android](#android) · [Windows](#windows) · [Mac and Linux](#mac-and-linux) ·
+or [try the demo](https://claude.ai/artifact/S2qVYGrPxdLk6EihxsnBDg) in your browser first (invented sample blogs, nothing to install).
 
-**On Android:** there is an app. See [Android](#android) below.
+## What makes it different
 
-**Try it without installing:** [open the demo](https://claude.ai/artifact/S2qVYGrPxdLk6EihxsnBDg). It uses invented sample blogs and keeps your clicks in your own browser.
+Most feed readers turn blogs into an inbox: a growing pile with a number that nags you.
+mighty_feed follows the ideas in dynomight's post
+[*Feed readers have colossal screaming design issues*](https://dynomight.net/feed-readers/):
 
-## Install
+- **Nothing is counted.** No "247 unread". Posts you've read change colour; old ones quietly fade.
+- **Blogs, not a firehose.** *Today* shows each blog with its newest few posts, so a blog that posts ten
+  times a day can't bury one that posts once a month.
+- **You decide how much room each blog gets:** *Pin* it to the top, keep it *Normal*, make it
+  *Picky* (only what you'll probably like), or keep it as a *Bookmark* that never shows posts.
+- **Muse's Pick** is a short list of posts you probably shouldn't miss. It learns only from what you
+  read and from your ↑ / ↓ votes, and that happens on your own device.
+- **Your data is yours.** No account, no ads, no tracking. Your blogs export as a standard OPML file,
+  and everything else goes into one backup file.
+
+## Get mighty_feed
+
+All versions are free. Downloads come only from this project's
+**[Releases page](https://github.com/daijal/mighty_feed/releases)**.
 
 ### Android
 
-The app keeps everything on your phone and fetches the blogs itself. It has no account,
-no ads and no tracking. It asks only for internet access.
-
-1. On your phone, open **[Releases](https://github.com/daijal/mighty_feed/releases)** and download
-   the newest **`mighty_feed-….apk`**.
+1. On your phone, open the [Releases page](https://github.com/daijal/mighty_feed/releases) and tap
+   the newest **`mighty_feed-….apk`** to download it.
 2. Open the downloaded file. The first time, Android asks whether your browser may install apps:
    tap **Settings**, switch on **Allow from this source**, go back, and tap **Install**.
-3. Open MightyFeed. It starts with one blog (dynomight.net). To add a blog you're reading in your
-   browser, tap **Share → mighty_feed**.
+3. Open mighty_feed. It starts with one blog (dynomight.net) so you can look around.
 
-**Updates:** the app tells you when a new version is out (you can switch that off in Settings).
-Download and install it the same way; your data stays. To get updates automatically, you can add
-`https://github.com/daijal/mighty_feed` to [Obtainium](https://obtainium.imranr.dev/).
+**Adding blogs:** while reading a blog in your phone's browser, tap **Share → mighty_feed**.
+You can also paste a blog's address under **Subscriptions**.
 
-**Is my copy genuine?** Official copies come only from this repository's Releases page. Every
-release is signed with the same key, whose certificate fingerprint (SHA-256) is:
+The app asks only for internet access. It doesn't need Google Play.
+
+### Windows
+
+1. Download the newest **`mighty_feed-…-windows.exe`** from the
+   [Releases page](https://github.com/daijal/mighty_feed/releases) and put it wherever you like,
+   for example on your Desktop.
+2. Double-click it. Windows may show **"Windows protected your PC"**, because the program isn't
+   signed with a paid certificate: click **More info**, then **Run anyway**. Your browser may also
+   warn about an uncommon download; choose **Keep**.
+3. A small black window opens, then mighty_feed in your browser. Keep the black window open while
+   you read; closing it stops mighty_feed.
+
+### Mac and Linux
+
+This version needs Python 3.9 or newer, which is free. (It also works on Windows, if you prefer it.)
+
+1. Click the green **Code** button at the top of this page, then **Download ZIP**, and unzip it.
+2. Start it:
+   - **Mac:** double-click **`start-mac.command`**. The first time, macOS may refuse: right-click it,
+     choose **Open**, then **Open** again. If it offers to install developer tools, click **Install** and wait.
+   - **Linux:** run `python3 reader.py` in the unzipped folder.
+   - **Windows:** double-click **`start-windows.bat`**. If Python is missing, it opens the download page:
+     install Python, tick **"Add python.exe to PATH"**, then double-click again.
+3. Your browser opens mighty_feed. Keep the small black window open while you read.
+
+### Updating
+
+- **Android:** the app tells you when a new version is out (you can switch that off in Settings).
+  Download the new `.apk` and open it: Android installs it as an update and keeps all your data.
+  To get updates automatically, add `https://github.com/daijal/mighty_feed` to
+  [Obtainium](https://obtainium.imranr.dev/).
+- **Windows:** download the new `.exe` and use it instead of the old one. Close the old one first.
+- **Mac and Linux:** download the ZIP again and start the new copy. You can delete the old folder.
+
+Your blogs and reading history are never stored inside the program, so updating never loses them.
+
+## Using mighty_feed
+
+| Page | What it shows |
+|---|---|
+| **Today** | One card per blog, newest first, each with its latest few posts. Prefer a plain list? Settings → Home layout → *Titles only*. |
+| **Blogs** | All your blogs, grouped by how much you actually read them. Type to search. |
+| **Muse's Pick** | At most seven recent posts you probably shouldn't miss, no more than two per blog. Deliberately short. |
+| **Everything** | Every recent post in one list, for when you do want the firehose. Your filters still apply. |
+| **Saved** | Posts you starred (*Favourites*) or bookmarked (*Read later*). Saved posts are kept even if you unsubscribe from the blog. |
+| **Subscriptions** | Add blogs, set each blog's level on one screen, and import or export your list (OPML). |
+| **Settings** | Light or dark theme, accent colour, whether the Muse follows what you actually read or what you vote for, how often to check for new posts, backups. |
+
+**A blog's own page** (click its name) lists *all* its posts, including hidden ones with the reason
+they're hidden. That's also where you add filters ("hide posts with *Open Thread* in the title"),
+change the blog's level, or write your own note about it.
+
+**On each post:**
+
+- **Read ✓** marks it read or unread. Posts you read to the end are marked automatically.
+- **☆** saves it as a favourite.
+- **Bookmark** keeps it for later.
+- **↑ / ↓** tell the Muse "more like this" or "less like this". Vote down three posts from one blog
+  that share a phrase, and it offers to hide that phrase for you.
+
+**Summaries and pictures** come from the posts themselves, not from an AI.
+
+**Keyboard** (computer): `/` search · `g h` Today · `g b` Blogs · `g c` Muse's Pick · `g e` Everything ·
+`g f` Saved · `g s` Subscriptions · `Esc` back. In a post: `+` / `-` vote, `s` favourite, `l` read later,
+`m` read / unread, `o` open the original.
+
+## Your data and privacy
+
+- **On the phone,** everything stays inside the app. It isn't copied to Google's cloud backup, so
+  uninstalling the app deletes it. Make a backup file now and then: **Settings → Make a backup file**.
+- **On a computer,** your data is in a folder called **`MightyFeed`** in your home folder, as plain
+  files you can read, copy or move.
+- **Backups move between versions:** a backup file from the computer can be restored on the phone,
+  and the other way round (**Settings → Restore from a backup**).
+- **What blogs can see:** pictures and blog icons load straight from each blog, just as when you visit
+  it, so those blogs see your IP address.
+- **Nothing else leaves your device.** mighty_feed only fetches your blogs and, on Android, asks GitHub
+  once a day whether there's a new version (you can switch that off).
+
+## Questions
+
+**A blog shows no new posts.** Open the blog's page in mighty_feed: it says what went wrong. Some
+sites, such as the Red Hand Files, have switched off their feed. Then there's nothing to fetch, and
+you can only read them on their website. If you subscribed with a post's address, try the blog's
+home page instead.
+
+**Is my copy genuine?** Official copies come only from the
+[Releases page](https://github.com/daijal/mighty_feed/releases). Every Android release is signed with
+the same key, whose certificate fingerprint (SHA-256) is:
 
 ```
 BD:F9:6F:DB:7A:69:D7:46:43:E4:7A:27:28:B5:41:21:40:09:C3:56:EF:03:A6:2E:03:68:74:41:D3:DE:A4:9B
 ```
 
-Apps such as [AppVerifier](https://github.com/soupslurpr/AppVerifier) can check it. Android also
-refuses to install an update signed with a different key.
+Apps such as [AppVerifier](https://github.com/soupslurpr/AppVerifier) can check it. Android also refuses
+to install an update signed with a different key.
 
-**Your data on the phone** stays inside the app. It isn't copied to Google Drive. Uninstalling deletes it, so use
-**Settings → Make a backup file** now and then. A backup file from the computer version can be
-restored on the phone and the other way round (Settings → Restore from a backup).
+**Can I use the computer version from my phone?** It only listens to the computer it runs on, because
+it has no passwords. To read on a phone, run it on an always-on computer and reach it through something
+private such as [Tailscale](https://tailscale.com/) (`python3 reader.py --host 0.0.0.0`). Don't expose it
+to the open internet. Or simply use the Android app.
 
-### Windows (no Python needed)
+**Found a bug or have an idea?** [Open an issue](https://github.com/daijal/mighty_feed/issues).
+For security problems, please follow [SECURITY.md](SECURITY.md) instead.
 
-1. Open **[Releases](https://github.com/daijal/mighty_feed/releases)** and download the newest
-   **`mighty_feed-…-windows.exe`**. Put it wherever you like, e.g. your Desktop.
-2. Double-click it. Because the program isn't signed with a paid certificate, Windows may show
-   **"Windows protected your PC"**: click **More info**, then **Run anyway**. Your browser may also
-   warn about an uncommon download; choose **Keep**.
-3. A small black window opens, and then MightyFeed in your browser. Keep that window open while you read;
-   closing it stops MightyFeed.
-
-Your data is kept in the `MightyFeed` folder in your home folder, the same as the version below. To
-update, download the new `.exe` and use it instead of the old one.
-
-### Computer (Windows, Mac, Linux, with Python)
-
-MightyFeed runs on your own computer and opens in your browser. It needs Python 3.9 or newer (free).
-
-1. **Download:** click the green **Code** button above, then **Download ZIP**, and unzip it.
-2. **Start:**
-   - **Windows:** double-click **`start-windows.bat`**. If Python is missing, it opens the download
-     page: install it, tick **"Add python.exe to PATH"**, then double-click again.
-   - **Mac:** double-click **`start-mac.command`**. The first time, macOS may refuse: right-click it,
-     choose **Open**, then **Open** again. If it asks to install developer tools, click Install and wait.
-   - **Linux / command line:** `python3 reader.py`
-3. Your browser opens **http://127.0.0.1:8765**. Keep the small black window open while you read;
-   closing it stops MightyFeed.
-
-It starts with one blog (dynomight.net). Add more under **Subscriptions**, or import an OPML file
-from another reader.
-
-**Your data** (blogs, votes, stars, reading positions) lives in a folder called **`MightyFeed`** in your
-home folder, as plain JSON, so you can read it, back it up or move it. **Settings → Make a backup file**
-puts everything in one file, which the Android app can restore too. (Older copies that already have a
-`data` folder next to `reader.py` keep using that.)
-
-**Updating:** download the ZIP again and start the new copy. Your data isn't in the program folder, so
-nothing is lost. You can delete the old folder.
-
-**On your phone:** MightyFeed has no logins, so it only listens to the computer it runs on. To read on a
-phone, run it on an always-on computer and reach it through something private like
-[Tailscale](https://tailscale.com/) (`python3 reader.py --host 0.0.0.0`). Don't expose it to the open internet.
-
-Options: `--port 8765`, `--data <folder>`, `--host 127.0.0.1`, `--no-browser`, `--no-refresh`, `--no-seed`.
-How releases are made: [RELEASING.md](RELEASING.md). Security problems: [SECURITY.md](SECURITY.md).
-For programmers: see [For developers](#for-developers) below.
-
-## What's where
-
-| View | What it is |
-|---|---|
-| **Today** | A card per blog, sorted by its latest *visible* post. The newest post shows large, with a short summary and cover image, and the next two sit underneath. Viewed posts change colour; old posts fade; nothing is counted. Prefer bare titles? Settings → Home layout → *Titles only*. |
-| **Blogs** | Search as you type (`/`). Blogs are grouped by how much you actually read them, alphabetical within each group. A group only changes after a week of consistently different reading. |
-| **Muse’s Pick** ("Chef's choice" in DESIGN.md) | At most 7 recent posts the reader thinks you shouldn't miss, no more than 2 per blog. Deliberately incomplete. |
-| **Saved** | Posts you starred ☆, most recently saved first. Saved posts are never deleted, even if you unsubscribe from the blog. *Export as Markdown* gives you a plain list of titles, links and summaries. |
-| **Everything** | The flat firehose (title, summary, thumbnail, blog), for people who want it. Your filters still apply. |
-| **A blog's page** | *All* its posts, including hidden ones, each with the reason it's hidden. Add or remove filters here and the list updates instantly. |
-| **Subscriptions** | Add a blog by its normal web address, set every blog's level on one screen, import/export OPML. |
-| **Settings** | Theme (dark, light, or match your device), accent colour, the "engagement slider", posts per blog, refresh interval, global filters, backup and restore. |
-
-**Buttons on each post:** tick (mark as read / unread), star (favourite), bookmark (read later), and the ^ / ⌄ arrows, which tell
-the reader "more like this" / "less like this". After you vote
-down three posts from one blog that share a phrase, it offers to hide that phrase for you.
-
-**What each blog is about:** shown on Home and in Blogs, best source first: your own note (add or
-edit it on the blog's page, or bring it in from an OPML file's `description`), then how the site
-describes itself on its home page, then the feed's tagline. Categories from an OPML file
-(`category="a,b"`) show as small tags in Blogs.
-
-**Importing a list (OPML):** after you pick the file, Subscriptions shows the progress, then which
-blogs couldn't be added and why.
-
-**Summaries** are taken from the post itself, not written by an AI. If the feed has a subtitle or
-description (Substack posts' subtitles arrive this way), that's used. Otherwise it's the post's first real
-paragraph, cut at a sentence. Cover images come from the feed's media/enclosure tags,
-or else the first real image in the post. Blogs show their own icon if the feed has one,
-otherwise a coloured initial.
-
-**Privacy note:** thumbnails and blog icons load straight from each blog's server, just as
-opening the post would. Your browser sends no referrer, but those servers do see your IP address.
-
-**Subscription levels:** Pin (keep at top until finished) · Normal (show; fades;
-quietly skips likely-unwanted posts only if you've stopped reading the blog) ·
-Picky (only what you'll probably like) · Bookmark (never shows posts; stays in your list).
-
-**Subscribing the easy way:** on the Subscriptions page, drag the *+ MightyFeed*
-button to your bookmarks bar, then click it on any blog. If you install the app
-as a PWA on a phone that can reach the server, it also registers as a share target.
-That part is untested (see DESIGN.md).
-
-**Keys:** `/` search · `g h`/`g b`/`g c`/`g e`/`g s` switch views · `Esc` back ·
-in a post: `+` vote up, `-` vote down, `s` favourite, `l` read later, `m` read / unread, `o` open original. `g f` opens Saved.
-
-See [DESIGN.md](DESIGN.md) for why each choice was made and what's still open.
-
-## Screenshots
+## More pictures
 
 | | |
 |---|---|
 | ![Light theme](screenshots/2-today-light.png) | ![Reading a post](screenshots/3-reader.png) |
 | ![Blogs, grouped by how much you read them](screenshots/4-blogs.png) | ![Saved: favourites and read later](screenshots/5-saved.png) |
-| ![A blog's page with its filters](screenshots/6-blog-page.png) | ![On a phone](screenshots/7-phone.png) |
+| ![A blog's page, with its level and filters](screenshots/6-blog-page.png) | ![On a phone](screenshots/7-phone.png) |
 
 ## For developers
 
-**Layout.** `reader.py` is the whole computer version (standard library only). `static/` is the one UI,
-shared by everything. `android-app/` wraps it with [Capacitor](https://capacitorjs.com/):
-`src/engine.js` ports the feed parsing and sanitising from `reader.py`, and `src/device.js`
-answers the same `/api/*` requests on the phone (IndexedDB + native HTTP). `app.js` talks to
-whichever is present through one `backend` object. `demo/` builds the browser-only demo.
-Design reasoning: [DESIGN.md](DESIGN.md); plan and status: [BUILD_PLAN.md](BUILD_PLAN.md).
+**Layout.** `reader.py` is the whole computer version: one Python file, standard library only, no
+`pip install`. `static/` is the one UI, shared by everything. `android-app/` wraps it with
+[Capacitor](https://capacitorjs.com/): `src/engine.js` ports the feed parsing and sanitising from
+`reader.py`, and `src/device.js` answers the same `/api/*` requests on the phone (IndexedDB and native
+HTTP). `app.js` talks to whichever is present through one `backend` object. `demo/` builds the
+browser-only demo and retakes these screenshots (`node demo/screenshots.js`).
+Why things are the way they are: [DESIGN.md](DESIGN.md). Plan and status: [BUILD_PLAN.md](BUILD_PLAN.md).
+Making a release: [RELEASING.md](RELEASING.md).
+
+**Command-line options** (computer version): `--port 8765`, `--data <folder>`, `--host 127.0.0.1`,
+`--no-browser`, `--no-refresh`, `--no-seed`.
 
 **What runs on every change** ([Build](.github/workflows/build.yml), [CodeQL](.github/workflows/codeql.yml)).
 Each check can also be run locally:
@@ -182,11 +190,11 @@ Feed content is untrusted: anything that parses or shows it should come with a h
 
 ## Accessibility
 
-Keyboard-usable throughout, with a "Skip to content" link, labelled buttons that announce
-whether they're on, larger tap areas on touch screens, and a light theme. Checked with
-axe-core in both themes; not yet tested with a real screen reader. Reports welcome.
+Usable with the keyboard throughout, with a "Skip to content" link, labelled buttons that announce
+whether they're on, larger tap areas on touch screens, and a light theme. Checked with axe-core in
+both themes, but not yet with a real screen reader. Reports are welcome.
 
 ## Licence
 
-MightyFeed is free software under the [MIT License](LICENSE). You may use, copy, change
-and share it, including in other projects, as long as you keep the copyright and licence notice.
+mighty_feed is free software under the [MIT License](LICENSE). You may use, copy, change and share it,
+including in other projects, as long as you keep the copyright and licence notice.

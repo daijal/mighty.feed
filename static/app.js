@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// MightyFeed — client. See DESIGN.md for the reasoning behind each choice.
+// mighty_feed — client. See DESIGN.md for the reasoning behind each choice.
 // No build step, no dependencies. All state comes from the local server.
 
 const DAY = 86400e3;
@@ -603,7 +603,7 @@ function viewSaved(params) {
       class: later === k ? 'on' : '', 'aria-pressed': String(later === k),
       onclick: () => { location.hash = k ? '#/saved?tab=later' : '#/saved'; } }, `${label} · ${n}`)));
   const exportMd = () => {
-    const lines = [later ? '# Read later' : '# Saved posts', '', `Exported from MightyFeed on ${new Date().toISOString().slice(0, 10)}.`, ''];
+    const lines = [later ? '# Read later' : '# Saved posts', '', `Exported from mighty_feed on ${new Date().toISOString().slice(0, 10)}.`, ''];
     for (const p of posts) {
       lines.push(`- [${p.title.replace(/[[\]]/g, '')}](${p.link || ''}) — ${feedTitle(p.feed, p.id)}, ${new Date(p.date * 1000).toISOString().slice(0, 10)}`);
       if (p.summary) lines.push(`  ${p.summary}`);
@@ -771,7 +771,7 @@ function viewSubs(params) {
     pageHead('Subscriptions'),
     backend.device
       ? h('div', { class: 'fr-banner' }, 'Easiest way: while reading a blog in your browser, tap ', h('strong', {}, 'Share'), ', then ', h('strong', {}, 'mighty_feed'), '. It subscribes to that blog, no feed addresses needed.')
-      : h('div', { class: 'fr-banner' }, 'Easiest way: drag ', h('a', { href: bm, class: 'fr-btn', onclick: e => { e.preventDefault(); toast('Drag this button to your bookmarks bar, then click it while you’re on any blog.'); } }, '+ MightyFeed'),
+      : h('div', { class: 'fr-banner' }, 'Easiest way: drag ', h('a', { href: bm, class: 'fr-btn', onclick: e => { e.preventDefault(); toast('Drag this button to your bookmarks bar, then click it while you’re on any blog.'); } }, '+ mighty_feed'),
         ' to your bookmarks bar. Then, on any blog, click it to subscribe — no feed addresses needed.'),
     h('form', { class: 'fr-form', onsubmit: e => { e.preventDefault(); doAdd(input.value.trim()); } },
       input, h('button', { class: 'fr-btn primary' }, 'Subscribe'), status),
@@ -867,8 +867,8 @@ function backupBox() {
   const file = h('input', { type: 'file', accept: backend.device ? null : '.json,application/json', 'aria-label': 'Backup file', onchange: async () => {
     const f = file.files[0]; if (!f) return;
     let data;
-    try { data = JSON.parse(await f.text()); } catch { toast('That file isn’t a MightyFeed backup.'); file.value = ''; return; }
-    if (data?.format !== 'mightyfeed-backup') { toast('That file isn’t a MightyFeed backup.'); file.value = ''; return; }
+    try { data = JSON.parse(await f.text()); } catch { toast('That file isn’t a mighty_feed backup.'); file.value = ''; return; }
+    if (data?.format !== 'mightyfeed-backup') { toast('That file isn’t a mighty_feed backup.'); file.value = ''; return; }
     const n = Object.keys(data.state?.feeds || {}).length;
     if (!confirm(`Replace everything here with this backup from ${String(data.exported || '').slice(0, 10) || 'an unknown date'} (${n} blog${n === 1 ? '' : 's'})? What is here now will be lost.`)) { file.value = ''; return; }
     status.textContent = 'Restoring…';
@@ -1163,4 +1163,4 @@ addEventListener('mf-updated', async () => {
   if (!busy && scrollY < 80 && !location.hash.startsWith('#/post/') && !location.hash.startsWith('#/subs')) route();
 });
 
-load().then(route).catch(e => fill(main, h('p', { class: 'fr-err' }, 'Could not reach the MightyFeed server: ' + e.message)));
+load().then(route).catch(e => fill(main, h('p', { class: 'fr-err' }, 'Could not reach mighty_feed (is its black window still open?): ' + e.message)));

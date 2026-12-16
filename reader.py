@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 """
-MightyFeed: a small, local feed reader built around the design "laws" in
+mighty_feed: a small, local feed reader built around the design "laws" in
 dynomight's "Feed readers have colossal screaming design issues"
 (https://dynomight.net/feed-readers/, Dec 2026).
 
@@ -38,7 +38,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 HERE = os.path.dirname(os.path.abspath(__file__))
 FROZEN = getattr(sys, "frozen", False)  # running as mighty_feed.exe (PyInstaller)
 STATIC = os.path.join(getattr(sys, "_MEIPASS", HERE), "static")
-UA = "MightyFeed/0.1 (self-hosted feed reader)"
+UA = "mighty_feed/1.0 (self-hosted feed reader; +https://github.com/daijal/mighty_feed)"
 MAX_BYTES = 15 * 1024 * 1024
 KEEP_PER_FEED = 300
 LEVELS = ("pin", "normal", "picky", "bookmark")
@@ -838,15 +838,15 @@ class Store:
                 pass  # no stored text for this post: back it up without
         return {"format": "mightyfeed-backup", "version": 1,
                 "exported": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                "app": "MightyFeed (computer)", "state": state, "content": content}
+                "app": "mighty_feed (computer)", "state": state, "content": content}
 
     def restore(self, data):
         """Replace everything with a backup. The file may come from anywhere, so it is
         checked and every stored post is sanitised again."""
         if not isinstance(data, dict) or data.get("format") != "mightyfeed-backup":
-            raise ValueError("that file isn't a MightyFeed backup")
+            raise ValueError("that file isn't a mighty_feed backup")
         if int(data.get("version") or 0) > 1:
-            raise ValueError("this backup comes from a newer MightyFeed; update this copy first")
+            raise ValueError("this backup comes from a newer mighty_feed; update this copy first")
         st = data.get("state")
         if not isinstance(st, dict) or not all(isinstance(st.get(k), dict) for k in ("feeds", "posts", "user")):
             raise ValueError("the backup is incomplete")
@@ -984,7 +984,7 @@ def refresher():
 # --------------------------------------------------------------------------
 
 def to_opml():
-    out = ['<?xml version="1.0" encoding="UTF-8"?>', '<opml version="2.0"><head><title>MightyFeed subscriptions</title></head><body>']
+    out = ['<?xml version="1.0" encoding="UTF-8"?>', '<opml version="2.0"><head><title>mighty_feed subscriptions</title></head><body>']
     with STORE.lock:
         for f in sorted(STORE.d["feeds"].values(), key=lambda f: f["title"].lower()):
             about = f.get("note") or f.get("siteDescription") or f.get("subtitle") or ""
@@ -1084,7 +1084,7 @@ def apply_patch(user, ops):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "MightyFeed"
+    server_version = "mighty_feed"
     allowed_hosts = set()
 
     def log_message(self, fmt, *args):
@@ -1219,7 +1219,7 @@ def default_data_dir():
 
 def main():
     global STORE
-    ap = argparse.ArgumentParser(description="MightyFeed: a local feed reader")
+    ap = argparse.ArgumentParser(description="mighty_feed: a local feed reader")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--host", default="127.0.0.1", help="interface to listen on (default: only this computer)")
     ap.add_argument("--data", default=default_data_dir(), help="where subscriptions and reading state live "
@@ -1233,8 +1233,8 @@ def main():
     try:
         srv = ThreadingHTTPServer((a.host, a.port), Handler)
     except OSError:
-        # Most likely MightyFeed is already running: just show it.
-        print(f"Port {a.port} is busy; MightyFeed is probably already running. Opening {url}")
+        # Most likely mighty_feed is already running: just show it.
+        print(f"Port {a.port} is busy; mighty_feed is probably already running. Opening {url}")
         if not a.no_browser:
             webbrowser.open(url)
         return
@@ -1250,8 +1250,8 @@ def main():
     Handler.allowed_hosts = {f"127.0.0.1:{a.port}", f"localhost:{a.port}", f"{a.host}:{a.port}".lower()}
     if not a.no_refresh:
         threading.Thread(target=refresher, daemon=True).start()
-    print(f"MightyFeed on {url}  (data: {a.data})")
-    print("Keep this window open while you read. Close it (or press Ctrl+C) to stop MightyFeed.")
+    print(f"mighty_feed on {url}  (data: {a.data})")
+    print("Keep this window open while you read. Close it (or press Ctrl+C) to stop mighty_feed.")
     if not a.no_browser:
         threading.Timer(0.8, webbrowser.open, args=(url,)).start()
     try:

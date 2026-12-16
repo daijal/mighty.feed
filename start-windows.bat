@@ -1,6 +1,6 @@
 @echo off
-rem MightyFeed for Windows: double-click this file to start.
-title MightyFeed
+rem mighty_feed for Windows: double-click this file to start.
+title mighty_feed
 cd /d "%~dp0"
 where py >nul 2>nul
 if errorlevel 1 goto trypython
@@ -18,7 +18,7 @@ python reader.py
 goto end
 :nopython
 echo.
-echo MightyFeed needs Python, which is free.
+echo mighty_feed needs Python, which is free.
 echo Your browser will open the download page. Install it, tick "Add python.exe to PATH",
 echo then double-click start-windows.bat again.
 start "" https://www.python.org/downloads/
