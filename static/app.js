@@ -644,7 +644,7 @@ function viewAll() {
 // built and removed right here, and the list updates instantly.
 function viewFeed(fid) {
   setNav('');
-  const f = S.feeds[fid];
+  const f = Object.hasOwn(S.feeds, fid) ? S.feeds[fid] : null;
   if (!f) { fill(main, h('p', { class: 'fr-empty' }, 'That blog is not in your subscriptions.')); return; }
   const listEl = h('div', { class: 'fr-card fr-list' });
   const rulesEl = h('div');
@@ -941,7 +941,7 @@ addEventListener('scroll', () => {
 
 async function viewPost(pid) {
   setNav('');
-  const p = S.posts[pid];
+  const p = Object.hasOwn(S.posts, pid) ? S.posts[pid] : null;
   if (!p) { fill(main, h('p', { class: 'fr-empty' }, 'That post is no longer stored.')); return; }
   const prev = S.user.reads[pid] || {};
   patchUser(['reads', pid], { ...prev, opened: prev.opened || Date.now(), last: Date.now(), max: prev.max || 0, pos: prev.pos || 0 });
@@ -1118,7 +1118,10 @@ function route() {
   pop.hidden = true;
   const [path, query] = (location.hash.slice(1) || '/home').split('?');
   const params = new URLSearchParams(query || '');
-  const [, view, arg] = path.split('/');
+  const [, view, rawArg] = path.split('/');
+  // Post and blog IDs are short hex codes. Anything else in the address is
+  // ignored, so a crafted link can't name JavaScript's built-in properties.
+  const arg = /^[0-9a-f]{1,64}$/.test(rawArg || '') ? rawArg : '';
   if (path !== lastRoute && !path.startsWith('/post/')) scrollTo(0, 0);
   lastRoute = path;
   switch (view) {
