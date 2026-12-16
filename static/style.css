@@ -656,3 +656,5 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 .fr-list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .fr-markall { font-size: .8rem; opacity: .6; }
 .fr-markall:hover, .fr-markall:focus-visible { opacity: 1; }
+.fr-sort { justify-content: flex-end; margin: .4rem 0; font-size: .85rem; }
+.fr-sort select { font: inherit; }

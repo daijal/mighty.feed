@@ -747,6 +747,36 @@ function noteBox(fid) {
   return box;
 }
 
+// ---------- sorting the subscription list ----------
+const SUB_SORTS = { az: 'A–Z', added: 'Recently added', first: 'First added', latest: 'Latest post', level: 'Level', taste: 'Your taste' };
+const byName = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
+const latestDate = f => (byFeed.get(f.id) || [])[0]?.date || 0;
+// How much you seem to like a blog: the average predicted score (from your
+// ↑/↓ votes and what you read, weighed by the slider in Settings) of its
+// latest 20 posts. null when there is nothing to go on yet.
+function blogTaste(f) {
+  const ss = (byFeed.get(f.id) || []).slice(0, 20).map(score).filter(Boolean);
+  return ss.length ? ss.reduce((t, x) => t + x.p, 0) / ss.length : null;
+}
+function sortSubs(feeds, how) {
+  const order = { pin: 0, normal: 1, picky: 2, bookmark: 3 };
+  const cmp = {
+    az: byName,
+    added: (a, b) => (b.added || 0) - (a.added || 0) || byName(a, b),
+    first: (a, b) => (a.added || 0) - (b.added || 0) || byName(a, b),
+    latest: (a, b) => latestDate(b) - latestDate(a) || byName(a, b),
+    level: (a, b) => (order[levelOf(a.id)] ?? 1) - (order[levelOf(b.id)] ?? 1) || byName(a, b),
+  }[how];
+  if (cmp) return feeds.sort(cmp);
+  // Your taste: best first; blogs with nothing to go on yet go last, A–Z.
+  const t = new Map(feeds.map(f => [f.id, blogTaste(f)]));
+  return feeds.sort((a, b) => {
+    const x = t.get(a.id), y = t.get(b.id);
+    if (x == null || y == null) return (x == null) - (y == null) || byName(a, b);
+    return y - x || byName(a, b);
+  });
+}
+
 const LEVEL_NAMES = { pin: 'Pin', normal: 'Normal', picky: 'Picky', bookmark: 'Bookmark' };
 const LEVEL_HELP = {
   pin: 'Show everything, and keep the blog at the top of Home until you’ve finished its recent posts.',
@@ -786,7 +816,10 @@ function viewSubs(params) {
     } catch (e) { status.textContent = ''; toast('Couldn’t subscribe: ' + e.message); }
   };
   const bm = `javascript:location.href='${location.origin}/add?url='+encodeURIComponent(location.href)`;
-  const feeds = Object.values(S.feeds).sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
+  const sortBy = SUB_SORTS[S.user.prefs.subsSort] ? S.user.prefs.subsSort : 'az';
+  const feeds = sortSubs(Object.values(S.feeds), sortBy);
+  const sortPick = h('select', { 'aria-label': 'Sort blogs', onchange: e => { patchUser(['prefs', 'subsSort'], e.target.value); viewSubs(); } },
+    Object.entries(SUB_SORTS).map(([k, v]) => h('option', { value: k, selected: k === sortBy ? '' : null }, v)));
   // Android's file picker filters by file type, and OPML files rarely have one it knows: allow any file there.
   const file = h('input', { type: 'file', accept: backend.device ? null : '.opml,.xml,text/xml', 'aria-label': 'OPML file', onchange: async () => {
     if (!file.files[0]) return;
@@ -811,6 +844,7 @@ function viewSubs(params) {
     h('p', { class: 'fr-sub' }, 'Paste the blog’s normal web address; the reader finds the feed itself.'),
     h('h2', {}, 'How much of each blog to show'),
     h('dl', { class: 'fr-levels fr-card' }, Object.entries(LEVEL_NAMES).flatMap(([k, v]) => [h('dt', {}, v), h('dd', {}, LEVEL_HELP[k])])),
+    feeds.length > 1 ? h('div', { class: 'fr-list-head fr-sort' }, h('label', {}, 'Sort: ', sortPick)) : null,
     feeds.length ? h('div', { class: 'fr-card fr-list' }, feeds.map(f => h('div', { class: 'fr-subrow' },
       avatar(f.id, 'sm'),
       h('a', { class: 'fr-grow', href: '#/feed/' + f.id }, f.title, f.lastError ? h('span', { class: 'fr-err', title: f.lastError }, feedOff(f) ? ' · feed switched off' : ' · fetch failing') : null),
