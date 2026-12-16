@@ -3,7 +3,7 @@
 #   Code checks ......... ruff (Python) and ESLint (JavaScript): mistakes and risky code
 #   Tests ............... computer version (unittest) and the app's engine (in Chrome)
 #   Security checks ..... known-vulnerable dependencies, workflow safety, Python security lint
-#   Android app ......... builds the .apk (test copy, or signed on a version tag)
+#   Android app ......... Android Lint, then builds the .apk (test copy, or signed on a version tag)
 #   Windows program ..... builds MightyFeed.exe and checks that it starts
 #   Publish release ..... only on a version tag (v1.2.3): both files as one *pre-release*
 #
@@ -132,6 +132,21 @@ jobs:
           node build-www.mjs
           npx cap sync android
 
+      - name: Android Lint (Google's checker for the Android parts)
+        working-directory: android-app/android
+        run: ./gradlew --no-daemon :app:lintDebug
+      - name: Lint results
+        if: ${{ !cancelled() }}
+        run: python3 .github/lint-summary.py android-app/android/app/build/reports/lint.xml
+      - name: Offer the full Lint report for download
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-lint-report
+          path: android-app/android/app/build/reports/lint.html
+          retention-days: 14
+          if-no-files-found: ignore
+
       - name: Check the tag matches the version in package.json
         if: startsWith(github.ref, 'refs/tags/v')
         working-directory: android-app
@@ -217,7 +232,7 @@ jobs:
         run: |
           ./dist/MightyFeed.exe --no-browser --no-seed --no-refresh --port 8765 --data "$RUNNER_TEMP/mf" &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8765/ -o page.html && break; sleep 1; done
-          grep -q "mighty.feed" page.html
+          grep -q "mighty_feed" page.html
           curl -sf http://127.0.0.1:8765/app.js -o /dev/null
           curl -sf http://127.0.0.1:8765/api/state -o /dev/null
           taskkill //IM MightyFeed.exe //F || true

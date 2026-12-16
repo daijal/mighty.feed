@@ -4,10 +4,10 @@ MightyFeed shows content from blogs you don't control, so a way for a feed to ru
 code, read your data or reach other sites would be a real problem. Reports are welcome.
 
 **To report a problem privately**, use GitHub's
-[private vulnerability reporting](https://github.com/daijal/mighty.feed/security/advisories/new)
+[private vulnerability reporting](https://github.com/daijal/mighty_feed/security/advisories/new)
 for this repository. Please don't open a public issue for it.
 
-Only releases from <https://github.com/daijal/mighty.feed/releases> are official. The Android app's
+Only releases from <https://github.com/daijal/mighty_feed/releases> are official. The Android app's
 signing certificate fingerprint is listed in the [README](README.md#android).
 
 ## What is defended
@@ -23,5 +23,5 @@ signing certificate fingerprint is listed in the [README](README.md#android).
 ## Checked automatically
 
 Every change runs tests with hostile feed content, dependency audits (npm audit, pip-audit),
-Python and workflow security linters (bandit, zizmor) and GitHub's CodeQL scan. See
+Python and workflow security linters (bandit, zizmor), Android Lint and GitHub's CodeQL scan. See
 [For developers](README.md#for-developers) for the list and how to run each one.

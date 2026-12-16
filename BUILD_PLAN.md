@@ -26,7 +26,7 @@ Stage 1 is built, on the branch `claude/android-app` (pull request):
 
 ## Where things stand
 
-- Repo: `github.com/daijal/mighty.feed` (public, MIT licence, copyright "daijal").
+- Repo: `github.com/daijal/mighty_feed` (public, MIT licence, copyright "daijal").
 - Computer version: `reader.py` (Python 3.9+, standard library only) serves `static/` (vanilla JS,
   no build step) on 127.0.0.1:8765. Data in `~/MightyFeed` (or a legacy `data/` folder next to
   `reader.py`). Double-click starters: `start-windows.bat`, `start-mac.command`.
@@ -91,7 +91,7 @@ Stage 1 is built, on the branch `claude/android-app` (pull request):
    (checks GitHub's latest release; can be turned off). Mention Obtainium in README.
 8. **Docs:** README install section for Android (allow installing from the browser, how to
    verify the fingerprint); `SECURITY.md` pointing to GitHub's private vulnerability reporting
-   (no personal email); note that only `github.com/daijal/mighty.feed` releases are official.
+   (no personal email); note that only `github.com/daijal/mighty_feed` releases are official.
 9. **Dependencies:** as few as possible, exact versions, lockfile committed, Dependabot alerts on.
 
 Testing: the session can test the UI and data layer in Playwright with a phone viewport and a

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Android Lint settings for MightyFeed. -->
+<lint>
+    <issue id="UnusedResources">
+        <!-- Written by "npx cap sync" on every build and read by name at run time
+             (for Cordova compatibility), so Lint can't see that it is used. -->
+        <ignore path="src/main/res/xml/config.xml" />
+    </issue>
+</lint>

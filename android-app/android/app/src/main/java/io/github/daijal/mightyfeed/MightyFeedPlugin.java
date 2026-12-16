@@ -13,6 +13,7 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 
 /**
  * The few things the web page can't do by itself inside the app:
@@ -27,7 +28,7 @@ public class MightyFeedPlugin extends Plugin {
     public void openExternal(PluginCall call) {
         String url = call.getString("url", "");
         Uri uri = Uri.parse(url);
-        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
         if (!scheme.equals("http") && !scheme.equals("https") && !scheme.equals("mailto")) {
             call.reject("Only web and mail links can be opened.");
             return;

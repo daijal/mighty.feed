@@ -49,6 +49,20 @@ android {
             if (keystorePath) signingConfig signingConfigs.release
         }
     }
+    lint {
+        // Android Lint: Google's checker for the Android-specific parts (the app's
+        // settings file, layouts, icons, old-phone support). Errors stop the build;
+        // warnings are listed in the run's summary on GitHub.
+        abortOnError = true
+        checkDependencies = false
+        xmlReport = true
+        xmlOutput = file("build/reports/lint.xml")
+        htmlReport = true
+        htmlOutput = file("build/reports/lint.html")
+        // "A newer version exists" notices need the internet and are not mistakes:
+        // updates are done on purpose (see RELEASING.md), not on every build.
+        disable += ['GradleDependency', 'NewerVersionAvailable', 'AndroidGradlePluginVersion']
+    }
     dependenciesInfo {
         // Leave out Google's encrypted dependency blob (F-Droid and reproducibility checkers prefer that).
         includeInApk = false
