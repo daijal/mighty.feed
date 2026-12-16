@@ -399,6 +399,31 @@ function readButton(p, onchange) {
     'aria-label': 'Read', 'aria-pressed': String(on),
     onclick: (ev) => { ev.preventDefault(); toggleRead(p); onchange?.(); } }, checkIcon());
 }
+// "Mark all as read" for a list, with a few seconds to undo. Bulk marks are
+// remembered as manual, so they say nothing to the Muse about your taste.
+function markAllBar(posts) {
+  const b = markAllButton(posts);
+  return b ? h('div', { class: 'fr-toolbar fr-markall-bar' }, b) : null;
+}
+function markAllButton(posts) {
+  const todo = posts.filter(p => !isRead(p));
+  if (todo.length < 2) return null;
+  return h('button', { class: 'fr-btn fr-markall', onclick: () => markAllRead(todo) }, `Mark all as read (${todo.length})`);
+}
+function markAllRead(todo) {
+  const before = todo.map(p => [p.id, S.user.reads[p.id] ?? null]);
+  const now = Date.now();
+  for (const p of todo) {
+    const prev = S.user.reads[p.id];
+    patchUser(['reads', p.id], { ...(prev || {}), opened: prev?.opened || now, last: now, max: 1, pos: 0, manual: true });
+  }
+  model = train();
+  route();
+  toast(`Marked ${todo.length} posts as read.`, [['Undo', () => {
+    for (const [pid, prev] of before) patchUser(['reads', pid], prev, { now: true });
+    model = train();
+  }]], 8000);
+}
 function progressNote(p) {
   const r = S.user.reads[p.id];
   if (r?.pos > 0.03 && r.pos < 0.9) return h('span', { class: 'fr-resume', title: 'You stopped here; it reopens at this point' }, 'Resume · ' + Math.round(r.pos * 100) + '%');
@@ -511,7 +536,7 @@ function viewHome() {
       h('h1', {}, 'From your blogs'),
       h('p', { class: 'fr-sub fr-slogan' }, slogan(),
         checked ? h('span', { class: 'fr-checked' }, ` Last updated ${ago(checked)}`) : null)),
-    rows.length ? '' : emptyState(),
+    rows.length ? markAllBar(rows.flatMap(r => r.vis)) : emptyState(),
     ...rows.map(({ fid, vis, pinnedTop }) => {
       const f = S.feeds[fid];
       return h('section', { class: 'fr-card fr-blog' + (cards ? '' : ' slim') },
@@ -592,6 +617,7 @@ function viewChef() {
   for (const x of cands) { if ((perFeed[x.p.feed] = (perFeed[x.p.feed] || 0) + 1) <= 2) picks.push(x); if (picks.length >= 7) break; }
   fill(main, 
     pageHead('Muse’s Pick', 'A few recent posts you probably shouldn’t miss. Not everything, on purpose.'),
+    markAllBar(picks.map(x => x.p)),
     trained < 5 ? h('div', { class: 'fr-banner' }, 'The Muse doesn’t know you yet. Read a few posts, or vote with the ↑ / ↓ arrows next to titles, and suggestions will show up here.') : null,
     picks.length ? h('div', { class: 'fr-grid' }, picks.map(({ p }) => h('div', { class: 'fr-card' }, postItem(p, { variant: 'lead', showBlog: true }))))
       : trained >= 5 ? h('p', { class: 'fr-empty' }, 'Nothing stands out right now. That’s fine.') : null,
@@ -622,7 +648,7 @@ function viewSaved(params) {
   fill(main,
     pageHead('Saved', later ? 'Posts you put aside with the bookmark. They stay here until you remove the bookmark.'
       : 'Posts you starred. They stay here, and stay stored, until you un-star them.'),
-    h('div', { class: 'fr-toolbar' }, tabs, posts.length ? h('button', { class: 'fr-btn', onclick: exportMd }, 'Export as Markdown') : null),
+    h('div', { class: 'fr-toolbar' }, tabs, posts.length ? h('button', { class: 'fr-btn', onclick: exportMd }, 'Export as Markdown') : null, markAllButton(posts)),
     posts.length ? h('div', { class: 'fr-card fr-list' }, posts.map(p => postItem(p, { variant: 'row', showBlog: true })))
       : h('div', { class: 'fr-empty' }, h('div', { class: 'fr-empty-mark', 'aria-hidden': 'true' }, later ? laterIcon() : starIcon()),
           h('p', {}, later ? 'Nothing to read later. Tap the bookmark next to any post to put it here.' : 'Nothing saved yet. Tap the star next to any post to keep it here.')));
@@ -636,6 +662,7 @@ function viewAll() {
     .sort((a, b) => b.date - a.date).slice(0, 300);
   fill(main, 
     pageHead('Everything', 'Every visible post from the last 30 days, newest first. Filters and blog settings still apply; for a calmer view, use Today.'),
+    markAllBar(posts),
     posts.length ? h('div', { class: 'fr-card fr-list' }, posts.map(p => postItem(p, { variant: 'row', showBlog: true }))) : emptyState(),
   );
 }
@@ -688,7 +715,7 @@ function viewFeed(fid) {
       h('summary', {}, 'Filters', rulesFor(fid).length ? h('span', { class: 'fr-chip' }, String(rulesFor(fid).length)) : null),
       h('form', { class: 'fr-form', onsubmit: add }, 'Hide posts whose', kind, val, h('button', { class: 'fr-btn' }, 'Add')),
       rulesEl),
-    h('h2', {}, 'All posts'),
+    h('div', { class: 'fr-list-head' }, h('h2', {}, 'All posts'), markAllButton(byFeed.get(fid) || [])),
     listEl,
   );
   refresh();
@@ -857,8 +884,57 @@ function viewSettings() {
       ? h('p', { class: 'fr-sub' }, 'Everything is stored inside the app, on this phone only. Uninstalling the app deletes it, so make a backup file now and then and keep it somewhere safe.')
       : h('p', { class: 'fr-sub' }, 'Everything is in one folder' + (S.dataDir ? ': ' : '.'), S.dataDir ? h('code', {}, S.dataDir) : null, '. It holds state.json (subscriptions, ratings, reading positions, filters) and one HTML file per post. Copy that folder to move or back it up.'),
     backupBox(),
+    h('h2', {}, 'Sync with another device'),
+    h('p', { class: 'fr-sub' }, 'Moves your blogs, favourites and read-later list between your phone and computer, by hand: make a sync file here, move it to the other device (email it to yourself, a cloud folder, a USB cable), and add it there. It only adds what is missing: nothing on the other device is changed or removed. Votes, read marks, filters and settings stay where they are.'),
+    syncBox(),
     backend.settingsExtras ? backend.settingsExtras(h) : null,
+    S.canQuit ? quitBox() : null,
   );
+}
+// The computer version runs quietly in the background (no window): this stops it.
+function quitBox() {
+  const quit = async () => {
+    saveProgress(true);
+    clearTimeout(opTimer);
+    if (pendingOps.length) { const ops = pendingOps; pendingOps = []; await api('POST', '/api/user', { ops }).catch(() => {}); }
+    try { await api('POST', '/api/quit', {}); } catch (e) { toast('Could not stop it: ' + e.message); return; }
+    fill(main, h('div', { class: 'fr-empty' }, h('p', {}, 'mighty_feed has stopped. You can close this tab.'),
+      h('p', { class: 'fr-sub' }, 'To read again, start mighty_feed the way you usually do.')));
+  };
+  return h('div', {},
+    h('h2', {}, 'Stop mighty_feed'),
+    h('p', { class: 'fr-sub' }, `mighty_feed ${S.version || ''} runs in the background on this computer, also when this tab is closed, and keeps fetching new posts. Stop it here; starting it again opens this page.`),
+    h('button', { class: 'fr-btn', onclick: quit }, 'Quit mighty_feed'));
+}
+function syncBox() {
+  const status = h('span', { class: 'fr-sub', role: 'status' });
+  const make = async (e) => {
+    e.target.disabled = true; status.textContent = 'Preparing…';
+    try {
+      const data = await api('GET', '/api/sync');
+      offerFile(`mighty_feed-sync-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data), 'application/json');
+      status.textContent = '';
+    } catch (err) { status.textContent = ''; toast('Could not make the sync file: ' + err.message); }
+    e.target.disabled = false;
+  };
+  const file = h('input', { type: 'file', accept: backend.device ? null : '.json,application/json', 'aria-label': 'Sync or backup file', onchange: async () => {
+    const f = file.files[0]; if (!f) return;
+    let data;
+    try { data = JSON.parse(await f.text()); } catch { toast('That file isn’t a mighty_feed sync file.'); file.value = ''; return; }
+    status.textContent = 'Adding…';
+    try {
+      const r = await api('POST', '/api/merge', { backup: data });
+      await load();
+      status.textContent = '';
+      toast(r.blogs || r.posts
+        ? `Added ${r.blogs} blog${r.blogs === 1 ? '' : 's'} and ${r.posts} saved post${r.posts === 1 ? '' : 's'}.${r.blogs ? ' Their posts arrive in a moment.' : ''}`
+        : 'Nothing new: this device already has everything in that file.');
+    } catch (err) { status.textContent = ''; toast('Could not add it: ' + err.message); }
+    file.value = '';
+  } });
+  return h('div', { class: 'fr-form' },
+    h('button', { class: 'fr-btn', onclick: make }, 'Make a sync file'),
+    h('label', {}, 'Add from another device: ', file), status);
 }
 // Backup / restore: one file with everything (blogs, notes, levels, filters, votes,
 // stars, read later, read state, reading positions, settings and stored posts).
@@ -1096,11 +1172,11 @@ function suggestRule(fid) {
 // ---------- toast ----------
 const toastEl = document.getElementById('fr-toast');
 let toastTimer;
-function toast(msg, buttons = []) {
+function toast(msg, buttons = [], ms = buttons.length ? 15000 : 4000) {
   fill(toastEl, msg, ...buttons.map(([label, fn]) => h('button', { onclick: () => { hideToast(); fn(); route(); } }, label)));
   toastEl.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(hideToast, buttons.length ? 15000 : 4000);
+  toastTimer = setTimeout(hideToast, ms);
 }
 function hideToast() { toastEl.classList.remove('show'); }
 
@@ -1112,7 +1188,10 @@ async function unsubscribe(fid) {
 }
 
 // ---------- routing & keys ----------
-let lastRoute = '';
+let lastRoute = '', lastFull = '';
+// The list a post was opened from, and how far down it was scrolled, so that
+// going back from the post returns to the same spot.
+let listMemo = null;
 function route() {
   if (reading) { saveProgress(true); reading = null; }
   pop.hidden = true;
@@ -1122,19 +1201,28 @@ function route() {
   // Post and blog IDs are short hex codes. Anything else in the address is
   // ignored, so a crafted link can't name JavaScript's built-in properties.
   const arg = /^[0-9a-f]{1,64}$/.test(rawArg || '') ? rawArg : '';
+  const full = '#' + (path || '/home') + (query ? '?' + query : '');
+  const fromPost = lastRoute.startsWith('/post/');
+  if (path.startsWith('/post/') && !fromPost && lastFull) listMemo = { full: lastFull, y: scrollY };
+  const restoreY = fromPost && listMemo?.full === full && !window.MF_TOP ? listMemo.y : null;
+  window.MF_TOP = false;
   if (path !== lastRoute && !path.startsWith('/post/')) scrollTo(0, 0);
-  lastRoute = path;
-  switch (view) {
-    case 'blogs': return viewBlogs(params.get('q') || '');
-    case 'chef': return viewChef();
-    case 'all': return viewAll();
-    case 'saved': return viewSaved(params);
-    case 'subs': return viewSubs(params);
-    case 'settings': return viewSettings();
-    case 'feed': return viewFeed(arg);
-    case 'post': return viewPost(arg);
-    default: return viewHome();
-  }
+  lastRoute = path; lastFull = full;
+  const shown = (() => {
+    switch (view) {
+      case 'blogs': return viewBlogs(params.get('q') || '');
+      case 'chef': return viewChef();
+      case 'all': return viewAll();
+      case 'saved': return viewSaved(params);
+      case 'subs': return viewSubs(params);
+      case 'settings': return viewSettings();
+      case 'feed': return viewFeed(arg);
+      case 'post': return viewPost(arg);
+      default: return viewHome();
+    }
+  })();
+  if (restoreY != null) Promise.resolve(shown).then(() => requestAnimationFrame(() => scrollTo(0, restoreY)));
+  return shown;
 }
 addEventListener('hashchange', route);
 document.getElementById('fr-skip')?.addEventListener('click', e => { e.preventDefault(); main.focus(); });
@@ -1177,4 +1265,4 @@ addEventListener('mf-updated', async () => {
   if (!busy && scrollY < 80 && !location.hash.startsWith('#/post/') && !location.hash.startsWith('#/subs')) route();
 });
 
-load().then(route).catch(e => fill(main, h('p', { class: 'fr-err' }, 'Could not reach mighty_feed (is its black window still open?): ' + e.message)));
+load().then(route).catch(e => fill(main, h('p', { class: 'fr-err' }, 'Could not reach mighty_feed (is it still running? Start it again, then reload this page): ' + e.message)));

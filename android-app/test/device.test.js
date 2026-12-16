@@ -35,16 +35,20 @@ await import('../src/device.js');
 const B = window.MF_BACKEND;
 const api = (m, p, b) => B.request(m, p, b);
 
-test('back button: steps back through pages, then Today, then leaves', async () => {
+test('back button: post → its list, then Today, then leaves', async () => {
   const wait = () => new Promise(r => setTimeout(r, 30));
   location.hash = '#/home'; await wait();
   eq(window.MF_BACK(), false, 'on Today, back leaves the app');
   location.hash = '#/blogs'; await wait();
-  location.hash = '#/settings'; await wait();
-  eq(window.MF_BACK(), true); await wait(); eq(location.hash, '#/blogs');
+  location.hash = '#/post/0123456789abcdef'; await wait();
+  eq(window.MF_BACK(), true); await wait(); eq(location.hash, '#/blogs', 'from a post: the list it came from');
   eq(window.MF_BACK(), true); await wait();
-  ok(/^#?\/?(home)?$/.test(location.hash), 'back on Today (got ' + location.hash + ')');
+  ok(/^#?\/?(home)?$/.test(location.hash), 'then Today (got ' + location.hash + ')');
   eq(window.MF_BACK(), false);
+  location.hash = '#/blogs'; await wait();
+  location.hash = '#/settings'; await wait();
+  eq(window.MF_BACK(), true); await wait();
+  ok(/^#?\/?(home)?$/.test(location.hash), 'from any other page: Today (got ' + location.hash + ')');
   // opened straight on a page (e.g. from Share): back goes to Today
   history.replaceState(null, '', '#/subs');
   eq(window.MF_BACK(), true); await wait();
@@ -177,6 +181,30 @@ test('a backup made by the computer version (reader.py) restores', async () => {
   await api('POST', '/api/restore', { backup: fromPython });
   const s = await api('GET', '/api/state');
   eq([s.feeds['53777b2fb2eb'].title, s.user.prefs.accent, s.user.prefs.perBlog], ['DYNOMIGHT', 'green', 2]);
+});
+
+test('sync file: adds blogs and saved posts, changes and removes nothing', async () => {
+  const sync = JSON.parse(JSON.stringify(await api('GET', '/api/sync')));
+  eq(sync.kind, 'sync');
+  eq(Object.keys(sync.state.user).sort(), ['later', 'saved']);
+  sync.state.feeds['cccccc012345'] = { url: 'https://c.example/feed', title: 'C', level: 'pin' };
+  sync.state.posts['3123456789abcdef'] = { feed: 'cccccc012345', title: 'From the computer', link: 'https://c.example/3', date: 2 };
+  sync.state.user.saved['3123456789abcdef'] = { at: 3 };
+  sync.state.user.saved['__proto__'] = { at: 4 };
+  sync.content['3123456789abcdef'] = '<p>text<script>x()</script></p>';
+  const before = await api('GET', '/api/state');
+  const r = await api('POST', '/api/merge', { backup: sync });
+  eq([r.blogs, r.posts], [1, 1]);
+  const s = await api('GET', '/api/state');
+  eq(Object.keys(s.feeds).length, Object.keys(before.feeds).length + 1);
+  eq([s.feeds.cccccc012345.level, s.user.saved['3123456789abcdef'].at], ['pin', 3]);
+  eq(Object.getPrototypeOf(s.user.saved), Object.prototype);
+  const { html } = await api('GET', '/api/content/3123456789abcdef');
+  ok(html.includes('text') && !html.includes('script'), html);
+  eq((await api('POST', '/api/merge', { backup: sync })).posts, 0, 'second time adds nothing');
+  let refused = false;
+  try { await api('POST', '/api/restore', { backup: sync }); } catch { refused = true; }
+  ok(refused, 'a sync file never replaces everything');
 });
 
 run();

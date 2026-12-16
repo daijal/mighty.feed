@@ -298,5 +298,44 @@ class BackupRestore(unittest.TestCase):
                 b.restore({"format": "something else"})
 
 
+class Sync(unittest.TestCase):
+    def test_sync_file_only_adds(self):
+        with tempfile.TemporaryDirectory() as d1, tempfile.TemporaryDirectory() as d2:
+            a = reader.Store(d1)
+            a.d["feeds"]["abcdef012345"] = {"id": "abcdef012345", "url": "https://a.example/feed", "title": "A", "level": "pin",
+                                            "etag": "x", "lastFetch": 5}
+            for pid in ("0123456789abcdef", "1123456789abcdef", "2123456789abcdef"):
+                a.d["posts"][pid] = {"id": pid, "feed": "abcdef012345", "title": pid, "link": "https://a.example/" + pid, "date": 1.0}
+            a.d["user"]["saved"]["0123456789abcdef"] = {"at": 1}
+            a.d["user"]["later"]["1123456789abcdef"] = {"at": 2}
+            a.d["user"]["ratings"]["2123456789abcdef"] = 1
+            with open(a.content_path("0123456789abcdef"), "w") as f:
+                f.write("<p>kept</p>")
+            sync = json.loads(json.dumps(a.sync_export()))
+            self.assertEqual(sync["kind"], "sync")
+            self.assertEqual(sorted(sync["state"]["posts"]), ["0123456789abcdef", "1123456789abcdef"])  # not every post
+            self.assertEqual(set(sync["state"]["user"]), {"saved", "later"})  # no votes or read marks
+            b = reader.Store(d2)
+            b.d["feeds"]["bbbbbb012345"] = {"id": "bbbbbb012345", "url": "https://b.example/feed", "title": "B", "level": "normal"}
+            b.d["user"]["saved"]["9123456789abcdef"] = {"at": 9}
+            b.d["user"]["prefs"]["accent"] = "green"
+            r = b.merge_sync(sync)
+            self.assertEqual((r["blogs"], r["posts"], r["newFeeds"]), (1, 2, ["abcdef012345"]))
+            self.assertEqual(sorted(b.d["feeds"]), ["abcdef012345", "bbbbbb012345"])  # B kept
+            self.assertEqual((b.d["feeds"]["abcdef012345"]["level"], b.d["feeds"]["abcdef012345"]["lastFetch"],
+                              b.d["feeds"]["abcdef012345"]["etag"]), ("pin", 0, None))
+            self.assertEqual(sorted(b.d["user"]["saved"]), ["0123456789abcdef", "9123456789abcdef"])
+            self.assertIn("1123456789abcdef", b.d["user"]["later"])
+            self.assertEqual((b.d["user"]["ratings"], b.d["user"]["prefs"]["accent"]), ({}, "green"))
+            with open(b.content_path("0123456789abcdef")) as f:
+                self.assertEqual(f.read(), "<p>kept</p>")
+            self.assertEqual(b.merge_sync(sync)["posts"], 0)  # a second time adds nothing
+            with self.assertRaises(ValueError):
+                b.restore(sync)  # a sync file never replaces everything
+            evil = {"format": "mightyfeed-backup", "version": 1, "kind": "sync", "state": {"feeds": {}, "posts": {},
+                    "user": {"saved": {"__proto__": {"at": 1}, "ffffffffffffffff": {"at": 1}}}}}
+            self.assertEqual(b.merge_sync(evil)["posts"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -650,3 +650,7 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 .fr-item:hover .fr-meta .fr-rate.read, .fr-item:focus-within .fr-meta .fr-rate.read, .fr-meta .fr-rate.read.on { opacity: 1; }
 @media (pointer: fine) { .fr-meta .fr-rate.read { width: 22px; height: 22px; } }  /* touch screens keep the big tap area */
 .fr-readstate > .fr-rate.read:first-child { margin-left: -.15rem; }  /* unread: right after the dot */
+
+/* "Mark all as read": quiet, on the right above a list. */
+.fr-markall-bar { justify-content: flex-end; margin-bottom: .6rem; }
+.fr-list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
