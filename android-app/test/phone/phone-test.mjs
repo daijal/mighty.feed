@@ -40,6 +40,13 @@ async function step(name, fn) {
     steps.push(`❌ ${name}: ${String(e.message || e).split('\n')[0]}`);
     console.log('FAIL', name, '\n', e);
     screenshot('failed-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
+    // What the page showed, in the log itself (the run's downloads aren't always at hand).
+    try {
+      console.log('     page address:', await run(() => location.href));
+      console.log('     message shown:', await run(() => document.querySelector('#fr-toast')?.textContent || '(none)'));
+      console.log('     page text:', (await run(() => document.querySelector('#fr-main')?.innerText || '')).replace(/\s+/g, ' ').slice(0, 800));
+    } catch { /* page not reachable */ }
+    try { console.log('     phone log:\n' + adb('logcat', '-d', '-v', 'brief', '-s', 'chromium:*', 'Capacitor:*', 'Capacitor/Console:*', 'AndroidRuntime:*').split('\n').slice(-40).join('\n')); } catch { /* best effort */ }
     try { writeFileSync(join(out, 'ui-at-failure.xml'), uiDump()); } catch { /* best effort */ }
     throw e;
   }
@@ -155,7 +162,8 @@ try {
     await waitFor(() => document.querySelector('input[aria-label="Blog address"]'), 15000, 'the address box');
     await run(() => { const i = document.querySelector('input[aria-label="Blog address"]'); i.value = 'http://10.0.2.2:8123/'; i.dispatchEvent(new Event('input', { bubbles: true })); });
     await clickText('button', 'Subscribe');
-    await waitFor(() => [...document.querySelectorAll('.fr-subrow')].some(r => r.textContent.includes('Phone Test Blog')), 60000, 'the blog in the list');
+    // The app jumps to the new blog's page; the toast says "Subscribed to …".
+    await waitFor(() => location.hash.startsWith('#/feed/') && document.body.textContent.includes('Phone Test Blog'), 60000, 'the new blog’s page');
   });
 
   await step('Today shows the blog’s posts', async () => {
