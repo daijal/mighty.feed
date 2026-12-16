@@ -433,7 +433,7 @@ function markAllRead(todo) {
   toast(`Marked ${todo.length} posts as read.`, [['Undo', () => {
     for (const [pid, prev] of before) patchUser(['reads', pid], prev, { now: true });
     model = train();
-  }]], 8000);
+  }]], 8000, { countdown: true });
 }
 function progressNote(p) {
   const r = S.user.reads[p.id];
@@ -1302,13 +1302,26 @@ function suggestRule(fid) {
 // ---------- toast ----------
 const toastEl = document.getElementById('fr-toast');
 let toastTimer;
-function toast(msg, buttons = [], ms = buttons.length ? 15000 : 4000) {
-  fill(toastEl, msg, ...buttons.map(([label, fn]) => h('button', { onclick: () => { hideToast(); fn(); route(); } }, label)));
+// With `countdown`, the buttons show the seconds left, e.g. "Undo (7)".
+let toastTick = null;
+function toast(msg, buttons = [], ms = buttons.length ? 15000 : 4000, { countdown = false } = {}) {
+  clearInterval(toastTick);
+  const btns = buttons.map(([label, fn]) => h('button', { onclick: () => { hideToast(); fn(); route(); } }, label));
+  fill(toastEl, msg, ...btns);
   toastEl.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(hideToast, ms);
+  if (countdown && btns.length) {
+    const end = Date.now() + ms;
+    const show = () => {
+      const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      btns.forEach((b, i) => { b.textContent = `${buttons[i][0]} (${left})`; });
+    };
+    show();
+    toastTick = setInterval(show, 250);
+  }
 }
-function hideToast() { toastEl.classList.remove('show'); }
+function hideToast() { clearInterval(toastTick); toastEl.classList.remove('show'); }
 
 async function unsubscribe(fid) {
   if (!confirm(`Unsubscribe from ${feedTitle(fid)}? Its stored posts, filters and reading history go too. (Consider “Bookmark” instead: it keeps the blog but never shows posts.)`)) return;
