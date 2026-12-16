@@ -35,8 +35,17 @@ Repository → **Settings** → **Advanced Security**, then turn on:
 ## Each release
 
 1. The version number lives in one place: `android-app/package.json` → `"version"` (e.g. `1.0.1`).
-2. A tag `v1.0.1` on the main branch starts the **Build** workflow, which builds the signed
-   `.apk` and the Windows `.exe` and publishes both on the Releases page **as a pre-release**.
+2. On GitHub: **Releases** → **Draft a new release** (on a phone: **Releases**, then the **…**
+   or **Draft a new release** button).
+   - **Choose a tag** → type `v1.0.1` → tap **Create new tag: v1.0.1 on publish**. Target: `main`.
+   - Title: `MightyFeed v1.0.1`. The description can stay empty; the build adds the
+     download notes and the certificate fingerprint.
+   - Tick **Set as a pre-release**, then **Publish release**.
+
+   This starts the **Build** workflow. About 10 minutes later the signed `.apk`, the Windows
+   `.exe` and SHA256SUMS.txt appear on the release. If the build fails (for example, the tag
+   doesn't match the version in package.json), the release stays without files: delete it
+   and its tag, fix the problem, and publish again.
 3. Install it on your phone (and try the `.exe` on a Windows computer if you have one). When happy: open the release on GitHub → **Edit** → untick
    **Set as a pre-release**, tick **Set as the latest release** → **Update release**. Only then do
    the app's "new version available" notice and Obtainium see it.
