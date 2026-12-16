@@ -12,6 +12,9 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
 
+    // The app's one WebView, kept once its settings are locked down (below).
+    private WebView webView;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(MightyFeedPlugin.class);
@@ -24,6 +27,7 @@ public class MainActivity extends BridgeActivity {
             WebSettings settings = view.getSettings();
             settings.setAllowFileAccess(false);
             settings.setAllowContentAccess(false);
+            webView = view;
         }
         // Dark status and navigation bars with light icons, matching the app.
         EdgeToEdge.enable(this, SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT));
@@ -33,9 +37,8 @@ public class MainActivity extends BridgeActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                WebView web = getBridge() == null ? null : getBridge().getWebView();
-                if (web == null) { leave(); return; }
-                web.evaluateJavascript("window.MF_BACK ? window.MF_BACK() === true : false", answer -> {
+                if (webView == null) { leave(); return; }
+                webView.evaluateJavascript("window.MF_BACK ? window.MF_BACK() === true : false", answer -> {
                     if (!"true".equals(answer)) leave();
                 });
             }
