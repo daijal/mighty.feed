@@ -976,10 +976,7 @@ function viewSettings() {
 }
 // "Mark all as read" is off by default: it pulls toward treating the reader
 // as an inbox to empty (see DESIGN.md). Turning it on asks first.
-const MARK_ALL_WARNING = 'Only turn this on if you’re sure it makes reading more enjoyable for you.\n\n' +
-  'mighty_feed is meant to feel like a menu of things you might enjoy, not a list of chores. ' +
-  'Read posts stay where they are, and nothing is counted. A “Mark all as read” button can quietly turn ' +
-  'reading back into clearing a backlog.\n\nTurn it on anyway?';
+const MARK_ALL_WARNING = 'Only turn this on if you’re really sure it makes reading more enjoyable for you. It shouldn’t feel like a backlog 🩷';
 function markAllSetting() {
   const box = h('input', { type: 'checkbox', checked: S.user.prefs.markAll ? true : null });
   box.addEventListener('change', () => {
