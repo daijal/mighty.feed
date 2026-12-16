@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
-/* global window, document, location -- used inside page.evaluate, which runs in the phone's web view */
+/* global window, document, location -- used inside run(), which runs in the phone's web view */
 // Drives the real app on a virtual Android phone (GitHub Actions starts the
 // emulator; see .github/workflows/build.yml, job "Phone test").
 //
 //   node android-app/test/phone/phone-test.mjs <app-debug.apk> <output folder>
 //
-// It installs the test copy, starts it, connects to its web view (debug builds
-// allow that; release builds don't) and goes through what a person does:
+// It installs the test copy, starts it, connects to its web view over the
+// DevTools protocol (debug builds allow that; release builds don't) and goes through what a person does:
 // subscribe to a blog, read a post, go back, fill the app with a big library,
 // make a backup file through Android's own "save" screen, restore it, and
 // checks the app never crashes or shows a script error. Screenshots of every
@@ -14,13 +14,7 @@
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const here = dirname(fileURLToPath(import.meta.url));
-const require = createRequire(join(here, '..', '..', 'package.json'));
-const { chromium } = require('playwright-core');
+import { join } from 'node:path';
 
 const [apk, out = 'phone-test-output'] = process.argv.slice(2);
 if (!apk) { console.error('usage: phone-test.mjs <apk> [output folder]'); process.exit(2); }
@@ -51,6 +45,42 @@ async function step(name, fn) {
   }
 }
 const pid = () => adb('shell', 'pidof', APP).trim();
+
+// ---- a minimal DevTools-protocol client for the app's web view ------------
+// (Playwright's connectOverCDP asks for browser features a web view lacks.)
+function cdpClient(wsUrl) {
+  const ws = new WebSocket(wsUrl);
+  let next = 1;
+  const waiting = new Map(), handlers = [];
+  ws.onmessage = ev => {
+    const m = JSON.parse(ev.data);
+    if (m.id && waiting.has(m.id)) { const { ok, ko } = waiting.get(m.id); waiting.delete(m.id); return m.error ? ko(new Error(m.error.message)) : ok(m.result); }
+    for (const h of handlers) h(m);
+  };
+  const opened = new Promise((ok, ko) => { ws.onopen = ok; ws.onerror = () => ko(new Error('couldn’t connect to the app’s page')); });
+  const send = (method, params = {}) => new Promise((ok, ko) => { const id = next++; waiting.set(id, { ok, ko }); ws.send(JSON.stringify({ id, method, params })); });
+  return { opened, send, on: h => handlers.push(h), close: () => ws.close() };
+}
+let cdp;
+/** Runs a function in the app's page and returns its (JSON) result. */
+async function run(fn, ...args) {
+  const r = await cdp.send('Runtime.evaluate', { expression: `(${fn})(...${JSON.stringify(args)})`, awaitPromise: true, returnByValue: true, userGesture: true });
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+  return r.result.value;
+}
+async function waitFor(fn, timeout, what, ...args) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    try { if (await run(fn, ...args)) return; } catch { /* page busy or reloading */ }
+    if (Date.now() > end) throw new Error('timed out waiting for ' + what);
+    await sleep(500);
+  }
+}
+const clickText = (sel, text) => run((sel, text) => {
+  const el = [...document.querySelectorAll(sel)].find(e => e.textContent.includes(text));
+  if (!el) throw new Error('nothing to click: ' + text);
+  el.click(); return true;
+}, sel, text);
 
 // ---- Android's own screens (the "save as" and "open" pickers) -------------
 function uiDump() {
@@ -89,7 +119,7 @@ const site = createServer((req, res) => {
 });
 await new Promise(r => site.listen(8123, '0.0.0.0', r));
 
-let browser, page, firstPid;
+let firstPid;
 const pageErrors = [];
 let failed = false;
 try {
@@ -107,40 +137,43 @@ try {
     if (!sock) throw new Error('the app’s web view never appeared');
     firstPid = pid();
     adb('forward', 'tcp:9222', `localabstract:${sock}`);
-    browser = await chromium.connectOverCDP('http://127.0.0.1:9222');
-    for (let i = 0; i < 30 && !page; i++) {
-      page = browser.contexts().flatMap(c => c.pages()).find(p => /^https?:\/\/localhost/.test(p.url()));
-      if (!page) await sleep(1000);
+    let target;
+    for (let i = 0; i < 30 && !target; i++) {
+      try { target = (await (await fetch('http://127.0.0.1:9222/json')).json()).find(t => t.type === 'page' && /^https?:\/\/localhost/.test(t.url)); } catch { /* not ready */ }
+      if (!target) await sleep(1000);
     }
-    if (!page) throw new Error('couldn’t connect to the app’s page');
-    page.on('pageerror', e => pageErrors.push(String(e)));
-    await page.waitForSelector('#fr-main > *', { timeout: 60000 });
+    if (!target) throw new Error('couldn’t find the app’s page');
+    cdp = cdpClient(target.webSocketDebuggerUrl);
+    await cdp.opened;
+    cdp.on(m => { if (m.method === 'Runtime.exceptionThrown') pageErrors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text); });
+    await cdp.send('Runtime.enable');
+    await waitFor(() => document.querySelector('#fr-main > *'), 60000, 'the app to show its first page');
   });
 
   await step('Subscribe to a blog', async () => {
-    await page.evaluate(() => { location.hash = '#/subs'; });
-    const input = page.locator('input[aria-label="Blog address"]');
-    await input.fill('http://10.0.2.2:8123/');
-    await page.locator('button:has-text("Subscribe")').click();
-    await page.waitForFunction(() => [...document.querySelectorAll('.fr-subrow')].some(r => r.textContent.includes('Phone Test Blog')), null, { timeout: 60000 });
+    await run(() => { location.hash = '#/subs'; });
+    await waitFor(() => document.querySelector('input[aria-label="Blog address"]'), 15000, 'the address box');
+    await run(() => { const i = document.querySelector('input[aria-label="Blog address"]'); i.value = 'http://10.0.2.2:8123/'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+    await clickText('button', 'Subscribe');
+    await waitFor(() => [...document.querySelectorAll('.fr-subrow')].some(r => r.textContent.includes('Phone Test Blog')), 60000, 'the blog in the list');
   });
 
   await step('Today shows the blog’s posts', async () => {
-    await page.evaluate(() => { location.hash = '#/'; });
-    await page.waitForFunction(() => document.body.textContent.includes('Phone test post 1'), null, { timeout: 30000 });
+    await run(() => { location.hash = '#/'; });
+    await waitFor(() => document.body.textContent.includes('Phone test post 1'), 30000, 'the posts on Today');
   });
 
   await step('Open a post, then go back with Android’s back button', async () => {
-    await page.locator('a:has-text("Phone test post 2")').first().click();
-    await page.waitForFunction(() => location.hash.startsWith('#/post/') && document.body.textContent.includes('More words follow here'), null, { timeout: 30000 });
+    await clickText('a', 'Phone test post 2');
+    await waitFor(() => location.hash.startsWith('#/post/') && document.body.textContent.includes('More words follow here'), 30000, 'the post to open');
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
-    await page.waitForFunction(() => !location.hash.startsWith('#/post/'), null, { timeout: 15000 });
+    await waitFor(() => !location.hash.startsWith('#/post/'), 15000, 'the back button to leave the post');
     if (pid() !== firstPid) throw new Error('the app restarted');
   });
 
   await step('Fill the app with a big library (130 blogs, 13,000 posts)', async () => {
     // Built inside the app, in pieces, then restored the way a backup file is.
-    const r = await page.evaluate(async () => {
+    const r = await run(async () => {
       const B = 130, P = 100, now = Date.now() / 1000;
       const body = '<p>' + 'Words about things, quite a few of them, in sentences. '.repeat(70) + '</p>';
       const feeds = {}, posts = {}, ids = [];
@@ -168,34 +201,34 @@ try {
       return { mb: 0, how: 'in one go' };
     });
     console.log('     library:', r);
-    await page.reload();
-    await page.waitForSelector('.fr-item', { timeout: 120000 });
+    await cdp.send('Page.reload');
+    await sleep(2000);
+    await waitFor(() => document.querySelector('.fr-item'), 120000, 'the app to open with the big library');
   });
 
   await step('Make a backup file through Android’s save screen', async () => {
-    await page.evaluate(() => { location.hash = '#/settings'; });
-    await page.locator('button:has-text("Make a backup file")').click();
+    await run(() => { location.hash = '#/settings'; });
+    await waitFor(() => document.body.textContent.includes('Make a backup file'), 15000, 'Settings');
+    await clickText('button', 'Make a backup file');
     await tapText(/^(SAVE|Save)$/, 'the Save button');
-    await page.waitForFunction(() => !document.body.textContent.includes('Saving…'), null, { timeout: 240000 });
+    await waitFor(() => !document.body.textContent.includes('Saving…') && !document.body.textContent.includes('Preparing…'), 240000, 'the backup to finish');
     await sleep(2000);
     if (pid() !== firstPid) throw new Error('the app crashed while writing the backup');
     const found = adb('shell', 'find', '/sdcard/', '-name', 'mightyfeed-backup-*.json').trim().split('\n').filter(Boolean);
     if (!found.length) throw new Error('no backup file was saved');
     const size = +adb('shell', 'stat', '-c', '%s', found[0]).trim();
     console.log('     backup file:', found[0], size, 'bytes');
-    if (!(size > 20e6) && (await page.evaluate(() => !!window.MF_BACKEND.restoreFile))) throw new Error('the backup file is too small: ' + size + ' bytes');
+    if (!(size > 20e6) && (await run(() => !!window.MF_BACKEND.restoreFile))) throw new Error('the backup file is too small: ' + size + ' bytes');
   });
 
   await step('Restore that backup file through Android’s open screen', async () => {
-    page.once('dialog', d => d.accept());           // "Replace everything here with this backup…?"
-    await page.evaluate(() => { location.hash = '#/settings'; });
-    // A plain click: Android's own picker opens (Playwright's file-chooser
-    // hook would stop it from opening, so it isn't used here).
-    await page.locator('input[aria-label="Backup file"]').click();
+    await run(() => { window.confirm = () => true; location.hash = '#/settings'; });   // "Replace everything here…?" → yes
+    await waitFor(() => document.querySelector('input[aria-label="Backup file"]'), 15000, 'the restore button');
+    await run(() => { document.querySelector('input[aria-label="Backup file"]').click(); });   // Android's own picker opens
     await tapText(/^mightyfeed-backup-.*\.json$/, 'the backup file in the picker', 45000);
-    await page.waitForFunction(() => document.body.textContent.includes('Restored.'), null, { timeout: 300000 });
+    await waitFor(() => document.body.textContent.includes('Restored.'), 300000, 'the restore to finish');
     if (pid() !== firstPid) throw new Error('the app crashed while restoring');
-    const n = await page.evaluate(async () => Object.keys((await window.MF_BACKEND.request('GET', '/api/state')).posts).length);
+    const n = await run(async () => Object.keys((await window.MF_BACKEND.request('GET', '/api/state')).posts).length);
     if (n < 13000) throw new Error('only ' + n + ' posts after restoring');
   });
 
@@ -206,7 +239,7 @@ try {
   failed = true;
 } finally {
   try { writeFileSync(join(out, 'logcat.txt'), adb('logcat', '-d', '-v', 'time')); } catch { /* best effort */ }
-  await browser?.close().catch(() => {});
+  cdp?.close();
   site.close();
 }
 const summary = `${failed ? '❌ **The phone test found a problem.**' : '✅ **The app works on a virtual Android phone.**'}\n\n${steps.map(s => '- ' + s).join('\n')}\n\nScreenshots of every step are in the **phone-test** download of this run.\n`;
