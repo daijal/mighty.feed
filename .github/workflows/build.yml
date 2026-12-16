@@ -3,9 +3,9 @@
 #   Code checks ......... ruff (Python) and ESLint (JavaScript): mistakes and risky code
 #   Tests ............... computer version (unittest) and the app's engine (in Chrome)
 #   Security checks ..... known-vulnerable dependencies, workflow safety, Python security lint
-#   Android app ......... Android Lint, then builds the .apk (test copy, or signed on a version tag)
+#   Android app ......... Android Lint, then builds the .apk (test copy, or signed for a release)
 #   Windows program ..... builds MightyFeed.exe and checks that it starts
-#   Publish release ..... only on a version tag (v1.2.3): both files as one *pre-release*
+#   Publish release ..... only for a release made on GitHub's Releases page: attaches both files
 #
 # Test copies from pull requests can be downloaded from the run's page for 14 days.
 # The separate CodeQL workflow does GitHub's deeper security scan.
@@ -15,7 +15,9 @@ on:
   pull_request:
   push:
     branches: [main]
-    tags: ['v*']
+  release:
+    # Started by "Publish release" on GitHub's Releases page (see RELEASING.md).
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -284,6 +286,11 @@ jobs:
 
           File checksums are in SHA256SUMS.txt.
           NOTES
-          gh release create "$GITHUB_REF_NAME" MightyFeed-* SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" \
-            --title "MightyFeed ${GITHUB_REF_NAME}" --notes-file ../notes.md --prerelease --verify-tag
-          echo "✅ **Published as a pre-release.** Test it, then untick *Set as a pre-release* on the release page." >> "$GITHUB_STEP_SUMMARY"
+          # The release already exists (made on the Releases page): attach the files and
+          # add the standard notes under whatever was written there.
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json body -q .body > ../own.md
+          if [ -s ../own.md ]; then printf '\n\n---\n\n' >> ../own.md; fi
+          cat ../notes.md >> ../own.md
+          gh release upload "$GITHUB_REF_NAME" MightyFeed-* SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --notes-file ../own.md
+          echo "✅ **Files attached to the release.** Test it, then untick *Set as a pre-release* on the release page." >> "$GITHUB_STEP_SUMMARY"
