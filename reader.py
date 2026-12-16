@@ -1403,6 +1403,9 @@ def main():
     listen_all = a.host in ("0.0.0.0", "")  # nosec B104 - only to show a clickable address
     url = f"http://{'127.0.0.1' if listen_all else a.host}:{a.port}"
     os.makedirs(a.data, exist_ok=True)
+    for stream in (sys.stdout, sys.stderr):  # a Windows pipe can't show every character: never crash on one
+        if stream is not None and hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     if sys.stdout is None:  # the Windows program has no window to print to: keep a log instead
         log = open(os.path.join(a.data, "mighty_feed.log"), "a", encoding="utf-8", buffering=1)  # noqa: SIM115
         sys.stdout = sys.stderr = log
@@ -1422,7 +1425,7 @@ def main():
     if not a.no_refresh:
         threading.Thread(target=refresher, daemon=True).start()
     print(f"mighty_feed {VERSION} on {url}  (data: {a.data})")
-    print("To stop it: Settings → Quit mighty_feed" + ("." if FROZEN else ", or press Ctrl+C here."))
+    print("To stop it: Settings > Quit mighty_feed" + ("." if FROZEN else ", or press Ctrl+C here."))
     if not a.no_browser:
         threading.Timer(0.8, webbrowser.open, args=(url,)).start()
     try:

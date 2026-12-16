@@ -236,12 +236,18 @@ jobs:
       - name: Check that it starts and shows the app
         shell: bash
         run: |
-          ./dist/mighty_feed.exe --no-browser --no-seed --no-refresh --port 8765 --data "$RUNNER_TEMP/mf" &
+          # Always stop it again, even if a check fails (it has no window to close).
+          trap 'taskkill //IM mighty_feed.exe //F > /dev/null 2>&1 || true; cat "$RUNNER_TEMP/mf/mighty_feed.log" 2> /dev/null || true' EXIT
+          ./dist/mighty_feed.exe --no-browser --no-seed --no-refresh --port 8765 --data "$RUNNER_TEMP/mf" > /dev/null 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8765/ -o page.html && break; sleep 1; done
           grep -q "mighty_feed" page.html
           curl -sf http://127.0.0.1:8765/app.js -o /dev/null
           curl -sf http://127.0.0.1:8765/api/state -o /dev/null
-          taskkill //IM mighty_feed.exe //F || true
+          curl -sf http://127.0.0.1:8765/api/version | grep -q '"version"'
+          # Settings > Quit stops it
+          curl -sf -X POST -H "Content-Type: application/json" -d '{}' http://127.0.0.1:8765/api/quit -o /dev/null
+          sleep 3
+          if tasklist | grep -qi "mighty_feed.exe"; then echo "::error::Quit didn't stop it"; exit 1; fi
       - name: Name the file
         shell: bash
         run: |
