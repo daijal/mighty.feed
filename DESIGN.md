@@ -156,7 +156,7 @@ you mostly save things to read *later*, it slightly over-weights them.
 ## Mark all as read is a setting (Dec 16)
 
 - Off by default. Settings → "Show “Mark all as read” above lists". Turning it on first shows a short warning: "Only turn this on if you’re really sure it makes reading more enjoyable for you. It shouldn’t feel like a backlog 🩷" (the post's "marking all of Alice's posts read" cycle). Cancel leaves it off.
-- When on: a small, muted link above Today, Muse's Pick, Saved, Everything and each blog's page. It asks "Mark N posts as read?" before acting, and offers Undo for 8 seconds, with the seconds left shown on the button ("Undo (5)"). Bulk marks are `manual: true`, so they teach the model nothing.
+- When on: a small, muted link above Today, Muse's Pick, Saved, Everything and each blog's page. It asks "Mark N posts as read?" before acting, and offers Undo for 8 seconds, with the seconds left shown next to the button ("Undo 5"). Bulk marks are `manual: true`, so they teach the model nothing.
 
 ## Automatic backups on the phone (Dec 16)
 

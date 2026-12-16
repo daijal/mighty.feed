@@ -1299,21 +1299,19 @@ function suggestRule(fid) {
 // ---------- toast ----------
 const toastEl = document.getElementById('fr-toast');
 let toastTimer;
-// With `countdown`, the buttons show the seconds left, e.g. "Undo (7)".
+// With `countdown`, the seconds left are shown next to the buttons: "Undo 7".
 let toastTick = null;
 function toast(msg, buttons = [], ms = buttons.length ? 15000 : 4000, { countdown = false } = {}) {
   clearInterval(toastTick);
   const btns = buttons.map(([label, fn]) => h('button', { onclick: () => { hideToast(); fn(); route(); } }, label));
-  fill(toastEl, msg, ...btns);
+  const left = countdown && btns.length ? h('span', { class: 'fr-toast-count', 'aria-hidden': 'true' }) : null;
+  fill(toastEl, msg, ...btns, left);
   toastEl.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(hideToast, ms);
-  if (countdown && btns.length) {
+  if (left) {
     const end = Date.now() + ms;
-    const show = () => {
-      const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
-      btns.forEach((b, i) => { b.textContent = `${buttons[i][0]} (${left})`; });
-    };
+    const show = () => { left.textContent = String(Math.max(0, Math.ceil((end - Date.now()) / 1000))); };
     show();
     toastTick = setInterval(show, 250);
   }
