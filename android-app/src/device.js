@@ -661,7 +661,7 @@ function settingsExtras(h) {
       h('span', { class: 'fr-sub small' }, '(asks GitHub once a day; nothing about you is sent)')),
     h('div', { class: 'fr-form' }, h('button', { class: 'fr-btn', onclick: async () => {
       status.textContent = 'Checking…';
-      try { const l = await checkForUpdate(true); status.textContent = l?.none ? 'No finished version on GitHub yet: test versions (pre-releases) are not announced here.' : l ? `Version ${l.version} is available.` : 'You have the latest version.'; }
+      try { const l = await checkForUpdate(true); status.textContent = l?.none ? '404: no finished version on GitHub yet. Test versions (pre-releases) are not announced here.' : l ? `Version ${l.version} is available.` : 'You have the latest version.'; }
       catch (e) { status.textContent = 'Couldn’t check: ' + e.message; }
     } }, 'Check for a new version now'), status),
   ];
