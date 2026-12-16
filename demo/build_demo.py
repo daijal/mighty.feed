@@ -405,13 +405,18 @@ DEMO_BODY_END = """<div id="mf-file" hidden><div role="dialog" aria-label="Expor
 }</script>"""
 
 
+def read_text(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     state = build_state()
-    page = open(os.path.join(STATIC, "index.html"), encoding="utf-8").read()
-    css = open(os.path.join(STATIC, "style.css"), encoding="utf-8").read()
-    js = open(os.path.join(STATIC, "app.js"), encoding="utf-8").read()
-    svg = open(os.path.join(STATIC, "icon.svg"), encoding="utf-8").read()
+    page = read_text(os.path.join(STATIC, "index.html"))
+    css = read_text(os.path.join(STATIC, "style.css"))
+    js = read_text(os.path.join(STATIC, "app.js"))
+    svg = read_text(os.path.join(STATIC, "icon.svg"))
     icon_uri = "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
     data = json.dumps(state, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     page = page.replace("<title>mighty_feed</title>",
@@ -428,7 +433,8 @@ def main():
                         f"<script>{SHIM}</script>\n<script type=\"module\">{js}</script>\n{DEMO_BODY_END}")
     assert "/app.js" not in page and "/style.css" not in page
     path = os.path.join(OUT, "index.html")
-    open(path, "w", encoding="utf-8").write(page)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(page)
     print(path, round(len(page.encode()) / 1024), "KB")
 
 

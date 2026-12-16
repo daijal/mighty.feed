@@ -61,11 +61,20 @@ const backend = window.MF_BACKEND || {
 };
 const api = (method, path, body) => backend.request(method, path, body);
 let pendingOps = [], opTimer = null;
+// Keys that would reach JavaScript's built-in objects instead of our data.
+const UNSAFE_KEY = k => k === '__proto__' || k === 'constructor' || k === 'prototype';
 function patchUser(path, value, { now = false } = {}) {
   // apply locally, send to the server (batched)
+  if (path.some(k => UNSAFE_KEY(String(k)))) return;
   let cur = S.user;
-  for (const p of path.slice(0, -1)) cur = cur[p] ??= {};
-  if (value === null) delete cur[path.at(-1)]; else cur[path.at(-1)] = value;
+  for (const p of path.slice(0, -1)) {
+    if (UNSAFE_KEY(p)) return;
+    if (!Object.hasOwn(cur, p)) cur[p] = {};
+    cur = cur[p];
+  }
+  const last = path.at(-1);
+  if (UNSAFE_KEY(last)) return;
+  if (value === null) delete cur[last]; else cur[last] = value;
   pendingOps.push({ path, value });
   clearTimeout(opTimer);
   opTimer = setTimeout(flushOps, now ? 0 : 800);
@@ -635,7 +644,7 @@ function viewAll() {
 // built and removed right here, and the list updates instantly.
 function viewFeed(fid) {
   setNav('');
-  const f = S.feeds[fid];
+  const f = Object.hasOwn(S.feeds, fid) ? S.feeds[fid] : null;
   if (!f) { fill(main, h('p', { class: 'fr-empty' }, 'That blog is not in your subscriptions.')); return; }
   const listEl = h('div', { class: 'fr-card fr-list' });
   const rulesEl = h('div');
@@ -687,6 +696,7 @@ function viewFeed(fid) {
 
 // Your own description of a blog: shown first everywhere, editable here.
 function noteBox(fid) {
+  if (!Object.hasOwn(S.feeds, fid)) return h('div');
   const f = S.feeds[fid];
   const box = h('div', { class: 'fr-note' });
   const show = () => fill(box,
@@ -716,6 +726,7 @@ const LEVEL_HELP = {
   bookmark: 'Never put posts anywhere. The blog stays in your list and search, one click away.',
 };
 function levelSeg(fid, after) {
+  if (!Object.hasOwn(S.feeds, fid)) return h('div');
   const seg = h('div', { class: 'fr-seg', role: 'group', 'aria-label': 'How much of this blog to show' });
   for (const lv of Object.keys(LEVEL_NAMES)) seg.append(h('button', {
     class: levelOf(fid) === lv ? 'on' : '', title: LEVEL_HELP[lv], 'aria-pressed': String(levelOf(fid) === lv),
@@ -930,7 +941,7 @@ addEventListener('scroll', () => {
 
 async function viewPost(pid) {
   setNav('');
-  const p = S.posts[pid];
+  const p = Object.hasOwn(S.posts, pid) ? S.posts[pid] : null;
   if (!p) { fill(main, h('p', { class: 'fr-empty' }, 'That post is no longer stored.')); return; }
   const prev = S.user.reads[pid] || {};
   patchUser(['reads', pid], { ...prev, opened: prev.opened || Date.now(), last: Date.now(), max: prev.max || 0, pos: prev.pos || 0 });
@@ -1107,7 +1118,10 @@ function route() {
   pop.hidden = true;
   const [path, query] = (location.hash.slice(1) || '/home').split('?');
   const params = new URLSearchParams(query || '');
-  const [, view, arg] = path.split('/');
+  const [, view, rawArg] = path.split('/');
+  // Post and blog IDs are short hex codes. Anything else in the address is
+  // ignored, so a crafted link can't name JavaScript's built-in properties.
+  const arg = /^[0-9a-f]{1,64}$/.test(rawArg || '') ? rawArg : '';
   if (path !== lastRoute && !path.startsWith('/post/')) scrollTo(0, 0);
   lastRoute = path;
   switch (view) {

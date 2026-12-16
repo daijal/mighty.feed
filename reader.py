@@ -357,8 +357,14 @@ class Sanitizer(HTMLParser):
         return "".join(self.out), text
 
 
-def sanitize(raw_html, base, details=False):
-    """Clean feed HTML. With details=True also return (paragraphs, first_image)."""
+def sanitize(raw_html, base):
+    """Clean feed HTML. Returns (html, plain_text)."""
+    out, text, _, _ = sanitize_details(raw_html, base)
+    return out, text
+
+
+def sanitize_details(raw_html, base):
+    """Like sanitize(), plus the post's paragraphs and its first real image."""
     s = Sanitizer(base)
     try:
         s.feed(raw_html or "")
@@ -367,7 +373,7 @@ def sanitize(raw_html, base, details=False):
     except Exception:
         text = plain(raw_html)
         out, extra = f"<p>{html.escape(text)}</p>", ([text], None)
-    return (out, text, *extra) if details else (out, text)
+    return out, text, extra[0], extra[1]
 
 
 # A "light summary" is extractive, not generated: the feed's own subtitle or
@@ -413,7 +419,7 @@ BAD_IMG = re.compile(r"(pixel|tracker|/beacon|feeds\.feedburner|gravatar\.com|/e
 
 
 def plain(s):
-    s = re.sub(r"<[^>]+>", " ", s or "")
+    s = re.sub(r"<[^<>]*>", " ", s or "")
     return re.sub(r"\s+", " ", html.unescape(s)).strip()
 
 
@@ -774,7 +780,7 @@ class Store:
                 continue
             try:
                 with open(self.content_path(p["id"]), encoding="utf-8") as f:
-                    _, _, paras, img = sanitize(f.read(), p.get("link") or "", details=True)
+                    _, _, paras, img = sanitize_details(f.read(), p.get("link") or "")
             except (OSError, KeyError):
                 paras, img = [p.get("excerpt", "")], None
             p["summary"], p["image"] = make_summary("", paras, p.get("title")), img
@@ -796,7 +802,12 @@ class Store:
     def content_path(self, pid):
         if not re.fullmatch(r"[0-9a-f]{16}", pid):
             raise KeyError(pid)
-        return os.path.join(self.cdir, pid + ".html")
+        # Belt and braces: the file must be inside the content folder.
+        root = os.path.realpath(self.cdir)
+        path = os.path.realpath(os.path.join(root, pid + ".html"))
+        if not path.startswith(root + os.sep):
+            raise KeyError(pid)
+        return path
 
     # -- feeds --
     def merge(self, fid, parsed):
@@ -809,7 +820,7 @@ class Store:
             if not key:
                 continue
             pid = sha(fid + "|" + key, 16)
-            safe, text, paras, first_img = sanitize(it["html"], it["link"] or base_site, details=True)
+            safe, text, paras, first_img = sanitize_details(it["html"], it["link"] or base_site)
             image = safe_url(it.get("image"), it["link"] or base_site) or first_img
             old = self.d["posts"].get(pid)
             post = {
@@ -1155,7 +1166,8 @@ class Handler(BaseHTTPRequestHandler):
         if ctype.startswith("text/html"):
             self.send_header("Content-Security-Policy", CSP)
         for k, v in (headers or {}).items():
-            self.send_header(k, v)
+            # A line break in a header value would start a new header: never send one.
+            self.send_header(k, str(v).replace("\r", "").replace("\n", ""))
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
@@ -1205,7 +1217,7 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/opml":
             return self._send(200, ctype="text/x-opml; charset=utf-8", body=to_opml().encode("utf-8"),
                               headers={"Content-Disposition": 'attachment; filename="subscriptions.opml"'})
-        self._send(404, {"error": "not found"})
+        return self._send(404, {"error": "not found"})
 
     def do_POST(self):
         if not self._host_ok():
@@ -1246,9 +1258,9 @@ class Handler(BaseHTTPRequestHandler):
                             f["title"], f["customTitle"] = body["title"].strip()[:200], True
                     STORE.save()
                 return self._send(200, {"ok": True})
-            self._send(404, {"error": "not found"})
+            return self._send(404, {"error": "not found"})
         except (ValueError, KeyError, ET.ParseError, urllib.error.URLError, OSError) as e:
-            self._send(400, {"error": str(getattr(e, "reason", None) or e)[:300]})
+            return self._send(400, {"error": str(getattr(e, "reason", None) or e)[:300]})
 
 
 def default_data_dir():
