@@ -57,4 +57,6 @@ The first time, add the certificate fingerprint to README.md (section *Android*,
 
 The `.exe` isn't code-signed (certificates cost money every year), so Windows shows a
 "Windows protected your PC" warning the first time; README explains *More info → Run anyway*.
-Revisit if many people use it.
+Some PCs (for example Windows 11 with Smart App Control on) block it outright, with no way past; README
+then points to `start-windows.bat` from the source code, run as administrator. Signing would fix both.
+SignPath.io offers free code signing to open-source projects that apply. Revisit if many people use it.

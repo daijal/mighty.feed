@@ -57,6 +57,18 @@ The app asks only for internet access. It doesn't need Google Play.
    also when you close the tab, and keeps fetching new posts. To stop it: **Settings → Quit mighty_feed**.
    Double-clicking it again just opens the page.
 
+**If Windows blocks it and there's no "Run anyway"** (also not after *Properties → Unblock* or
+*Run as administrator*): some Windows PCs refuse every program without a paid signature, for
+example with Smart App Control on Windows 11. Start mighty_feed from its source code instead:
+
+1. On the [Releases page](https://github.com/daijal/mighty_feed/releases), download **Source code (zip)**
+   and unzip it (right-click → **Extract All**).
+2. In the unzipped folder, right-click **`start-windows.bat`** → **Run as administrator**, and answer
+   **Yes** when Windows asks whether to allow it. Double-clicking it normally is blocked the same way as
+   the program. The first time, it installs Python (free) if it's missing; that takes a minute.
+3. mighty_feed opens in your browser. Keep the black window open while you use it: closing it stops
+   mighty_feed. Start it the same way next time.
+
 ### Mac and Linux
 
 This version needs Python 3.9 or newer, which is free. (It also works on Windows, if you prefer it.)
