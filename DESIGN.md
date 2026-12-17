@@ -19,12 +19,13 @@ beside it) and the same registration target, alone and centred, at the foot of t
 printer's crop marks in the four corners of the page (`android-app/src/device.css`).
 Tabs, cards, outlines, post actions and header height are unchanged.
 
-## Three views, and Minimal (Dec 17)
+## Three views, dynomight mode, Advanced settings (Dec 17)
 
 A reader asked for much less on each post: only "post title (5m)", everything else on hover. The old
-*Home layout* setting became **View** with three choices, Cards, Titles and Minimal, offered once on Today
+*Home layout* setting became **View** with three choices, Magazine, List and dynomight (named after
+dynomight, whose request it was; the stored keys stay `cards`, `titles`, `minimal`), offered once on Today
 the first time (and to existing users once, after updating) and always under Settings.
-Minimal: every list is titles only; blog avatars, card boxes and the printer's marks are gone; read posts still
+dynomight mode: no colours on symbols; every list is titles only; blog avatars, card boxes and the printer's marks are gone; read posts still
 change colour. The rest of a post is in a **preview card** (blog, date, length, opening lines, all buttons, no
 picture). On a computer it floats under the title after a 350ms pause, so running the pointer down a list
 doesn't flash cards, and it overlays the list rather than pushing it, so nothing moves under the pointer. It
@@ -35,8 +36,13 @@ so reading costs no extra tap. The card lives inside its row, so Tab reaches its
 **Advanced settings** keep the three views as the whole story for most people. Turned on, they add a fourth
 view, Custom: a profile in `prefs.custom` (so it's in backups and sync files like every setting) that starts
 from one of the three presets and switches pieces on or off: date, reading time, read mark, heart, read later,
-votes, pictures, preview cards, lines of summary, printer's marks. *Mark all as read* moved there; whoever had
-it on sees Advanced turned on. View names are provisional (one constant, `VIEWS`, in app.js).
+votes, blog logos, pictures, preview cards, coloured symbols, "Last updated", lines of summary, printer's marks.
+*Mark all as read* and the refresh interval moved there; whoever had Mark all on sees Advanced turned on.
+
+**Read circle** (replaces the tick and the words "Read" / "Resume · 40%", which crowded the buttons off phone
+screens): an empty ring, a slice for how far you got, capped at 85% so "almost" never looks like "done", and a
+full disc once the post counts as read (end reached, 90%, or marked). The 85% cap is the user's; the 90% read
+threshold is older and unchanged, so a post read 86–89% still shows 85%.
 
 ## The six laws → what the app does
 

@@ -97,18 +97,20 @@ function isLight() {
 }
 systemLight.addEventListener('change', () => applyAccent());
 // Views: how much each post shows. Labels live only here, so renaming a view is a one-line change.
+// (The stored keys stay cards / titles / minimal, so saved settings and backups keep working.)
+// "dynomight mode" after dynomight, whose request it was, and whose post this reader is built on.
 const VIEWS = [
-  ['cards', 'Cards', 'Each blog’s newest post large, with summary and picture.'],
-  ['titles', 'Titles', 'One line per post, with date, length and buttons.'],
-  ['minimal', 'Minimal', 'Just “Title (5m)”. Point at a post, or tap its (5m), for a preview with the buttons.'],
+  ['cards', 'Magazine', 'Each blog’s newest post large, with summary and picture.'],
+  ['titles', 'List', 'One line per post, with date, length and buttons.'],
+  ['minimal', 'dynomight', 'Just “Title (5m)”, no colours. Point at a post, or tap its (5m), for a preview with the buttons.'],
 ];
 const CUSTOM_VIEW = ['custom', 'Custom', 'Your own mix, set under Advanced settings below.'];
 // What each view shows. A custom profile starts from one of these and is kept in prefs.custom,
 // so it travels with backups and sync files like every other setting.
 const PRESETS = {
-  cards:   { base: 'cards',   date: true,  length: true, read: true,  heart: true,  later: true,  votes: true,  pictures: true,  lines: null, peek: false, print: true },
-  titles:  { base: 'titles',  date: true,  length: true, read: true,  heart: true,  later: true,  votes: true,  pictures: true,  lines: null, peek: false, print: true },
-  minimal: { base: 'minimal', date: false, length: true, read: false, heart: false, later: false, votes: false, pictures: false, lines: 0,    peek: true,  print: false },
+  cards:   { base: 'cards',   date: true,  length: true, read: true,  heart: true,  later: true,  votes: true,  pictures: true,  lines: null, peek: false, print: true,  logos: true,  updated: true, colors: true },
+  titles:  { base: 'titles',  date: true,  length: true, read: true,  heart: true,  later: true,  votes: true,  pictures: true,  lines: null, peek: false, print: true,  logos: true,  updated: true, colors: true },
+  minimal: { base: 'minimal', date: false, length: true, read: false, heart: false, later: false, votes: false, pictures: false, lines: 0,    peek: true,  print: false, logos: false, updated: true, colors: false },
 };
 // "Mark all as read" moved under Advanced: whoever had it on keeps seeing Advanced.
 const advancedOn = () => S?.user?.prefs?.advanced ?? !!S?.user?.prefs?.markAll;
@@ -131,6 +133,9 @@ function applyLook() {
   root.classList.toggle('mf-noprint', !L.print);
   root.classList.toggle('mf-lines', custom && L.lines != null);
   root.classList.toggle('mf-nosum', L.lines === 0);
+  root.classList.toggle('mf-nologo', !L.logos);
+  root.classList.toggle('mf-noupdated', !L.updated);
+  root.classList.toggle('mf-mono', !L.colors);
   root.style.setProperty('--sum-lines', String(Math.max(1, +L.lines || 1)));
 }
 function applyAccent() {
@@ -170,6 +175,11 @@ function ago(ts) {
   if (s < 86400 * 30) return Math.round(s / 86400) + 'd ago';
   if (s < 86400 * 365) return Math.round(s / 86400 / 30) + 'mo ago';
   return (s / 86400 / 365).toFixed(1).replace(/\.0$/, '') + 'y ago';
+}
+// A post's or blog's age as just "3d" (less text; "ago" goes without saying). The full date is in the tooltip.
+function agoEl(ts, attrs = {}) {
+  const full = ts ? new Date(ts * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : '';
+  return h('span', { ...attrs, title: full || null }, ago(ts).replace(/ ago$/, ''));
 }
 const minutes = w => w < 120 ? 'short' : Math.max(1, Math.round(w / 230)) + ' min';
 const minutesShort = w => '(' + (w < 120 ? '<1m' : Math.max(1, Math.round(w / 230)) + 'm') + ')';
@@ -442,16 +452,25 @@ function fetchHelp(raw) {
   return { short: 'fetch failing', text: 'Couldn’t fetch the latest posts last time. It tries again on the next refresh.' };
 }
 const isRead = p => (S.user.reads[p.id]?.max || 0) >= 0.9;
-function checkIcon() {
+// The read mark is a small progress circle: empty until you've read some of a post, a slice
+// for how far you got (shown at most 85% full), and full once the post counts as read
+// (you reached the end, read 90%, or marked it). It replaces the old tick and the words
+// "Read" and "Resume · 40%", which took room the buttons need on phones.
+function readShare(p) {
+  const r = S.user.reads[p.id];
+  if (isRead(p)) return 1;
+  return Math.min(0.85, Math.max(r?.max || 0, r?.pos || 0));
+}
+function readIcon(share) {
   const NS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('width', '1em'); svg.setAttribute('height', '1em');
-  svg.setAttribute('aria-hidden', 'true');
-  const c = document.createElementNS(NS, 'circle');
-  c.setAttribute('cx', '8'); c.setAttribute('cy', '8'); c.setAttribute('r', '6.2');
-  const path = document.createElementNS(NS, 'path');
-  path.setAttribute('d', 'M5.2 8.3 7.2 10.2 10.9 6'); path.setAttribute('class', 'tick');
-  svg.append(c, path);
+  const mk = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+  const svg = mk('svg', { viewBox: '0 0 16 16', width: '1em', height: '1em', 'aria-hidden': 'true', class: 'fr-pie' });
+  svg.append(mk('circle', { cx: 8, cy: 8, r: 6.2, class: 'fr-pie-ring' }));
+  if (share >= 1) svg.append(mk('circle', { cx: 8, cy: 8, r: 6.2, class: 'fr-pie-fill' }));
+  else if (share >= 0.03) {
+    const a = share * 2 * Math.PI, x = 8 + 6.2 * Math.sin(a), y = 8 - 6.2 * Math.cos(a);
+    svg.append(mk('path', { class: 'fr-pie-fill', d: `M8 8V1.8A6.2 6.2 0 ${share > 0.5 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}Z` }));
+  }
   return svg;
 }
 // Mark as read / unread. A manual mark is remembered as such, so it never
@@ -468,10 +487,11 @@ function toggleRead(p) {
   model = train();
 }
 function readButton(p, onchange) {
-  const on = isRead(p);
-  return h('button', { class: 'fr-rate read' + (on ? ' on' : ''), title: on ? 'Read (click to mark unread)' : 'Mark as read',
-    'aria-label': 'Read', 'aria-pressed': String(on),
-    onclick: (ev) => { ev.preventDefault(); toggleRead(p); onchange?.(); } }, checkIcon());
+  const on = isRead(p), share = readShare(p), pct = Math.round(Math.min(0.99, S.user.reads[p.id]?.max || 0) * 100);
+  const label = on ? 'Read. Click to mark unread' : share >= 0.03 ? `${pct}% read, reopens where you stopped. Click to mark read` : 'Not read yet. Click to mark read';
+  return h('button', { class: 'fr-rate read' + (on ? ' on' : share >= 0.03 ? ' part' : ''), title: label,
+    'aria-label': label, 'aria-pressed': String(on),
+    onclick: (ev) => { ev.preventDefault(); toggleRead(p); onchange?.(); } }, readIcon(share));
 }
 // "Mark all as read" for a list, with a few seconds to undo. Bulk marks are
 // remembered as manual, so they say nothing to the Muse about your taste.
@@ -501,12 +521,9 @@ function markAllRead(todo) {
     model = train();
   }]], 8000, { countdown: true });
 }
-function progressNote(p) {
-  const r = S.user.reads[p.id];
-  if (r?.pos > 0.03 && r.pos < 0.9) return h('span', { class: 'fr-resume', title: 'You stopped here; it reopens at this point' }, 'Resume · ' + Math.round(r.pos * 100) + '%');
-  if ((r?.max || 0) >= 0.9) return h('span', { class: 'fr-done' }, 'Read');
-  return null;
-}
+
+const narrowScreen = matchMedia('(max-width: 640px)');
+narrowScreen.addEventListener('change', () => { if (!location.hash.startsWith('#/post/')) route(); });
 
 // One post. Variants: 'lead' (big, with summary and image), 'row' (Substack-
 // archive style: title, summary, small image), 'mini' (title + one summary line),
@@ -534,11 +551,12 @@ function postItem(p, opts = {}) {
   const buttons = [L.heart ? saveButton(p, rerender) : null, L.later ? laterButton(p, rerender) : null];
   const rates = buttons.some(Boolean) || L.votes ? h('span', { class: 'fr-rates' }, ...buttons,
     buttons.some(Boolean) && L.votes ? h('i', { class: 'fr-vsep', 'aria-hidden': 'true' }) : null, L.votes ? rateButtons(p, rerender) : null) : null;
-  const underImg = img && rates && (variant === 'mini' || variant === 'row' || variant === 'lead');
+  // Computers put the buttons under the picture; phones keep them on the date line, one row for everything.
+  const underImg = img && rates && !narrowScreen.matches && (variant === 'mini' || variant === 'row' || variant === 'lead');
   const meta = h('div', { class: 'fr-meta' },
     showBlog && variant !== 'lead' && !minimal ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null,
-    L.date ? h('span', {}, ago(p.date)) : null, L.length && !minimal ? h('span', {}, minutes(p.words)) : null,
-    L.read ? h('span', { class: 'fr-readstate' }, progressNote(p), readButton(p, rerender)) : null,
+    L.date ? agoEl(p.date) : null, L.length && !minimal ? h('span', {}, minutes(p.words)) : null,
+    L.read ? h('span', { class: 'fr-readstate' }, readButton(p, rerender)) : null,
     why ? h('span', { class: 'fr-why' }, why) : null,
     underImg ? null : rates);
   const hasMeta = meta.childElementCount > 0;
@@ -562,8 +580,12 @@ function postItem(p, opts = {}) {
     const t = bodyText(html);
     if (t.length > sum.length + 20) { sumEl.textContent = t; sumEl.hidden = false; }
   });
-  el.append(h('div', { class: 'fr-item-text' }, variant === 'lead' ? blogLine : null, title, sumEl, hasMeta ? meta : null));
+  // Phones: beside a small picture the text column is too narrow for the date line and buttons, so
+  // that line goes under both, at full width.
+  const metaBelow = hasMeta && img && narrowScreen.matches && variant !== 'lead';
+  el.append(h('div', { class: 'fr-item-text' }, variant === 'lead' ? blogLine : null, title, sumEl, hasMeta && !metaBelow ? meta : null));
   if (img) el.append(underImg ? h('div', { class: 'fr-media' }, img, rates) : img);
+  if (metaBelow) { meta.classList.add('fr-meta-below'); el.classList.add('meta-below'); el.append(meta); }
   return el;
 }
 
@@ -579,8 +601,8 @@ function peekCard(p, row) {
   const draw = () => fill(card,
     h('div', { class: 'fr-meta' },
       h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)),
-      h('span', {}, ago(p.date)), h('span', {}, minutes(p.words)),
-      h('span', { class: 'fr-readstate' }, progressNote(p), readButton(p, refresh))),
+      agoEl(p.date), h('span', {}, minutes(p.words)),
+      h('span', { class: 'fr-readstate' }, readButton(p, refresh))),
     sumEl.textContent ? sumEl : null,
     h('div', { class: 'fr-rates fr-peek-actions' }, saveButton(p, refresh), laterButton(p, refresh),
       h('i', { class: 'fr-vsep', 'aria-hidden': 'true' }), ...rateButtons(p, refresh)));
@@ -723,7 +745,7 @@ function viewHome() {
             cards ? (aboutOf(fid) ? h('span', { class: 'fr-about' }, aboutOf(fid)) : null)
                   : (f.subtitle && view === 'titles' ? h('span', { class: 'fr-blog-sub' }, f.subtitle) : null)),
           pinnedTop ? h('span', { class: 'fr-chip accent', title: 'Pinned: stays on top until you finish its recent posts' }, 'Pinned') : null,
-          h('span', { class: 'fr-when' }, ago(vis[0].date))),
+          agoEl(vis[0].date, { class: 'fr-when' })),
         cards
           ? [postItem(vis[0], { variant: 'lead', fade: isOld(vis[0]) }),
              vis.length > 1 ? h('div', { class: 'fr-more' }, vis.slice(1).map(p => postItem(p, { variant: 'mini', fade: isOld(p) }))) : null]
@@ -788,7 +810,7 @@ function viewBlogs(query = '') {
             f.categories?.length ? h('span', { class: 'fr-cats' }, catChips(f.id)) : null),
           tip ? h('span', { class: 'fr-chip accent', title: '“' + tip.title + '” looks like your kind of thing' }, 'Maybe this') : null,
           levelOf(f.id) !== 'normal' ? h('span', { class: 'fr-chip' }, LEVEL_NAMES[levelOf(f.id)]) : null,
-          h('span', { class: 'fr-when' }, latest ? ago(latest.date) : ''));
+          (latest ? agoEl(latest.date, { class: 'fr-when' }) : h('span', { class: 'fr-when' })));
       })) : null)));
   };
   input.addEventListener('input', render);
@@ -1118,8 +1140,6 @@ function viewSettings() {
   slider.addEventListener('change', () => { patchUser(['prefs', 'slider'], +slider.value); model = train(); });
   const per = h('input', { type: 'number', min: 1, max: 10, value: p.perBlog || 3 });
   per.addEventListener('change', () => patchUser(['prefs', 'perBlog'], Math.min(10, Math.max(1, +per.value || 3))));
-  const every = h('input', { type: 'number', min: 5, max: 1440, value: p.refreshMinutes || 60 });
-  every.addEventListener('change', () => patchUser(['prefs', 'refreshMinutes'], Math.max(5, +every.value || 60)));
   const nr = Object.keys(S.user.ratings).length, nread = Object.keys(S.user.reads).length;
   const layout = h('div', { class: 'fr-seg', role: 'group', 'aria-label': 'View' },
     ...viewsNow().map(([k, label, desc]) => h('button', {
@@ -1148,7 +1168,6 @@ function viewSettings() {
       nr ? h('button', { class: 'fr-btn link', onclick: () => { if (confirm('Forget all your up/down votes?')) { for (const k of Object.keys(S.user.ratings)) patchUser(['ratings', k], null); model = train(); viewSettings(); } } }, ' Forget votes') : null),
     h('label', { class: 'fr-field' }, h('strong', {}, 'Posts per blog on Home '), per),
     advancedSettings(),
-    h('label', { class: 'fr-field' }, h('strong', {}, 'Check blogs every '), every, ' minutes'),
     h('h2', {}, 'Global filters'),
     h('p', { class: 'fr-sub' }, 'Filters for a single blog live on that blog’s page. These apply everywhere:'),
     globalRules(),
@@ -1182,7 +1201,7 @@ function advancedSettings() {
     applyAccent(); viewSettings();
   });
   const head = h('label', { class: 'fr-field' }, sw, h('strong', {}, ' Advanced settings'),
-    h('span', { class: 'fr-sub small' }, ' More choices: your own custom view, and Mark all as read.'));
+    h('span', { class: 'fr-sub small' }, ' More choices: your own custom view, Mark all as read, and how often to check blogs.'));
   if (!on) return head;
   const c = customLook();
   const save = (next) => {
@@ -1210,10 +1229,18 @@ function advancedSettings() {
         h('div', { class: 'fr-checks' }, box('date', 'Date'), box('length', 'Reading time'), box('read', 'Read mark'),
           box('heart', 'Heart'), box('later', 'Read later'), box('votes', 'Votes ↑ / ↓'))),
       h('div', { class: 'fr-field' }, h('strong', {}, 'Around the posts'),
-        h('div', { class: 'fr-checks' }, box('pictures', 'Pictures'), box('peek', 'Preview card when pointing at a title (Titles and Minimal)'),
+        h('div', { class: 'fr-checks' }, box('logos', 'Blog logos'), box('pictures', 'Pictures'),
+          box('peek', 'Preview card when pointing at a title (List and dynomight)'),
+          box('colors', 'Coloured symbols (pink heart, green read mark…)'), box('updated', '“Last updated” on Today'),
           box('print', 'Printer’s marks'))),
       h('label', { class: 'fr-field' }, h('strong', {}, 'Lines of summary '), lines),
-      markAllSetting()));
+      markAllSetting()),
+    h('label', { class: 'fr-field' }, h('strong', {}, 'Check blogs every '), refreshEvery(), ' minutes'));
+}
+function refreshEvery() {
+  const every = h('input', { type: 'number', min: 5, max: 1440, value: S.user.prefs.refreshMinutes || 60 });
+  every.addEventListener('change', () => patchUser(['prefs', 'refreshMinutes'], Math.max(5, +every.value || 60)));
+  return every;
 }
 function markAllSetting() {
   const box = h('input', { type: 'checkbox', checked: S.user.prefs.markAll ? true : null });

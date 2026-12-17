@@ -27,7 +27,7 @@ const OUT = path.join(__dirname, '..', 'screenshots');
   const page = await ctx.newPage();
   // first start: the view chooser, before anything is picked
   await shot(page, '8-pick-a-view.png', '#/home', { clip: { x: 0, y: 0, width: 1280, height: 600 } });
-  await page.locator('.fr-chooser-opt', { hasText: 'Cards' }).click(); await page.waitForTimeout(600);
+  await page.locator('.fr-chooser-opt', { hasText: 'Magazine' }).click(); await page.waitForTimeout(600);
   // favourite two posts (heart) and mark one read, so Saved and the read tick have something to show
   const stars = page.locator('button.star'); for (const i of [0, 3]) await stars.nth(i).click();
   // mark a post in the second card read: the first card is dynomight's pinned post, which stays on top only while unread
@@ -44,9 +44,9 @@ const OUT = path.join(__dirname, '..', 'screenshots');
     await p.goto('about:blank'); await p.goto(DEMO + '#/home'); await p.waitForTimeout(1000);
     await p.evaluate(() => document.getElementById('mf-demo')?.remove());
   } });
-  await pick(page, 'Titles');
+  await pick(page, 'List');
   await shot(page, '9-view-titles.png', '#/home');
-  await pick(page, 'Minimal');
+  await pick(page, 'dynomight');
   // Minimal hides everything but "Title (5m)": point at one post to show its preview card
   await shot(page, '10-view-minimal.png', '#/home', { before: p => p.locator('.fr-min').nth(2).hover() });
   // Advanced settings opened, with a custom profile started from Minimal
@@ -58,10 +58,10 @@ const OUT = path.join(__dirname, '..', 'screenshots');
   const phone = await browser.newContext({ ...pw.devices['Pixel 7'] });
   const pp = await phone.newPage();
   await shot(pp, '11-phone-pick-a-view.png', '#/home');
-  await pp.locator('.fr-chooser-opt', { hasText: 'Cards' }).click(); await pp.waitForTimeout(800);
+  await pp.locator('.fr-chooser-opt', { hasText: 'Magazine' }).click(); await pp.waitForTimeout(800);
   await shot(pp, '7-phone.png', '#/home');
   // Minimal on a phone: tap a post's (5m) and its preview opens in place
-  await pick(pp, 'Minimal');
+  await pick(pp, 'dynomight');
   await shot(pp, '12-phone-preview.png', '#/home', { before: p => p.locator('button.fr-len').nth(1).tap() });
   await browser.close();
   console.log('screenshots written to', OUT);

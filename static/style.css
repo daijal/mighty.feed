@@ -6,7 +6,7 @@
   --paper: #07060a; --surface: #0c0b10; --surface-2: #15131b; --ink: #f4f1f8; --ink-2: #d6d0de;
   --muted: #a39cae; --faint: #6f6879; --line: #3b2d4f; --line-2: #231d2c;
   --accent: #c58af9; --accent-2: #a970e8; --accent-soft: rgba(197, 138, 249, .15); --accent-ink: #0d0714; --warn: #ff9e7a;
-  --heart: #f74da8; --down: #ff8fa8;
+  --heart: #e460a7; --down: #ff8fa8;
   --shadow: none; --shadow-hover: 0 0 0 1px var(--accent-2), 0 8px 30px rgba(140, 80, 220, .18);
   --serif: "Iowan Old Style", "Charter", "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
   --display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
@@ -120,7 +120,7 @@ a.fr-blog-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .fr-compact-list { list-style: none; margin: 0; padding: 0; }
 .fr-compact { padding: .3rem 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .8rem; }
 .fr-compact .fr-t { font-size: 1.05rem; flex: 1 1 18rem; }
-.fr-compact .fr-meta { flex: none; }
+.fr-compact .fr-meta { flex: 0 1 auto; max-width: 100%; min-width: 0; }   /* may shrink and wrap: never wider than the post */
 
 /* read / old / hidden states: quiet, never gone */
 .fr-item.seen .fr-t { color: var(--muted); font-weight: 500; }
@@ -502,7 +502,7 @@ main { max-width: 56rem; margin: 0 auto; padding: 1.8rem 1.5rem 6rem; }
 @media (max-width: 640px) { .fr-nav { flex: 0 0 100%; } }
 
 /* ---------- Dec 15, round 3 ---------- */
-:root { --line: #2a2730; --line-2: #1d1b22; --up: #6fdc8c; }
+:root { --line: #2a2730; --line-2: #1d1b22; --up: #7bd092; }
 .fr-blog, .fr-card { border-color: var(--line); }
 .fr-blog:hover { box-shadow: 0 0 0 1px var(--hover-line); }
 .fr-masthead h1, .fr-pagehead h1, .fr-feedhead h1 { font-family: var(--mono); font-weight: 700; letter-spacing: -.03em; }
@@ -578,7 +578,7 @@ main:focus-visible { outline: none; }
 [data-theme=light] {
   --paper: #f6f4ef; --surface: #ffffff; --surface-2: #f0ede6; --ink: #1b1820; --ink-2: #3d3845;
   --muted: #5f5868; --faint: #7a7383; --line: #ddd8ce; --line-2: #ebe7df; --hover-line: #c9c3b8;
-  --heart: #f74da8; --down: #c2365c; --up: #1f8a46; --warn: #a3401c;
+  --heart: #e460a7; --down: #c2365c; --up: #2b7e49; --warn: #a3401c;
   color-scheme: light;
 }
 [data-theme=light] .fr-av { color: #1b1820; }
@@ -594,10 +594,7 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 .fr-skip:focus { top: .6rem; }
 
 /* mark as read / unread */
-.fr-rate.read:hover { color: var(--up); background: var(--surface-2); }
-.fr-rate.read.on { color: var(--up); background: none; }
-.fr-rate.read.on svg circle { fill: currentColor; }
-.fr-rate.read.on svg .tick { stroke: var(--paper); fill: none; }
+.fr-rate.read:hover { color: var(--accent); background: var(--surface-2); }
 
 /* ---------- phones: post rows ---------- */
 @media (max-width: 640px) {
@@ -800,7 +797,8 @@ button.fr-len:hover, .fr-item.open button.fr-len { color: var(--accent); backgro
    and far from the previous blog's, so it can't be read as one more post title. */
 .fr-blog.min, .fr-blog.min:hover { background: none; border: 0; border-top: 1px solid var(--line-2); border-radius: 0; box-shadow: none;
   padding: .85rem 0 0; margin-bottom: 1.6rem; }
-.fr-blog.min .fr-av, .fr-blog.min .fr-blog-sub { display: none; }
+.fr-blog.min .fr-blog-sub { display: none; }
+.fr-blog.min .fr-av { --size: 16px; border-radius: 4px; font-size: .6rem; }
 .fr-blog.min .fr-blog-head { margin-bottom: 0; min-height: 0; gap: .5rem; }
 .fr-blog.min .fr-blog-id { line-height: 1; }
 .fr-blog.min .fr-min { --min-bg: var(--paper); }
@@ -832,8 +830,8 @@ button.fr-len:hover, .fr-item.open button.fr-len { color: var(--accent); backgro
 /* Safety net (phones): the date line and its buttons never run past the post's edge.
    Posts paint inside their own box (content-visibility), so anything wider was cut off;
    now the buttons wrap onto another line instead. */
-.fr-item-text > .fr-meta { max-width: 100%; }
-.fr-item-text > .fr-meta > .fr-rates { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
+.fr-item-text > .fr-meta, .fr-compact > .fr-meta { max-width: 100%; }
+:is(.fr-item-text, .fr-compact) > .fr-meta > .fr-rates { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
 .fr-rates > .fr-rate { flex: none; }
 @media (max-width: 640px) {
   /* the three choices as compact rows: small drawing on the left, words on the right */
@@ -847,3 +845,36 @@ button.fr-len:hover, .fr-item.open button.fr-len { color: var(--accent); backgro
 .fr-item.old.has-peek { opacity: 1; }
 .fr-item.old.has-peek > :not(.fr-peek) { opacity: .78; }
 [data-theme=light] .fr-item.old.has-peek > :not(.fr-peek) { opacity: 1; }
+
+/* Read mark: a progress circle. Empty ring = not read, a slice = how far you got (at most 85%),
+   full = read. Grey while unread, the accent colour once started (part or full). */
+.fr-pie .fr-pie-ring { fill: none !important; stroke: currentColor; stroke-width: 1.5; }
+.fr-pie .fr-pie-fill { fill: currentColor !important; stroke: none; }
+.fr-rate.read { color: var(--faint); }
+.fr-rate.read.part { color: var(--accent); }
+.fr-rate.read.on, .fr-rate.read.on:hover { color: var(--accent); background: none; }   /* read: the same accent as part-read, just full */
+.fr-meta .fr-rate.read.part { opacity: 1; }
+
+/* Settings: what the page shows around the posts */
+.mf-nologo .fr-av { display: none; }
+.mf-noupdated .fr-checked { display: none; }
+/* No colours (dynomight mode): symbols in the text colour, states shown by shape alone
+   (filled heart, filled circle, bolder arrows). */
+.mf-mono :is(.fr-rate.on, .fr-rate.star.on, .fr-rate.up.on, .fr-rate.down.on, .fr-rate.later.on, .fr-rate.read.on, .fr-rate.read.part) {
+  color: var(--ink-2); background: none; border-color: transparent; }
+.mf-mono :is(.fr-rate.star, .fr-rate.later, .fr-rate.read, .fr-rate.up, .fr-rate.down):hover { color: var(--ink); }
+.mf-mono .fr-blog.min .fr-blog-name { color: var(--muted); }
+.mf-mono .fr-t:hover { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+/* Phones: date, length, read circle and the four buttons fit one line (buttons keep a 38 x 44px tap area). */
+@media (max-width: 640px) {
+  .fr-meta { column-gap: .35rem; }
+  .fr-meta > span:not(.fr-rates):not(.fr-why) + span:not(.fr-rates):not(.fr-why)::before { margin-right: .35rem; }
+  .fr-meta .fr-rates .fr-rate { width: 38px; }
+  .fr-meta .fr-rates .fr-vsep { margin: 0; }
+}
+@media (max-width: 640px) and (pointer: coarse) { .fr-readstate > .fr-rate.read { min-width: 32px; } }
+@media (max-width: 640px) {
+  .fr-item.meta-below { flex-wrap: wrap; row-gap: .25rem; }
+  .fr-item.meta-below > .fr-item-text { flex: 1 1 0; }
+  .fr-item.meta-below > .fr-meta-below { flex: 0 0 100%; order: 3; }
+}
