@@ -6,7 +6,7 @@
   --paper: #07060a; --surface: #0c0b10; --surface-2: #15131b; --ink: #f4f1f8; --ink-2: #d6d0de;
   --muted: #a39cae; --faint: #6f6879; --line: #3b2d4f; --line-2: #231d2c;
   --accent: #c58af9; --accent-2: #a970e8; --accent-soft: rgba(197, 138, 249, .15); --accent-ink: #0d0714; --warn: #ff9e7a;
-  --star: #f2d36b; --down: #ff8fa8;
+  --heart: #f74da8; --down: #ff8fa8;
   --shadow: none; --shadow-hover: 0 0 0 1px var(--accent-2), 0 8px 30px rgba(140, 80, 220, .18);
   --serif: "Iowan Old Style", "Charter", "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
   --display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
@@ -289,8 +289,8 @@ article.fr-article .footnotes { font-size: .95rem; color: var(--ink-2); border-t
 .fr-rate.on svg { fill: currentColor; }
 .fr-rate.up.on { color: var(--accent); background: var(--accent-soft); }
 .fr-rate.down.on { color: var(--down); background: color-mix(in srgb, var(--down) 14%, transparent); }
-.fr-rate.star.on { color: var(--star); background: color-mix(in srgb, var(--star) 14%, transparent); }
-.fr-rate.star:hover { color: var(--star); }
+.fr-rate.star.on { color: var(--heart); background: color-mix(in srgb, var(--heart) 14%, transparent); }
+.fr-rate.star:hover { color: var(--heart); }
 .fr-end-sep { width: 1px; height: 1.2rem; background: var(--line); margin: 0 .4rem; }
 .fr-empty-mark svg { width: 2rem; height: 2rem; fill: none; stroke: currentColor; stroke-width: 1; }
 
@@ -412,8 +412,8 @@ h2 { font-family: var(--mono); letter-spacing: .06em; }
 .fr-rate:hover { background: var(--accent-soft); color: var(--ink); }
 .fr-rate.up.on { background: var(--accent); color: var(--accent-ink); }
 .fr-rate.down.on { background: var(--down); border-color: var(--down); color: var(--accent-ink); }
-.fr-rate.star.on { background: var(--star); border-color: var(--star); color: #1a1405; }
-.fr-rate.star:hover { color: var(--star); border-color: var(--star); }
+.fr-rate.star.on { background: var(--heart); border-color: var(--heart); color: #1a1405; }
+.fr-rate.star:hover { color: var(--heart); border-color: var(--heart); }
 .fr-vsep { display: inline-block; width: 1px; height: 1.5rem; background: var(--line); margin: 0 .45rem; }
 @media (hover: none) { .fr-rate { opacity: 1; } }
 
@@ -481,12 +481,12 @@ main { max-width: 56rem; margin: 0 auto; padding: 1.8rem 1.5rem 6rem; }
 .fr-rates { gap: .1rem; }
 .fr-rate, .fr-rate.up, .fr-rate.down { width: 26px; height: 26px; border: 0; background: none; color: var(--faint); border-radius: 6px; font-size: .92rem; }
 .fr-rate:hover, .fr-rate.up:hover, .fr-rate.down:hover { color: var(--ink); background: var(--surface-2); }
-.fr-rate.star:hover { color: var(--star); background: var(--surface-2); }
+.fr-rate.star:hover { color: var(--heart); background: var(--surface-2); }
 .fr-rate.later:hover { color: var(--accent); background: var(--surface-2); }
 .fr-rate.later.on { background: none; color: var(--accent); }
 .fr-rate.up.on { background: none; color: var(--accent); }
 .fr-rate.down.on { background: none; color: var(--down); }
-.fr-rate.star.on { background: none; border: 0; color: var(--star); }
+.fr-rate.star.on { background: none; border: 0; color: var(--heart); }
 .fr-rate.on svg { fill: currentColor; stroke: currentColor; }
 .fr-vsep { height: .9rem; margin: 0 .25rem; background: var(--line-2); }
 .fr-actions .fr-rate, .fr-end-rate .fr-rate { width: 32px; height: 32px; font-size: 1.1rem; }
@@ -578,7 +578,7 @@ main:focus-visible { outline: none; }
 [data-theme=light] {
   --paper: #f6f4ef; --surface: #ffffff; --surface-2: #f0ede6; --ink: #1b1820; --ink-2: #3d3845;
   --muted: #5f5868; --faint: #7a7383; --line: #ddd8ce; --line-2: #ebe7df; --hover-line: #c9c3b8;
-  --star: #b07d00; --down: #c2365c; --up: #1f8a46; --warn: #a3401c;
+  --heart: #f74da8; --down: #c2365c; --up: #1f8a46; --warn: #a3401c;
   color-scheme: light;
 }
 [data-theme=light] .fr-av { color: #1b1820; }
@@ -711,7 +711,7 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 .fr-rate svg.fr-ic { stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .fr-rate svg.fr-ic .fr-ic-dot { fill: currentColor; stroke: none; }
 .fr-rate.up.on svg.fr-ic, .fr-rate.down.on svg.fr-ic { fill: none; stroke-width: 2.4; }
-.fr-empty-mark svg.fr-ic { stroke-width: 1.2; }
+.fr-empty-mark svg.fr-ic { width: 2.5rem; height: 2.5rem; stroke-width: 1.2; }   /* the heart drawn as large as the old star was */
 
 /* Typography roles */
 .fr-masthead h1, .fr-pagehead h1 { font-family: var(--courier); font-weight: 700; }
