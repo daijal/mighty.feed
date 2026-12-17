@@ -706,6 +706,13 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 }
 @media (max-width: 359px) { .fr-press { display: none; } }
 
+/* Post action icons (heart, double-chevron votes): the supplied 22 x 22 artwork at its own stroke.
+   Buttons keep their sizes, gaps and tap areas; only the drawing inside changes. */
+.fr-rate svg.fr-ic { stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.fr-rate svg.fr-ic .fr-ic-dot { fill: currentColor; stroke: none; }
+.fr-rate.up.on svg.fr-ic, .fr-rate.down.on svg.fr-ic { fill: none; stroke-width: 2.4; }
+.fr-empty-mark svg.fr-ic { stroke-width: 1.2; }
+
 /* Typography roles */
 .fr-masthead h1, .fr-pagehead h1 { font-family: var(--courier); font-weight: 700; }
 .fr-masthead > .fr-sub, .fr-pagehead > .fr-sub { font-family: "Source Sans 3", var(--mono); font-weight: 400; }

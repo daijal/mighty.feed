@@ -149,7 +149,7 @@ you mostly save things to read *later*, it slightly over-weights them.
 ## Accessibility pass (Dec 15)
 
 - Checked every page with axe-core 4 in both themes: no violations left (the remaining ones were an unlabelled filter dropdown, a logo label that didn't match its visible text, and an empty table header in the demo's sample post).
-- Star, read-later and vote buttons keep small icons but have a 34px tap area, 44px on touch screens.
+- Heart (favourite), read-later and vote buttons keep small icons but have a 34px tap area, 44px on touch screens.
 - Button names stay constant ("Favourite", "Read later", "Vote up", "Vote down"); `aria-pressed` says whether they are on, which is how screen readers expect toggle buttons to work.
 - A "Skip to content" link appears on the first Tab press and moves focus to the page content.
 - Dates and reading times are slightly larger and brighter; the quiet icons use `--muted` instead of `--faint`.

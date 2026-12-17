@@ -101,7 +101,7 @@ Your blogs and reading history are never stored inside the program, so updating 
 | **Blogs** | All your blogs, grouped by how much you actually read them. Type to search. |
 | **Muse's Pick** | At most seven recent posts you probably shouldn't miss, no more than two per blog. Deliberately short. |
 | **Everything** | Every recent post in one list, for when you do want the firehose. Your filters still apply. The search box at the top finds any stored post by title, summary, blog name or tag. |
-| **Saved** | Posts you starred (*Favourites*) or bookmarked (*Read later*), each with its own search box. Saved posts are kept even if you unsubscribe from the blog. |
+| **Saved** | Posts you saved with the heart (*Favourites*) or bookmarked (*Read later*), each with its own search box. Saved posts are kept even if you unsubscribe from the blog. |
 | **Subscriptions** | Add blogs, set each blog's level on one screen, sort the list (A–Z, recently added, first added, latest post, level, or your taste), and import or export your list (OPML). |
 | **Settings** | Light or dark theme, accent colour, whether the Muse follows what you actually read or what you vote for, how often to check for new posts, an optional *Mark all as read* button, backups (automatic on the phone) and syncing with another device. |
 
