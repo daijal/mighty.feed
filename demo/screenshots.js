@@ -48,7 +48,7 @@ const OUT = path.join(__dirname, '..', 'screenshots');
   await shot(page, '9-view-titles.png', '#/home');
   await pick(page, 'dynomight');
   // Minimal hides everything but "Title (5m)": point at one post to show its preview card
-  await shot(page, '10-view-minimal.png', '#/home', { before: p => p.locator('.fr-min').nth(2).hover() });
+  await shot(page, '10-view-minimal.png', '#/home', { before: p => p.locator('.fr-min .fr-t').nth(2).hover().then(() => p.waitForTimeout(500)) });
   // Advanced settings opened, with a custom profile started from Minimal
   await shot(page, '13-advanced-settings.png', '#/settings', { before: async p => {
     await p.getByText('Advanced settings', { exact: false }).first().click(); await p.waitForTimeout(300);

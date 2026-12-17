@@ -765,14 +765,26 @@ button.fr-len:hover { color: var(--ink-2); }
 .fr-min .fr-rate { padding-block: 0; }
 .fr-list:has(> .fr-min) { padding: .7rem 1.25rem; }
 
-/* The preview: the post opens downwards in place, pushing the posts below it down (on a computer
-   after a short pause on the title, on a phone by tapping its (5m)). No floating box. */
-.fr-peek { display: none; max-width: 40rem; margin: .35rem 0 .55rem; padding: .7rem .9rem .5rem;
-  background: var(--surface-2); border-left: 2px solid var(--line); border-radius: 0 var(--radius) var(--radius) 0; }
-.fr-item.has-peek.peek-on > .fr-peek, .fr-item.has-peek:has(:focus-visible) > .fr-peek, .fr-item.has-peek.open > .fr-peek {
-  display: block; animation: fr-peek-in .14s ease-out; }
+/* The preview. Computers: a pop-up under the title (above it near the bottom of the window) that
+   eases in, covering the titles below without moving anything. Phones: tapping the title opens it
+   in place, pushing the posts below down. */
+.fr-peek { position: absolute; left: -.9rem; top: 100%; z-index: 30; width: min(34rem, calc(100% + 1.8rem)); margin-top: .15rem;
+  padding: .75rem .9rem .55rem; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 14px 40px rgba(0,0,0,.45), 0 2px 6px rgba(0,0,0,.25);
+  visibility: hidden; opacity: 0; transform: translateY(-4px) scale(.985); transform-origin: 1.5rem 0;
+  transition: opacity .16s ease, transform .16s ease, visibility 0s linear .16s; }
+.fr-item.peek-up > .fr-peek { top: auto; bottom: 100%; margin: 0 0 .15rem; transform: translateY(4px) scale(.985); transform-origin: 1.5rem 100%; }
+.fr-item.has-peek.peek-on > .fr-peek, .fr-item.has-peek.open > .fr-peek, .fr-item.has-peek:has(:focus-visible) > .fr-peek {
+  visibility: visible; opacity: 1; transform: none; transition: opacity .18s ease-out, transform .18s ease-out, visibility 0s; }
+.fr-item.has-peek.peek-on, .fr-item.has-peek.open, .fr-item.has-peek:focus-within { z-index: 30; }
+[data-theme=light] .fr-peek { box-shadow: 0 12px 32px rgba(30,20,40,.16), 0 2px 6px rgba(30,20,40,.08); }
+@media (prefers-reduced-motion: reduce) { .fr-peek, .fr-item.peek-up > .fr-peek { transform: none; transition: none; } }
+@media (hover: none) {
+  .fr-peek { position: static; display: none; width: auto; margin: .35rem 0 .55rem; transform: none; box-shadow: none;
+    visibility: visible; opacity: 1; transition: none; border-radius: 0 var(--radius) var(--radius) 0; border-width: 0 0 0 2px; }
+  .fr-item.has-peek.open > .fr-peek { display: block; animation: fr-peek-in .14s ease-out; }
+}
 @keyframes fr-peek-in { from { opacity: 0; transform: translateY(-3px); } }
-@media (prefers-reduced-motion: reduce) { .fr-item.has-peek > .fr-peek { animation: none; } }
 .fr-peek .fr-meta { flex-wrap: wrap; }
 .fr-peek-sum { font-family: var(--serif); color: var(--ink-2); font-size: .95rem; line-height: 1.5; margin: .45rem 0 .3rem;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; text-decoration: none; }
@@ -783,7 +795,6 @@ a.fr-peek-sum:hover { color: var(--ink); }
 .mf-mono .fr-peek-open { color: var(--ink-2); }
 .fr-peek-actions { display: flex; justify-content: flex-end; margin: 0; }
 .fr-peek .fr-rate { opacity: 1; }
-.fr-blog.min .fr-peek { background: var(--surface); }
   .fr-item.has-peek.open > .fr-peek { display: block; }
 }
 
@@ -897,9 +908,5 @@ a.fr-peek-sum:hover { color: var(--ink); }
    (the lift below a lead picture doesn't apply there). */
 .fr-meta > .fr-rates { margin-top: 0 !important; align-self: center; }
 
-/* Room kept above the page while a closed preview's height is made up (see closeHover in app.js). */
-.fr-topgap { height: 0; }
-.fr-topgap.closing { transition: height .3s ease-out; }
-@media (prefers-reduced-motion: reduce) { .fr-topgap.closing { transition: none; } }
 /* On Today the blog's name is already the heading above: don't repeat it in an opened post. */
 .fr-blog .fr-peek .fr-meta-blog { display: none; }

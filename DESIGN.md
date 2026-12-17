@@ -27,15 +27,16 @@ dynomight, whose request it was; the stored keys stay `cards`, `titles`, `minima
 the first time (and to existing users once, after updating) and always under Settings.
 dynomight mode: no colours on symbols; every list is titles only; blog avatars, card boxes and the printer's marks are gone; read posts still
 change colour. The rest of a post is in a **preview card** (blog, date, length, opening lines, all buttons, no
-picture). It opens *in place*, downwards, pushing the posts below down (the user's choice over a floating
-box). On a computer it opens after a 350ms pause on the title, so running the pointer down a list doesn't open
-everything. Trade-off: moving down out of an opened post closes it and the list shifts back up, so the pointer
-can land a few titles further on. On touch screens tapping the title (or its *(5m)*) opens and closes it, and
-the post opens from the preview's text or its *Open →* link: two taps to read, the user's choice, so a title
-tap is always safe to explore. With a mouse or keyboard the title still opens the post directly. Closing a preview the pointer has
-moved down out of doesn't pull the list up under the pointer: the page scrolls up by the same height at the
-same moment, so the posts under the pointer stay put and the ones above seem to move down. Near the top, where
-there's too little to scroll, a gap above the page makes up the rest; it closes as you scroll up towards it. The card lives inside its row, so Tab reaches its buttons in order.
+picture). On a computer it's a **pop-up**: pointing at the *title* (not the empty part of the row) for 300ms
+fades a card in under it, over the list, so nothing moves; near the bottom of the window it opens above the
+title instead. It stays while the pointer is on the title or the card (so the buttons can be clicked) and
+closes 180ms after it leaves both. History: an in-place version pushed the posts below down, then scrolled
+the page to keep the posts under the pointer still when it closed; the user dropped both after weighing where
+the reader's eyes are: the page shouldn't change shape because of where a pointer happens to rest. On touch
+screens tapping the title (or its *(5m)*) opens and closes it *in place* (a floating card would cover other
+posts and need its own way to close), and the post opens from the preview's text or its *Open →* link: two
+taps to read, the user's choice, so a title tap is always safe to explore. With a mouse or keyboard the title
+still opens the post directly. The card lives inside its row, so Tab reaches its buttons in order.
 
 **Advanced settings** keep the three views as the whole story for most people. Turned on, they add a fourth
 view, Custom: a profile in `prefs.custom` (so it's in backups and sync files like every setting) that starts
