@@ -6,7 +6,10 @@ blogs. No installation, no network. Used for the claude.ai preview page.
 
     python3 demo/build_demo.py      ->  demo/dist/index.html
 
-All blogs and posts below are invented sample content.
+The first post is real: dynomight's "Feed readers have colossal screaming design issues"
+(https://dynomight.net/feed-readers/, 14 Dec 2026), the post this app is built on. The demo
+shows only its title, subtitle and opening two paragraphs, and links to the original.
+All other blogs and posts below are invented sample content.
 Needs Pillow for the sample pictures (pip install pillow).
 """
 import base64
@@ -154,11 +157,15 @@ def icon(bg, fg, shape):
 P = lambda *paras: "".join(f"<p>{x}</p>" for x in paras)
 
 FEEDS = [
+    dict(id="d1a0000000f7", title="DYNOMIGHT", site="https://dynomight.net/",
+         subtitle="science and existential angst", siteDescription="",
+         note="The post this reader is built on.",
+         categories=["essays"], level="pin", icon=None),
     dict(id="allotment001", title="Allotment Diaries", site="https://allotment.example/",
          subtitle="Notes from a small vegetable plot",
          siteDescription="Essays on growing food in a rented allotment: what to plant, what to give up on, and how to keep going through a wet summer.",
          note="Slow, careful posts about vegetable growing. Usually worth it.",
-         categories=["gardening"], level="pin", icon=icon((44, 95, 79), (236, 226, 200), "leaf")),
+         categories=["gardening"], level="normal", icon=icon((44, 95, 79), (236, 226, 200), "leaf")),
     dict(id="saturday0002", title="The Saturday Ride", site="https://saturdayride.example/",
          subtitle="Cycling around the city, slowly",
          siteDescription="A weekly roundup of quiet routes, bike-shop finds and café stops, plus the occasional essay about getting around town on two wheels.",
@@ -204,12 +211,22 @@ BOARD_POST = P(
 )
 
 
+# The real post: only its opening, quoted, with the way to the rest. Text as published on dynomight.net.
+DYNOMIGHT_URL = "https://dynomight.net/feed-readers/"
+DYNOMIGHT_POST = P(
+    "We, as a civilization, have issues. Tiny snippets of text can’t deal, because stuff is complicated. Formal papers can deal, but they’re slow and kind of boring. So blogs are good.",
+    "Also, the things we’re attracted to often aren’t the things we want to be attracted to. (Who among us isn’t tempted by pie and sketchy aspartame studies?) If a company curates your media diet for you, they have incentives to exploit those attractions. So it’s good to curate your own media diet.",
+    f'<em>The demo shows the opening only. <a href="{DYNOMIGHT_URL}">Read the whole post on dynomight.net</a>.</em>',
+)
+
+
 def generic(summary, extra):
     return P(summary, extra, "<em>This is a sample post in the mighty_feed demo, shortened to a few paragraphs.</em>")
 
 
 POSTS = [
     # fid, title, summary, age (days), words, image kind, body
+    ("d1a0000000f7", "Feed readers have colossal screaming design issues", "for example being bad", 3, 6000, None, DYNOMIGHT_POST),
     ("allotment001", "Your vegetable plot is a pantry, not a showroom",
      "Most of us don't need a picture-perfect garden; we need one that keeps feeding us. That's fine, as long as we stop judging it by the wrong standard.", 0.4, 1180, "garden", FOOTNOTE_POST),
     ("allotment001", "Three weeks of sowing a little every Sunday",
@@ -276,9 +293,10 @@ def build_state():
                 P(summary) + "<ul><li><a href=\"https://example.com/\">A sample link</a>: one line on why it's worth a look.</li>"
                 "<li><a href=\"https://example.com/\">Another sample link</a>: a quiet route worth a detour.</li></ul>"
                 + P("<em>This is a sample post in the mighty_feed demo.</em>"))
-        posts[pid] = {"id": pid, "feed": fid, "title": title, "link": f"https://example.com/sample/{pid}", "age": age,
-                      "words": words, "summary": summary, "excerpt": summary, "image": covers.get(kind),
-                      "tags": [], "author": "", "content": body}
+        real = fid == "d1a0000000f7"
+        posts[pid] = {"id": pid, "feed": fid, "title": title, "link": DYNOMIGHT_URL if real else f"https://example.com/sample/{pid}",
+                      "age": age, "words": words, "summary": summary, "excerpt": summary, "image": covers.get(kind),
+                      "tags": [], "author": "dynomight" if real else "", "content": body}
     by_title = {p["title"]: p["id"] for p in posts.values()}
     t = by_title.__getitem__
     user = {
@@ -303,7 +321,7 @@ def build_state():
 # ---------------------------------------------------------------- page
 SHIM = r"""
 (() => {
-  const DAY = 86400e3, KEY = 'mightyfeed-demo-v2';
+  const DAY = 86400e3, KEY = 'mightyfeed-demo-v3';
   const seed = JSON.parse(document.getElementById('mf-demo-data').textContent);
   // Ages in the sample data are relative, so the demo always looks current.
   function fresh() {
@@ -388,7 +406,7 @@ DEMO_CSS = """
 #mf-file .row { display: flex; gap: .5rem; justify-content: flex-end; margin-top: .6rem; }
 """
 
-DEMO_BODY_TOP = """<div id="mf-demo" role="region" aria-label="About this demo"><span><strong>mighty_feed demo</strong> with invented sample blogs. Votes, stars and notes are kept in this browser only.</span>
+DEMO_BODY_TOP = """<div id="mf-demo" role="region" aria-label="About this demo"><span><strong>mighty_feed demo</strong> with one real post from dynomight.net and invented sample blogs. Votes, stars and notes are kept in this browser only.</span>
 <button type="button" id="mf-reset">Reset demo</button></div>"""
 DEMO_BODY_END = """<div id="mf-file" hidden><div role="dialog" aria-label="Exported file"><h2>file</h2>
 <p class="fr-sub small">Downloads are blocked in this preview, so here is the file's text to copy.</p>
@@ -415,6 +433,11 @@ def main():
     state = build_state()
     page = read_text(os.path.join(STATIC, "index.html"))
     css = read_text(os.path.join(STATIC, "style.css"))
+    # The demo is one file: the bundled fonts go into the CSS as data URIs.
+    for name in sorted(os.listdir(os.path.join(STATIC, "fonts"))):
+        if name.endswith(".woff2"):
+            with open(os.path.join(STATIC, "fonts", name), "rb") as f:
+                css = css.replace(f'url("/fonts/{name}")', "url(data:font/woff2;base64," + base64.b64encode(f.read()).decode() + ")")
     js = read_text(os.path.join(STATIC, "app.js"))
     svg = read_text(os.path.join(STATIC, "icon.svg"))
     icon_uri = "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
@@ -431,7 +454,7 @@ def main():
     page = page.replace('<script type="module" src="/app.js"></script>',
                         f'<script type="application/json" id="mf-demo-data">{data}</script>\n'
                         f"<script>{SHIM}</script>\n<script type=\"module\">{js}</script>\n{DEMO_BODY_END}")
-    assert "/app.js" not in page and "/style.css" not in page
+    assert "/app.js" not in page and "/style.css" not in page and "/fonts/" not in page
     path = os.path.join(OUT, "index.html")
     with open(path, "w", encoding="utf-8") as f:
         f.write(page)

@@ -13,7 +13,33 @@
 <body>
 <header class="fr-top">
   <a class="fr-skip" href="#/" id="fr-skip">Skip to content</a>
-  <a class="fr-brand" href="#/home" title="mighty_feed: back to Today"><span class="fr-prompt" aria-hidden="true">&gt;</span>mighty_feed<svg class="fr-rss" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="3.2" cy="12.8" r="1.9"/><path d="M1.6 6.6a7.8 7.8 0 0 1 7.8 7.8M1.6 1.6a12.8 12.8 0 0 1 12.8 12.8"/></svg></a>
+  <div class="fr-brandgroup">
+    <a class="fr-brand" href="#/home" aria-label="Mighty Feed" title="Mighty Feed: back to Today"><svg class="fr-logo" viewBox="210 270 1515 195" width="194" height="25" aria-hidden="true" focusable="false">
+      <circle cx="237" cy="364" r="20" fill="currentColor"/>
+      <path d="M271 305L338 362L271 419 M357 305L424 362L357 419" stroke="#c58afa" fill="none" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+      <g fill="none" stroke="currentColor" stroke-width="19" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M493 328H508V402M493 402H527M508 350C530 311 547 319 547 343V402H559M547 351C563 313 586 317 586 345V402H598"/>
+        <path d="M626 328H660V402M625 402H691"/>
+        <circle cx="657.5" cy="293.5" r="16" stroke="none" fill="currentColor"/>
+        <path d="M809 332Q805 309 782 328M783 350C783 313 727 315 727 350C727 385 783 383 783 350ZM740 370Q713 396 750 396H773C822 396 820 447 761 447C704 447 708 401 750 396"/>
+        <path d="M838 292H856V402M837 402H876M856 360C892 303 923 318 923 352V402H939"/>
+        <path d="M953 326H1022M982 295L978 375C978 402 1001 417 1031 385"/>
+        <path d="M1061 329H1093M1076 329L1107 391M1124 329H1151M1142 329L1095 427Q1084 451 1059 432"/>
+        <path d="M1181 425H1262" stroke-width="21"/>
+        <path d="M1293 326H1354M1304 402H1362M1325 402V320Q1325 275 1370 298"/>
+        <path d="M1400 359H1470C1466 312 1402 309 1399 359C1398 404 1436 420 1466 389"/>
+        <path d="M1511 359H1581C1577 312 1513 309 1510 359C1509 404 1547 420 1577 389"/>
+        <path d="M1668 292H1694V402H1707M1694 364C1694 310 1623 311 1623 364C1623 417 1694 417 1694 364Z"/>
+      </g></svg></a>
+    <svg class="fr-print fr-press" viewBox="0 0 104 10" width="76" height="7.3" aria-hidden="true" focusable="false"><g opacity=".66">
+      <path fill="#00BDEB" d="M0 3h5v4H0z"/><path fill="#F20085" d="M5 3h5v4H5z"/><path fill="#FFE600" d="M10 3h5v4h-5z"/><path fill="#211F23" d="M15 3h5v4h-5z"/>
+      <path fill="#FC484E" d="M20 3h5v4h-5z"/><path fill="#00BF63" d="M25 3h5v4h-5z"/><path fill="#4571FF" d="M30 3h5v4h-5z"/><path fill="#C58AFA" d="M35 3h5v4h-5z"/>
+      <g class="fr-print-target" fill="none" stroke-width=".8"><circle cx="52" cy="5" r="3"/><path d="M47 5h10M52 0v10"/></g>
+      <g class="fr-print-wedge"><path d="M64 3h5v4h-5z"/><path opacity=".87" d="M69 3h5v4h-5z"/><path opacity=".75" d="M74 3h5v4h-5z"/><path opacity=".63" d="M79 3h5v4h-5z"/>
+        <path opacity=".51" d="M84 3h5v4h-5z"/><path opacity=".39" d="M89 3h5v4h-5z"/><path opacity=".27" d="M94 3h5v4h-5z"/><path opacity=".15" d="M99 3h5v4h-5z"/></g>
+    </g></svg>
+  </div>
+  <svg class="fr-print fr-crop fr-crop-tr" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M0 10.5H7 M10.5 0V7"/><path opacity=".6" d="M0 6.5H3 M6.5 0V3"/></svg>
   <nav class="fr-nav" aria-label="Views">
     <a href="#/home" data-view="home">Today</a>
     <a href="#/blogs" data-view="blogs">Blogs</a>
@@ -25,7 +51,15 @@
   </nav>
 </header>
 <main id="fr-main" tabindex="-1"></main>
-<footer class="fr-foot">A feed reader for the independent web · <a href="https://github.com/daijal/mighty_feed" target="_blank" rel="noopener noreferrer">Source code on GitHub</a><span id="fr-version"></span></footer>
+<footer class="fr-foot">A feed reader for the independent web · <a href="https://github.com/daijal/mighty_feed" target="_blank" rel="noopener noreferrer">Source code on GitHub</a><span id="fr-version"></span>
+  <div class="fr-printfoot" aria-hidden="true">
+    <svg class="fr-print fr-crop fr-crop-bl" viewBox="0 0 12 12" width="12" height="12" focusable="false"><path d="M0 10.5H7 M10.5 0V7"/><path opacity=".6" d="M0 6.5H3 M6.5 0V3"/></svg>
+    <span class="fr-printfoot-l"><span>mighty_feed.pdf</span><span>01 / 01</span></span>
+    <svg class="fr-print fr-register" viewBox="0 0 10 10" width="10" height="10" focusable="false"><circle cx="5" cy="5" r="3"/><path d="M0 5H10 M5 0V10"/></svg>
+    <span class="fr-printfoot-r"><span id="fr-print-date"></span><span id="fr-print-time"></span></span>
+    <svg class="fr-print fr-crop fr-crop-br" viewBox="0 0 12 12" width="12" height="12" focusable="false"><path d="M0 10.5H7 M10.5 0V7"/><path opacity=".6" d="M0 6.5H3 M6.5 0V3"/></svg>
+  </div>
+</footer>
 <div id="fr-toast" role="status" aria-live="polite"></div>
 <div id="fr-pop" role="note" hidden></div>
 <script type="module" src="/app.js"></script>

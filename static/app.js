@@ -108,11 +108,22 @@ function applyAccent() {
   st.setProperty('--accent-2', `color-mix(in srgb, ${c} 80%, black)`);
   st.setProperty('--accent-soft', `color-mix(in srgb, ${c} 15%, transparent)`);
 }
+// The footer's print slug: when the feeds were last checked, in local time ("17 DEC 2026", "10:16").
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+function printFoot() {
+  const day = document.getElementById('fr-print-date'), time = document.getElementById('fr-print-time');
+  if (!day || !time) return;
+  const ts = Math.max(0, ...Object.values(S.feeds).map(f => f.lastFetch || 0));
+  const d = new Date(ts * 1000), two = n => String(n).padStart(2, '0');
+  day.textContent = ts ? `${two(d.getDate())} ${MONTHS[d.getMonth()]} ${d.getFullYear()}` : '';
+  time.textContent = ts ? `${two(d.getHours())}:${two(d.getMinutes())}` : '';
+}
 async function load() {
   S = await api('GET', '/api/state');
   const v = document.getElementById('fr-version');
   if (v && S.version) v.textContent = ` · Version ${S.version}`;
   applyAccent();
+  printFoot();
   reindex();
 }
 function reindex() {
