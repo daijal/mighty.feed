@@ -137,7 +137,12 @@ function applyLook() {
   root.classList.toggle('mf-noupdated', !L.updated);
   root.classList.toggle('mf-mono', !L.colors);
   root.style.setProperty('--sum-lines', String(Math.max(1, +L.lines || 1)));
+  const nav = document.querySelector('a[data-view="chef"]');
+  if (nav) nav.textContent = pickName();
 }
+// dynomight mode calls Muse's Pick "Chef's Choice" (the name in dynomight's post), with a chef's voice.
+const chefMode = () => viewOf() === 'minimal';
+const pickName = () => chefMode() ? 'Chef’s Choice' : 'Muse’s Pick';
 function applyAccent() {
   const light = isLight(), root = document.documentElement;
   root.dataset.theme = light ? 'light' : 'dark';
@@ -862,9 +867,9 @@ function viewChef() {
   }
   steady = { view: 'chef', ids: picks.map(x => x.p.id) };
   fill(main, 
-    pageHead('Muse’s Pick', 'I wonder what you’ll make of these ⋆｡°✩'),
+    chefMode() ? pageHead('Chef’s Choice', 'Fresh today. I’d start with these.') : pageHead('Muse’s Pick', 'I wonder what you’ll make of these ⋆｡°✩'),
     markAllBar(picks.map(x => x.p)),
-    trained < 5 ? h('div', { class: 'fr-banner' }, 'The Muse doesn’t know you yet. Read a few posts, or vote with the ↑ / ↓ arrows next to titles, and suggestions will show up here.') : null,
+    trained < 5 ? h('div', { class: 'fr-banner' }, (chefMode() ? 'The chef doesn’t know your taste yet.' : 'The Muse doesn’t know you yet.') + ' Read a few posts, or vote with the ↑ / ↓ arrows next to titles, and suggestions will show up here.') : null,
     picks.length && isMinimal() ? h('div', { class: 'fr-card fr-list' }, picks.map(({ p }) => postItem(p, { showBlog: true })))
       : picks.length ? h('div', { class: 'fr-grid' }, picks.map(({ p }) => h('div', { class: 'fr-card' }, postItem(p, { variant: 'lead', showBlog: true }))))
       : trained >= 5 ? h('p', { class: 'fr-empty' }, 'Nothing stands out right now. That’s fine.') : null,
@@ -1195,7 +1200,7 @@ function viewSettings() {
     h('h2', {}, 'Global filters'),
     h('p', { class: 'fr-sub' }, 'Filters for a single blog live on that blog’s page. These apply everywhere:'),
     globalRules(),
-    backend.device ? null : foldSection('Shortcut keys', h('p', { class: 'fr-sub' }, h('kbd', {}, '/'), ' search blogs · ', h('kbd', {}, 'g'), ' then ', h('kbd', {}, 'h'), '/', h('kbd', {}, 'b'), '/', h('kbd', {}, 'c'), ' go to Home/Blogs/Muse’s Pick · ',
+    backend.device ? null : foldSection('Shortcut keys', h('p', { class: 'fr-sub' }, h('kbd', {}, '/'), ' search blogs · ', h('kbd', {}, 'g'), ' then ', h('kbd', {}, 'h'), '/', h('kbd', {}, 'b'), '/', h('kbd', {}, 'c'), ' go to Home/Blogs/' + pickName() + ' · ',
       h('kbd', {}, 'Esc'), ' back · in a post: ', h('kbd', {}, '+'), ' vote up, ', h('kbd', {}, '-'), ' vote down, ', h('kbd', {}, 's'), ' favourite, ', h('kbd', {}, 'l'), ' read later, ', h('kbd', {}, 'm'), ' read / unread, ', h('kbd', {}, 'o'), ' open original')),
     foldSection('Your data',
       backend.device

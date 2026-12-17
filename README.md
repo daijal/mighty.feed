@@ -117,7 +117,7 @@ change the blog's level, or write your own note about it.
   Point at a title for a moment and a small card fades in under it, over the list (nothing moves): the
   blog, date, opening lines and every button (no picture). It stays while the pointer is on the title or
   the card. On a phone, tap a title (or its *(5m)*) to open it under the title, pushing the list down, and
-  tap again to close it; tap the opening lines or *Open →* to read the post. Every list is titles only, and the printer's marks are gone.
+  tap again to close it; tap the opening lines or *Open →* to read the post. Every list is titles only, and the printer's marks are gone. Muse's Pick is called **Chef's Choice** here ("Fresh today. I'd start with these.").
 
 **The read circle** shows how far you got: empty when you haven't started, a slice while you're
 partway (at most 85% full), and full only at 100%: you reached the end of the post, or marked it read. Click it to mark a post read or unread.

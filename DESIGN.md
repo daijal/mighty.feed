@@ -25,7 +25,7 @@ A reader asked for much less on each post: only "post title (5m)", everything el
 *Home layout* setting became **View** with three choices, Magazine, List and dynomight (named after
 dynomight, whose request it was; the stored keys stay `cards`, `titles`, `minimal`), offered once on Today
 the first time (and to existing users once, after updating) and always under Settings.
-dynomight mode: no colours on symbols; every list is titles only; blog avatars, card boxes and the printer's marks are gone; read posts still
+dynomight mode: Muse's Pick is renamed **Chef's Choice** (the name dynomight's post uses), with a chef's subtitle "Fresh today. I'd start with these."; only in the named mode, not a Custom view started from it. No colours on symbols; every list is titles only; blog avatars, card boxes and the printer's marks are gone; read posts still
 change colour. The rest of a post is in a **preview card** (blog, date, length, opening lines, all buttons, no
 picture). On a computer it's a **pop-up**: pointing at the *title* (not the empty part of the row) for 300ms
 fades a card in under it, over the list, so nothing moves; near the bottom of the window it opens above the
