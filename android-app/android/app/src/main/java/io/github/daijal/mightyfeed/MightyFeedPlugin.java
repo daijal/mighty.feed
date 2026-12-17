@@ -15,6 +15,11 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -122,17 +127,38 @@ public class MightyFeedPlugin extends Plugin {
 
     // Big files (backups) are written in pieces, so the page never has to hold
     // the whole file as one string: open → append, append, … → close.
-    private final Map<String, OutputStream> open = new HashMap<>();
-    private final Map<String, Uri> openUri = new HashMap<>();
-    private final Map<String, Uri> openTree = new HashMap<>();
-
-    private String remember(OutputStream out, Uri file, Uri tree) {
-        String id = UUID.randomUUID().toString();
-        synchronized (open) {
-            open.put(id, out);
-            openUri.put(id, file);
-            if (tree != null) openTree.put(id, tree);
+    // The pieces go to a file in the app's own storage first. Only a finished
+    // file is copied to where the user wants it, so a backup that stops halfway
+    // (an error, or the app being closed) never leaves a broken file there.
+    private static final class Pending {
+        final File temp;
+        final Uri target;   // a file the user picked, or null
+        final Uri tree;     // the automatic-backup folder, or null
+        final String name;  // the file name to create in that folder
+        Pending(File temp, Uri target, Uri tree, String name) {
+            this.temp = temp; this.target = target; this.tree = tree; this.name = name;
         }
+    }
+    private final Map<String, Pending> open = new HashMap<>();
+
+    private File pendingDir() {
+        File dir = new File(getContext().getCacheDir(), "pending-files");
+        if (!dir.isDirectory() && !dir.mkdirs()) dir = getContext().getCacheDir();
+        return dir;
+    }
+
+    /** Files left from a backup that never finished (the app was closed) are removed at start. */
+    @Override
+    public void load() {
+        File[] old = new File(getContext().getCacheDir(), "pending-files").listFiles();
+        if (old != null) for (File f : old) if (!f.delete()) f.deleteOnExit();
+    }
+
+    private String remember(Uri target, Uri tree, String name) throws IOException {
+        String id = UUID.randomUUID().toString();
+        File temp = new File(pendingDir(), id + ".part");
+        if (!temp.createNewFile()) throw new IOException("could not start the file");
+        synchronized (open) { open.put(id, new Pending(temp, target, tree, name)); }
         return id;
     }
 
@@ -149,15 +175,9 @@ public class MightyFeedPlugin extends Plugin {
             call.reject("mighty_feed no longer has access to the backup folder. Choose it again in Settings.");
             return;
         }
-        ContentResolver cr = getContext().getContentResolver();
         try {
-            Uri parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
-            Uri file = DocumentsContract.createDocument(cr, parent, "application/json", name);
-            if (file == null) throw new java.io.IOException("the folder refused a new file");
-            OutputStream out = cr.openOutputStream(file, "wt");
-            if (out == null) throw new java.io.IOException("could not open the new file");
             JSObject ret = new JSObject();
-            ret.put("id", remember(new java.io.BufferedOutputStream(out, 1 << 16), file, tree));
+            ret.put("id", remember(null, tree, name));
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("Couldn't save the backup: " + e.getMessage());
@@ -184,10 +204,8 @@ public class MightyFeedPlugin extends Plugin {
             return;
         }
         try {
-            OutputStream out = getContext().getContentResolver().openOutputStream(data.getData(), "wt");
-            if (out == null) throw new java.io.IOException("could not open the file");
             ret.put("chosen", true);
-            ret.put("id", remember(new java.io.BufferedOutputStream(out, 1 << 16), data.getData(), null));
+            ret.put("id", remember(data.getData(), null, null));
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("Couldn't write the file: " + e.getMessage());
@@ -197,13 +215,13 @@ public class MightyFeedPlugin extends Plugin {
     /** Add a piece of text to a file opened above. */
     @PluginMethod
     public void appendFile(PluginCall call) {
-        OutputStream out;
-        synchronized (open) { out = open.get(call.getString("id", "")); }
-        if (out == null) {
+        Pending p;
+        synchronized (open) { p = open.get(call.getString("id", "")); }
+        if (p == null) {
             call.reject("That file is no longer open.");
             return;
         }
-        try {
+        try (OutputStream out = new FileOutputStream(p.temp, true)) {
             out.write(call.getString("text", "").getBytes(StandardCharsets.UTF_8));
             call.resolve();
         } catch (Exception e) {
@@ -211,46 +229,53 @@ public class MightyFeedPlugin extends Plugin {
         }
     }
 
-    /** Finish a file. With `keep`, older automatic backups beyond that many are deleted. */
+    /** Finish a file: copy it to its place. With `keep`, older automatic backups beyond that many are deleted. */
     @PluginMethod
     public void closeFile(PluginCall call) {
-        String id = call.getString("id", "");
-        OutputStream out;
-        Uri tree;
-        synchronized (open) {
-            out = open.remove(id);
-            openUri.remove(id);
-            tree = openTree.remove(id);
-        }
-        if (out == null) {
+        Pending p;
+        synchronized (open) { p = open.remove(call.getString("id", "")); }
+        if (p == null) {
             call.reject("That file is no longer open.");
             return;
         }
+        ContentResolver cr = getContext().getContentResolver();
+        Uri dest = p.target;
         try {
-            out.close();
+            if (dest == null) {
+                Uri parent = DocumentsContract.buildDocumentUriUsingTree(p.tree, DocumentsContract.getTreeDocumentId(p.tree));
+                dest = DocumentsContract.createDocument(cr, parent, "application/json", p.name);
+                if (dest == null) throw new IOException("the folder refused a new file");
+            }
+            try (InputStream in = new FileInputStream(p.temp); OutputStream out = cr.openOutputStream(dest, "wt")) {
+                if (out == null) throw new IOException("could not open the file");
+                byte[] buf = new byte[1 << 16];
+                for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            }
         } catch (Exception e) {
+            // A half-copied file is removed again: one the folder made for us, or the one the user picked.
+            if (dest != null) try { DocumentsContract.deleteDocument(cr, dest); } catch (Exception ignored) { /* best effort */ }
             call.reject("Couldn't finish the file: " + e.getMessage());
             return;
+        } finally {
+            if (!p.temp.delete()) p.temp.deleteOnExit();
         }
         JSObject ret = new JSObject();
         ret.put("saved", true);
-        if (tree != null && call.getInt("keep") != null) ret.put("removed", pruneAutos(tree, Math.max(1, call.getInt("keep"))));
+        if (p.tree != null && call.getInt("keep") != null) ret.put("removed", pruneAutos(p.tree, Math.max(1, call.getInt("keep"))));
         call.resolve(ret);
     }
 
-    /** Give up on a file: close it and delete what was written. */
+    /** Give up on a file: delete what was written. A file the user picked (still empty) is removed too. */
     @PluginMethod
     public void abortFile(PluginCall call) {
-        String id = call.getString("id", "");
-        OutputStream out;
-        Uri file;
-        synchronized (open) {
-            out = open.remove(id);
-            file = openUri.remove(id);
-            openTree.remove(id);
+        Pending p;
+        synchronized (open) { p = open.remove(call.getString("id", "")); }
+        if (p != null) {
+            if (!p.temp.delete()) p.temp.deleteOnExit();
+            if (p.target != null) {
+                try { DocumentsContract.deleteDocument(getContext().getContentResolver(), p.target); } catch (Exception ignored) { /* best effort */ }
+            }
         }
-        try { if (out != null) out.close(); } catch (Exception ignored) { /* deleting it anyway */ }
-        try { if (file != null) DocumentsContract.deleteDocument(getContext().getContentResolver(), file); } catch (Exception ignored) { /* best effort */ }
         call.resolve();
     }
 
