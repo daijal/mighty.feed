@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 312 312"><title>Mighty Feed • white offset</title>
+<defs><clipPath id="frame0"><rect width="312" height="312" rx="70"/></clipPath></defs>
+<g clip-path="url(#frame0)">
+<rect width="312" height="312" fill="#D1ABFF"/>
+
+<g transform="translate(-172 -210)">
+<circle cx="237" cy="364" r="20" fill="#FFFFFF" transform="translate(2.5 9)"/>
+<circle cx="237" cy="364" r="20" fill="#5D00B5"/>
+<g fill="none" stroke-width="32" stroke-linecap="round" stroke-linejoin="round">
+<path transform="translate(2.5 9)" d="M271 305L338 362L271 419 M357 305L424 362L357 419" stroke="#fff"/>
+<path d="M271 305L338 362L271 419" stroke="#09080D"/>
+<path d="M357 305L424 362L357 419" stroke="#09080D"/>
+</g></g></g>
+</svg>

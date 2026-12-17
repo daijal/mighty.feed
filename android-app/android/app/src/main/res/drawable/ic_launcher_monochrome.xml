@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- mighty_feed icon (branding/app-icon.svg). Themed (monochrome) icon: one colour, no white offset; Android tints it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="312" android:viewportHeight="312">
+    <group android:pivotX="156" android:pivotY="156" android:scaleX="0.8" android:scaleY="0.8">
+        <path android:fillColor="#FFFFFF" android:pathData="M45,154a20,20 0,1 0,40 0a20,20 0,1 0,-40 0Z"/>
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="32" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M99,95L166,152L99,209M185,95L252,152L185,209"/>
+    </group>
+</vector>
