@@ -8,7 +8,8 @@ blogs. No installation, no network. Used for the claude.ai preview page.
 
 The first post is real: dynomight's "Feed readers have colossal screaming design issues"
 (https://dynomight.net/feed-readers/, 14 Dec 2026), the post this app is built on. The demo
-shows only its title, subtitle and opening two paragraphs, and links to the original.
+shows only its title, subtitle, picture (a public-domain Munch painting) and opening two
+paragraphs, with dynomight's site icon, and links to the original. See demo/assets/README.md.
 All other blogs and posts below are invented sample content.
 Needs Pillow for the sample pictures (pip install pillow).
 """
@@ -135,6 +136,12 @@ def cover(kind, seed):
     return jpeg(img)
 
 
+def asset(name, mime):
+    """A stored picture from demo/assets/ as a data URI (the demo is one file and needs no network)."""
+    with open(os.path.join(HERE, "assets", name), "rb") as f:
+        return f"data:{mime};base64," + base64.b64encode(f.read()).decode()
+
+
 def icon(bg, fg, shape):
     img = Image.new("RGB", (96, 96), bg)
     d = ImageDraw.Draw(img)
@@ -161,7 +168,7 @@ FEEDS = [
     dict(id="d1a0000000f7", title="DYNOMIGHT", site="https://dynomight.net/",
          subtitle="science and existential angst", siteDescription="",
          note="The post this reader is built on.",
-         categories=["essays"], level="pin", icon=None),
+         categories=["essays"], level="pin", icon=asset("dynomight-icon.png", "image/png")),
     dict(id="a110000000a1", title="Allotment Diaries", site="https://allotment.example/",
          subtitle="Notes from a small vegetable plot",
          siteDescription="Essays on growing food in a rented allotment: what to plant, what to give up on, and how to keep going through a wet summer.",
@@ -296,7 +303,8 @@ def build_state():
                 + P("<em>This is a sample post in the mighty_feed demo.</em>"))
         real = fid == "d1a0000000f7"
         posts[pid] = {"id": pid, "feed": fid, "title": title, "link": DYNOMIGHT_URL if real else f"https://example.com/sample/{pid}",
-                      "age": age, "words": words, "summary": summary, "excerpt": summary, "image": covers.get(kind),
+                      "age": age, "words": words, "summary": summary, "excerpt": summary,
+                      "image": asset("dynomight-feed-readers.jpg", "image/jpeg") if real else covers.get(kind),
                       "tags": [], "author": "dynomight" if real else "", "content": body}
     by_title = {p["title"]: p["id"] for p in posts.values()}
     t = by_title.__getitem__
@@ -324,7 +332,7 @@ def build_state():
 # ---------------------------------------------------------------- page
 SHIM = r"""
 (() => {
-  const DAY = 86400e3, KEY = 'mightyfeed-demo-v4';
+  const DAY = 86400e3, KEY = 'mightyfeed-demo-v5';
   const seed = JSON.parse(document.getElementById('mf-demo-data').textContent);
   // Ages in the sample data are relative, so the demo always looks current.
   function fresh() {
