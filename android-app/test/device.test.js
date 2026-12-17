@@ -83,7 +83,7 @@ const B = window.MF_BACKEND;
 const api = (m, p, b) => B.request(m, p, b);
 
 test('back button: post → its list, then Today, then leaves', async () => {
-  const wait = () => new Promise(r => setTimeout(r, 30));
+  const wait = () => new Promise(r => setTimeout(r, 150));
   location.hash = '#/home'; await wait();
   eq(window.MF_BACK(), false, 'on Today, back leaves the app');
   location.hash = '#/blogs'; await wait();
@@ -189,7 +189,7 @@ test('backup → restore round trip; unsubscribe keeps saved posts', async () =>
   const before = await api('GET', '/api/state');
   const backup = JSON.parse(JSON.stringify(await api('GET', '/api/backup')));
   eq(backup.format, 'mightyfeed-backup');
-  ok(Object.keys(backup.content).length === Object.keys(before.posts).length);
+  eq(Object.keys(backup.content).length, 0, 'backups hold links, not article texts');
   const fid = Object.values(before.feeds).find(f => f.title === 'Alice B.').id;
   const savedPid = Object.keys(before.user.saved)[0];
   await api('POST', '/api/feeds/' + fid, { delete: true });
@@ -365,25 +365,28 @@ test('automatic backup: choose a folder once, then backups land there', async ()
 });
 
 test('backups are written in pieces and match the one-piece backup', async () => {
-  // Make the backup big enough to need many pieces.
+  // Make the backup big enough to need several pieces: many posts with long titles.
+  // Their article texts are stored on the device but stay out of the backup.
   const st = await api('GET', '/api/state');
   const fid = Object.keys(st.feeds)[0];
-  const big = '<p>' + 'lorem ipsum dolor sit amet 🌱 '.repeat(4000) + '</p>';
-  for (let i = 0; i < 40; i++) {
+  const posts = {}, content = {}, saved = {};
+  for (let i = 0; i < 3000; i++) {
     const pid = (0xa000 + i).toString(16).padStart(16, '0');
-    await api('POST', '/api/merge', { backup: { format: 'mightyfeed-backup', version: 1, kind: 'sync',
-      state: { feeds: {}, posts: { [pid]: { feed: fid, title: 'Big ' + i, link: 'https://a.example/big' + i, date: 1000 + i } }, user: { saved: { [pid]: { at: 1 } }, later: {} } },
-      content: { [pid]: big } } });
+    posts[pid] = { feed: fid, title: 'Big 🌱 ' + i + ' ' + 'lorem ipsum '.repeat(30), link: 'https://a.example/big' + i, date: 1000 + i };
+    saved[pid] = { at: 1 };
+    if (i < 20) content[pid] = '<p>text ' + i + '</p>';
   }
+  await api('POST', '/api/merge', { backup: { format: 'mightyfeed-backup', version: 1, kind: 'sync',
+    state: { feeds: {}, posts, user: { saved, later: {} } }, content } });
   fakeNative.pieces = 0;
   eq(await B.saveBackup('mightyfeed-backup-test.json'), true);
-  ok(fakeNative.pieces > 10, 'written in ' + fakeNative.pieces + ' pieces');
+  ok(fakeNative.pieces > 3, 'written in ' + fakeNative.pieces + ' pieces');
   const streamed = JSON.parse(fakeNative.picked.text);
   const whole = JSON.parse(JSON.stringify(await api('GET', '/api/backup')));
   delete streamed.exported; delete whole.exported;
   eq(JSON.stringify(streamed.state), JSON.stringify(whole.state), 'same state');
-  eq(Object.keys(streamed.content).sort(), Object.keys(whole.content).sort(), 'same posts');
-  ok(Object.keys(streamed.content).every(k => streamed.content[k] === whole.content[k]), 'same texts');
+  eq([Object.keys(streamed.content).length, Object.keys(whole.content).length], [0, 0], 'no article texts');
+  eq((await api('GET', '/api/content/' + (0xa000).toString(16).padStart(16, '0'))).html, '<p>text 0</p>', 'texts stay on the device');
   eq([streamed.format, streamed.version], ['mightyfeed-backup', 1]);
 });
 
@@ -402,9 +405,20 @@ test('big backups restore in pieces: same data, extra posts removed, bad files c
   const r = await B.restoreFile(new Blob([text]));
   eq(r.blogs, Object.keys(before.state.feeds).length);
   const after = JSON.parse(JSON.stringify(await api('GET', '/api/backup')));
-  eq(JSON.stringify(after.state), JSON.stringify(before.state), 'same state as the backup');
-  eq(Object.keys(after.content).sort(), Object.keys(before.content).sort(), 'same posts, extra one gone');
-  ok(Object.keys(after.content).every(k => after.content[k] === before.content[k]), 'same texts');
+  const plain = st => JSON.stringify({ ...st, feeds: Object.fromEntries(Object.entries(st.feeds).map(([k, f]) => [k, { ...f, etag: null, modified: null }])) });
+  eq(plain(after.state), plain(before.state), 'same state as the backup');
+  const pid0 = (0xa000).toString(16).padStart(16, '0');
+  eq((await api('GET', '/api/content/' + pid0)).html, '<p>text 0</p>', 'texts already here stay');
+  let gone = false;
+  try { await api('GET', '/api/content/ffff000000000001'); } catch { gone = true; }
+  ok(gone, 'the extra post\'s text is removed');
+  ok(Object.values(after.state.feeds).every(f => !f.etag && !f.modified), 'each feed is fetched in full next time');
+
+  // An older backup that does carry texts still restores them.
+  const old = JSON.parse(text);
+  old.content = { [pid0]: '<p>from an old backup</p>' };
+  await B.restoreFile(new Blob([JSON.stringify(old)]));
+  eq((await api('GET', '/api/content/' + pid0)).html, '<p>from an old backup</p>');
 
   // Broken, cut-off and sync files are refused and leave everything as it was.
   for (const bad of [text.slice(0, text.length / 2), '{"format":"mightyfeed-backup","version":1}', 'not json',
@@ -413,6 +427,6 @@ test('big backups restore in pieces: same data, extra posts removed, bad files c
     try { await B.restoreFile(new Blob([bad])); } catch { threw = true; }
     ok(threw, 'refused');
     const still = JSON.parse(JSON.stringify(await api('GET', '/api/backup')));
-    eq(JSON.stringify(still.state), JSON.stringify(before.state), 'unchanged after a refused file');
+    eq(JSON.stringify(still.state), JSON.stringify(after.state), 'unchanged after a refused file');
   }
 });

@@ -882,16 +882,11 @@ class Store:
     def backup(self):
         with self.lock:
             state = json.loads(json.dumps({k: self.d[k] for k in ("feeds", "posts", "user")}))
-        content = {}
-        for pid in state["posts"]:
-            try:
-                with open(self.content_path(pid), encoding="utf-8") as f:
-                    content[pid] = f.read()
-            except (OSError, KeyError):
-                pass  # no stored text for this post: back it up without
+        # No article texts: they come back from the blogs' feeds after a restore,
+        # and older posts link to the original. Keeps backups at a few megabytes.
         return {"format": "mightyfeed-backup", "version": 1,
                 "exported": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                "app": "mighty_feed (computer)", "state": state, "content": content}
+                "app": "mighty_feed (computer)", "state": state, "content": {}}
 
     # -- sync between devices: blogs, favourites and read-later only, merged in --
     def sync_export(self):
@@ -991,12 +986,15 @@ class Store:
             raise ValueError("that's a sync file: use “Add from another device” instead")
         feeds, posts, user, content = self._checked(data)
         with self.lock:
+            # Texts already here for posts in the backup stay; the rest go.
             for name in os.listdir(self.cdir):
-                if name.endswith(".html"):
+                if name.endswith(".html") and name[:-5] not in posts:
                     try:
                         os.remove(os.path.join(self.cdir, name))
                     except OSError:
                         pass  # already gone: nothing to clean up
+            for f in feeds.values():   # fetch each feed in full once, so its posts' texts come back
+                f["etag"] = f["modified"] = None
             for pid, p in posts.items():
                 html_in = content.get(pid)
                 if isinstance(html_in, str):

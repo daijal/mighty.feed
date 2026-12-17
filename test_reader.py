@@ -279,13 +279,27 @@ class BackupRestore(unittest.TestCase):
             a.d["user"]["saved"]["0123456789abcdef"] = {"at": 1}
             with open(a.content_path("0123456789abcdef"), "w") as f:
                 f.write("<p>kept</p>")
+            a.d["feeds"]["abcdef012345"]["etag"] = "x1"
             backup = json.loads(json.dumps(a.backup()))
+            self.assertEqual(backup["content"], {})   # links, not article texts
             b = reader.Store(d2)
             self.assertEqual(b.restore(backup), 1)
             self.assertEqual(b.d["feeds"]["abcdef012345"]["level"], "pin")
+            self.assertIsNone(b.d["feeds"]["abcdef012345"].get("etag"))   # fetched in full next time
             self.assertIn("0123456789abcdef", b.d["user"]["saved"])
-            with open(b.content_path("0123456789abcdef")) as f:
+            self.assertFalse(os.path.exists(b.content_path("0123456789abcdef")))
+            # Restoring on the same computer keeps texts it already has; stale ones go.
+            with open(a.content_path("fedcba9876543210"), "w") as f:
+                f.write("<p>stale</p>")
+            self.assertEqual(a.restore(backup), 1)
+            with open(a.content_path("0123456789abcdef")) as f:
                 self.assertEqual(f.read(), "<p>kept</p>")
+            self.assertFalse(os.path.exists(a.content_path("fedcba9876543210")))
+            # An older backup that carries texts still restores them.
+            old = dict(backup, content={"0123456789abcdef": "<p>old</p>"})
+            b.restore(old)
+            with open(b.content_path("0123456789abcdef")) as f:
+                self.assertIn("old", f.read())
             # A hand-made file: scripts, javascript: links, path tricks, unknown keys.
             evil = {"format": "mightyfeed-backup", "version": 1, "state": {
                 "feeds": {"abcdef012345": {"url": "https://x/", "site": "javascript:alert(1)", "level": "root"},

@@ -124,6 +124,10 @@ each list; it asks before it marks anything, and afterwards you have a few secon
   the app is uninstalled. You can also make one by hand: **Settings → Make a backup file**.
 - **On a computer,** your data is in a folder called **`MightyFeed`** in your home folder, as plain
   files you can read, copy or move.
+- **What a backup holds:** your blogs, settings, votes, read marks, favourites, read-later list and
+  every post's title, date, summary and link. Not the articles' texts or pictures: after a restore,
+  mighty_feed fetches the texts again from the blogs' feeds, and posts too old to be in a feed open on
+  the blog itself. That keeps backup files at a few megabytes.
 - **Backups move between versions:** a backup file from the computer can be restored on the phone,
   and the other way round (**Settings → Restore from a backup**).
 - **Phone and computer side by side:** **Settings → Sync with another device → Make a sync file**, move

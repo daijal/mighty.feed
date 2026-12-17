@@ -18,16 +18,26 @@ export async function scanBackup(blob, { onField = () => {}, onContent = () => {
   let buf = '';                // decoded text not yet consumed
   let pos = 0;                 // position in buf
   let ended = false;
+  // Read the file in one pass where possible. On Android, reading a picked file
+  // again and again in slices can fail half-way ("could not be read … permission").
+  const reader = typeof blob.stream === 'function' ? blob.stream().getReader() : null;
+  let pending = null;           // bytes from the file not yet decoded
 
   async function more() {
     if (ended) return false;
     if (pos > 0) { buf = buf.slice(pos); pos = 0; }
-    if (offset >= blob.size) {
+    let bytes = null;
+    if (reader) {
+      if (!pending?.length) { const r = await reader.read(); pending = r.done ? null : r.value; }
+      if (pending) { bytes = pending.subarray(0, chunkBytes); pending = pending.subarray(bytes.length); }
+    } else if (offset < blob.size) {
+      bytes = new Uint8Array(await blob.slice(offset, offset + chunkBytes).arrayBuffer());
+    }
+    if (!bytes) {
       buf += decoder.decode();  // flush
       ended = true;
       return false;
     }
-    const bytes = new Uint8Array(await blob.slice(offset, offset + chunkBytes).arrayBuffer());
     offset += bytes.length;
     buf += decoder.decode(bytes, { stream: true });
     return true;
@@ -142,5 +152,7 @@ export async function scanBackup(blob, { onField = () => {}, onContent = () => {
   } catch (e) {
     if (e === STOP) return;
     throw e;
+  } finally {
+    if (reader && !ended) reader.cancel().catch(() => {});
   }
 }

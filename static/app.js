@@ -1002,8 +1002,8 @@ function viewSettings() {
       h('kbd', {}, 'Esc'), ' back · in a post: ', h('kbd', {}, '+'), ' vote up, ', h('kbd', {}, '-'), ' vote down, ', h('kbd', {}, 's'), ' favourite, ', h('kbd', {}, 'l'), ' read later, ', h('kbd', {}, 'm'), ' read / unread, ', h('kbd', {}, 'o'), ' open original'),
     h('h2', {}, 'Your data'),
     backend.device
-      ? h('p', { class: 'fr-sub' }, 'Everything is stored inside the app, on this phone only. Uninstalling the app deletes it, so keep a backup somewhere safe: let the app save one every week, or make a backup file yourself.')
-      : h('p', { class: 'fr-sub' }, 'Everything is in one folder' + (S.dataDir ? ': ' : '.'), S.dataDir ? h('code', {}, S.dataDir) : null, '. It holds state.json (subscriptions, ratings, reading positions, filters) and one HTML file per post. Copy that folder to move or back it up.'),
+      ? h('p', { class: 'fr-sub' }, 'Everything is stored inside the app, on this phone only. Uninstalling the app deletes it, so keep a backup somewhere safe: let the app save one every week, or make a backup file yourself. Backups hold your blogs, settings, votes, read marks, favourites and a link to every post, but not the articles’ texts: after a restore those are fetched again from the blogs, and older posts open on the blog itself. That keeps backups small.')
+      : h('p', { class: 'fr-sub' }, 'Everything is in one folder' + (S.dataDir ? ': ' : '.'), S.dataDir ? h('code', {}, S.dataDir) : null, '. It holds state.json (subscriptions, ratings, reading positions, filters) and one HTML file per post. Copy that folder to move or back it up with the texts included. Backup files hold everything but the articles’ texts, which are fetched again from the blogs after a restore.'),
     backend.dataExtras ? backend.dataExtras(h) : null,
     backupBox(),
     h('h2', {}, 'Sync with another device'),
@@ -1125,11 +1125,15 @@ function backupBox() {
     e.target.disabled = false;
   };
   const file = h('input', { type: 'file', accept: backend.device ? null : '.json,application/json', 'aria-label': 'Backup file', onchange: async () => {
-    const f = file.files[0]; if (!f) return;
+    let f = file.files[0]; if (!f) return;
     // The phone reads big backups in pieces (device.js restoreFile); the computer
     // version gets the whole file in one request.
     let data = null, head;
     try {
+      // Read a normal-sized backup from Android's file once, into memory: reading a
+      // picked file a second time can fail on Android. Older backups with article
+      // texts can be much bigger; those are read straight from the file, in one pass.
+      if (backend.restoreFile && f.size <= 32e6) f = new Blob([await f.arrayBuffer()]);
       if (backend.restoreFile) head = await backend.peekBackup(f);
       else { data = JSON.parse(await f.text()); head = { format: data?.format, exported: data?.exported, blogs: Object.keys(data?.state?.feeds || {}).length }; }
     } catch { head = null; }
@@ -1143,8 +1147,10 @@ function backupBox() {
       else await api('POST', '/api/restore', { backup: data });
       contentCache.clear();
       await load();
-      toast('Restored.');
+      toast('Restored. Fetching article texts from the blogs…');
       viewSettings();
+      // Backups hold links, not texts: fetch every feed once so its posts' texts come back.
+      api('POST', '/api/refresh', {}).then(() => { contentCache.clear(); return load(); }).catch(() => {});
     } catch (err) { status.textContent = ''; toast('Restore failed: ' + err.message); }
     file.value = '';
   } });
@@ -1227,7 +1233,10 @@ async function viewPost(pid) {
   );
   const html = await prefetch(pid);
   if (location.hash !== '#/post/' + pid) return;
-  article.innerHTML = html ?? '<p>Content unavailable. Use “Original”.</p>'; // sanitised by the server; CSP blocks scripts
+  // sanitised by the server; CSP blocks scripts
+  article.innerHTML = html ?? (p.link
+    ? '<p class="fr-notext">The full text of this post isn’t stored on this device. Backups keep only the link, and the blog’s feed no longer carries this post, so it can’t be fetched again. Tap “Original ↗” above to read it on the blog.</p>'
+    : '<p class="fr-notext">The full text of this post isn’t stored on this device, and the blog gave no link to it.</p>');
   enhanceArticle(article, p);
   // The dek repeats the opening when the summary was taken from the first paragraph: drop it then.
   if (dek && article.textContent.replace(/\s+/g, ' ').slice(0, 600).includes(p.summary.replace(/…$/, '').slice(0, 80))) dek.remove();
