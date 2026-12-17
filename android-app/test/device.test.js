@@ -313,7 +313,7 @@ test('automatic backup: choose a folder once, then backups land there', async ()
     for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : String(c));
     return el;
   };
-  const box = mk('div', {}, B.settingsExtras(mk));
+  const box = mk('div', {}, B.dataExtras(mk));
   const button = text => [...box.querySelectorAll('button')].find(b => b.textContent === text);
   const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(box.textContent.includes('Automatic backup') && box.textContent.includes('Off.'), 'starts off');

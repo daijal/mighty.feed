@@ -991,8 +991,9 @@ function viewSettings() {
       h('kbd', {}, 'Esc'), ' back · in a post: ', h('kbd', {}, '+'), ' vote up, ', h('kbd', {}, '-'), ' vote down, ', h('kbd', {}, 's'), ' favourite, ', h('kbd', {}, 'l'), ' read later, ', h('kbd', {}, 'm'), ' read / unread, ', h('kbd', {}, 'o'), ' open original'),
     h('h2', {}, 'Your data'),
     backend.device
-      ? h('p', { class: 'fr-sub' }, 'Everything is stored inside the app, on this phone only. Uninstalling the app deletes it, so make a backup file now and then and keep it somewhere safe.')
+      ? h('p', { class: 'fr-sub' }, 'Everything is stored inside the app, on this phone only. Uninstalling the app deletes it, so keep a backup somewhere safe: let the app save one every week, or make a backup file yourself.')
       : h('p', { class: 'fr-sub' }, 'Everything is in one folder' + (S.dataDir ? ': ' : '.'), S.dataDir ? h('code', {}, S.dataDir) : null, '. It holds state.json (subscriptions, ratings, reading positions, filters) and one HTML file per post. Copy that folder to move or back it up.'),
+    backend.dataExtras ? backend.dataExtras(h) : null,
     backupBox(),
     h('h2', {}, 'Sync with another device'),
     h('p', { class: 'fr-sub' }, 'Moves your blogs, favourites and read-later list between your phone and computer, by hand: make a sync file here, move it to the other device (email it to yourself, a cloud folder, a USB cable), and add it there. It only adds what is missing: nothing on the other device is changed or removed. Votes, read marks, filters and settings stay where they are.'),
@@ -1136,9 +1137,13 @@ function backupBox() {
     } catch (err) { status.textContent = ''; toast('Restore failed: ' + err.message); }
     file.value = '';
   } });
-  return h('div', { class: 'fr-form' },
-    h('button', { class: 'fr-btn', onclick: backup }, 'Make a backup file'),
-    h('label', {}, 'Restore from a backup: ', file), status);
+  return [
+    backend.dataExtras ? h('h3', {}, 'Backup file') : null,
+    h('div', { class: 'fr-form' }, h('button', { class: 'fr-btn', onclick: backup }, 'Make a backup file')),
+    h('h3', {}, 'Restore'),
+    h('p', { class: 'fr-sub' }, 'Replaces everything here with a backup file' + (backend.dataExtras ? ', for example the newest automatic one.' : '.')),
+    h('div', { class: 'fr-form' }, h('label', {}, 'Restore from a backup: ', file)),
+    status];
 }
 function globalRules() {
   const box = h('div');

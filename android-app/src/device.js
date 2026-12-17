@@ -749,7 +749,7 @@ function autoBackupBox(h) {
       status.textContent = 'Automatic backups are off.'; draw();
     };
     fill(wrap,
-      h('h2', {}, 'Automatic backup'),
+      h('h3', {}, 'Automatic backup'),
       a?.folder
         ? h('p', { class: 'fr-sub' }, 'Once a week a backup file is saved in ', h('strong', {}, a.folderName || 'the chosen folder'),
             `, keeping the newest ${AUTO_KEEP}. `,
@@ -757,7 +757,7 @@ function autoBackupBox(h) {
         : h('p', { class: 'fr-sub' }, 'Off. Choose a folder once, and mighty_feed saves a backup file there every week by itself, keeping the newest ',
             String(AUTO_KEEP), '. The files stay even if the app is uninstalled. Pick a folder inside Downloads or Documents, ',
             'or one that a cloud app (Proton Drive, Google Drive, Nextcloud…) copies off the phone: then the backup survives losing the phone too. ',
-            'To restore, use “Restore from a backup” above and pick the newest file.'),
+            'To restore, use “Restore from a backup” below and pick the newest file.'),
       a?.lastError ? h('p', { class: 'fr-err' }, 'The last backup failed: ' + a.lastError) : null,
       h('div', { class: 'fr-form' },
         a?.folder ? h('button', { class: 'fr-btn', onclick: now }, 'Back up now') : null,
@@ -777,7 +777,6 @@ function settingsExtras(h) {
   box.checked = p.updateCheck !== false;
   box.addEventListener('change', () => { D.user.prefs.updateCheck = box.checked; save('user'); showUpdate(); });
   return [
-    autoBackupBox(h),
     h('h2', {}, 'App'),
     h('p', { class: 'fr-sub' }, `mighty_feed for Android, version ${VERSION}. Official copies come only from `,
       h('a', { href: `https://github.com/${REPO}/releases`, target: '_blank', rel: 'noopener noreferrer' }, `github.com/${REPO}`), '.'),
@@ -859,6 +858,7 @@ function onShared(text) {
 
 // ---------------------------------------------------------------- start
 window.MF_BACKEND = {
+  dataExtras: h => autoBackupBox(h),
   device: true,
   async request(method, path, body) { return clone(await handle(method, path, body)); },
   beacon(path, body) { handle('POST', path, body).then(flush).catch(() => {}); return true; },

@@ -41,6 +41,7 @@ main:has(.fr-grid) { max-width: 60rem; }
 /* ---------- headings ---------- */
 h1 { font-family: var(--display); font-weight: 600; font-size: 2rem; line-height: 1.15; letter-spacing: -.015em; margin: .2rem 0 .4rem; }
 h2 { font-size: .74rem; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); font-weight: 600; margin: 2rem 0 .6rem; }
+h3:not(article h3) { font-family: var(--mono); font-size: .9rem; font-weight: 600; color: var(--ink-2, inherit); margin: 1.4rem 0 .4rem; }
 .fr-masthead { text-align: center; padding: 1rem 0 1.6rem; margin-bottom: 1.4rem; border-bottom: 1px solid var(--line); position: relative; }
 .fr-masthead::after { content: ""; position: absolute; left: 50%; bottom: -3px; width: 5rem; margin-left: -2.5rem; border-bottom: 1px solid var(--line); }
 .fr-masthead h1 { font-size: clamp(2rem, 6vw, 2.8rem); margin: .25rem 0 .5rem; }
