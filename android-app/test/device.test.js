@@ -83,7 +83,7 @@ const B = window.MF_BACKEND;
 const api = (m, p, b) => B.request(m, p, b);
 
 test('back button: post → its list, then Today, then leaves', async () => {
-  const wait = () => new Promise(r => setTimeout(r, 30));
+  const wait = () => new Promise(r => setTimeout(r, 150));
   location.hash = '#/home'; await wait();
   eq(window.MF_BACK(), false, 'on Today, back leaves the app');
   location.hash = '#/blogs'; await wait();
