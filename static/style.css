@@ -663,3 +663,7 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 @media (pointer: coarse) { .fr-readstate > .fr-rate.read { width: auto; min-width: 36px; justify-content: flex-start; padding: 0; } }
 .fr-searchbar { margin: 0 0 1rem; }
 .fr-toast-count { margin-left: .55rem; font-family: var(--mono); color: var(--muted); min-width: 1.2em; text-align: right; font-variant-numeric: tabular-nums; }
+.fr-fetchhelp { margin: .6rem 0 0; padding: .7rem .9rem; border-left: 3px solid var(--warn, #e0a050); background: color-mix(in srgb, var(--warn, #e0a050) 8%, transparent); border-radius: 6px; font-size: .95rem; }
+.fr-fetchhelp p { margin: 0; }
+.fr-fetchhelp details { margin-top: .4rem; font-size: .8rem; opacity: .75; }
+.fr-fetchhelp code { word-break: break-word; }
