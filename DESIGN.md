@@ -51,9 +51,11 @@ also beside pictures (the date line moves under a small picture, at full width).
 **Settings** keeps everyday choices open; *Shortcut keys*, *Your data*, *Create backups* (with Restore),
 *Sync with another device* and *App info and updates* are titles that open on click.
 
-**Accent colours in light mode** are picked by hand (LIGHT_ACCENTS in app.js), not made by mixing the dark-mode
-colour with black, which turned the purple a greyish plum. Each reads at contrast 4.6–6 on the page and under
-white text. The logo's » stays brand purple with every accent except **grey**, where it turns grey too (grey is
+**Accent colours in light mode** are picked by hand, not made by mixing the dark-mode colour with black, which
+turned the purple a greyish plum. Two tones per colour: filled shapes (selected tab, main buttons, the read
+circle) use a lighter one (LIGHT_FILLS, close to the dark-mode colour) with black text on it; accent-coloured
+text (dates, links, labels) uses a darker one (LIGHT_ACCENTS) so it stays readable, contrast 4.6–6. The pink,
+green and red symbols are calmer in light mode than in dark mode. The logo's » stays brand purple with every accent except **grey**, where it turns grey too (grey is
 for people who want no colour).
 
 **Read circle** (replaces the tick and the words "Read" / "Resume · 40%", which crowded the buttons off phone

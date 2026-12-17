@@ -92,6 +92,9 @@ const ACCENTS = { purple: '#c58af9', green: '#7ee06a', blue: '#6fb4ff', teal: '#
 // The same colours for the light theme: chosen by hand (darkening the bright ones with black turned them
 // greyish), each readable on the page and under white text (contrast 4.6–6).
 const LIGHT_ACCENTS = { purple: '#7a3fd1', green: '#2e7d32', blue: '#1d64c4', teal: '#0b7468', orange: '#b0520d', pink: '#c0306f', yellow: '#806400', grey: '#625d6b' };
+// Light mode's filled shapes (selected tab, main buttons, the read circle) stay lighter, closer to the
+// dark-mode colour, with black text on them; the darker LIGHT_ACCENTS are only for accent-coloured text.
+const LIGHT_FILLS = { purple: '#a46cec', green: '#4fae3f', blue: '#4a92e8', teal: '#26a996', orange: '#e57d30', pink: '#e35c96', yellow: '#d2ad35', grey: '#8f8999' };
 // Theme: dark (default), light, or whatever the system uses.
 const systemLight = matchMedia('(prefers-color-scheme: light)');
 function isLight() {
@@ -155,7 +158,8 @@ function applyAccent() {
   const c = (light ? LIGHT_ACCENTS : ACCENTS)[name];
   // The logo's » stays purple whatever the accent, except with grey, which is for people who want no colour.
   st.setProperty('--logo-chev', name === 'grey' ? c : '#c58afa');
-  st.setProperty('--accent-ink', light ? '#ffffff' : '#0d0714');
+  st.setProperty('--accent-ink', light ? '#1b1820' : '#0d0714');
+  st.setProperty('--accent-fill', light ? LIGHT_FILLS[name] : c);
   st.setProperty('--accent', c);
   st.setProperty('--accent-2', `color-mix(in srgb, ${c} 80%, black)`);
   st.setProperty('--accent-soft', `color-mix(in srgb, ${c} 15%, transparent)`);

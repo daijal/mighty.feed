@@ -413,7 +413,7 @@ SHIM = r"""
 """
 
 DEMO_CSS = """
-#mf-demo { background: var(--accent); color: var(--accent-ink); font-size: .86rem; padding: .45rem 1rem; display: flex; gap: .4rem 1rem;
+#mf-demo { background: var(--accent-fill, var(--accent)); color: var(--accent-ink); font-size: .86rem; padding: .45rem 1rem; display: flex; gap: .4rem 1rem;
   flex-wrap: wrap; align-items: center; justify-content: center; text-align: center; }
 #mf-demo button { border: 1px solid currentColor; background: none; color: inherit; border-radius: 999px; padding: .1rem .7rem; font: inherit; cursor: pointer; }
 #mf-file { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 1rem; }
