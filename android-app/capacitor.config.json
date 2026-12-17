@@ -5,8 +5,7 @@
   "backgroundColor": "#07060a",
   "loggingBehavior": "none",
   "android": {
-    "allowMixedContent": false,
-    "webContentsDebuggingEnabled": false
+    "allowMixedContent": false
   },
   "plugins": {
     "CapacitorHttp": { "enabled": false },
