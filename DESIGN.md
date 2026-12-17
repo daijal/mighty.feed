@@ -32,7 +32,10 @@ box). On a computer it opens after a 350ms pause on the title, so running the po
 everything. Trade-off: moving down out of an opened post closes it and the list shifts back up, so the pointer
 can land a few titles further on. On touch screens tapping the title (or its *(5m)*) opens and closes it, and
 the post opens from the preview's text or its *Open →* link: two taps to read, the user's choice, so a title
-tap is always safe to explore. With a mouse or keyboard the title still opens the post directly. The card lives inside its row, so Tab reaches its buttons in order.
+tap is always safe to explore. With a mouse or keyboard the title still opens the post directly. Closing a preview the pointer has
+moved down out of doesn't pull the list up under the pointer: the page scrolls up by the same height at the
+same moment, so the posts under the pointer stay put and the ones above seem to move down. Near the top, where
+there's too little to scroll, a gap above the page makes up the rest; it closes as you scroll up towards it. The card lives inside its row, so Tab reaches its buttons in order.
 
 **Advanced settings** keep the three views as the whole story for most people. Turned on, they add a fourth
 view, Custom: a profile in `prefs.custom` (so it's in backups and sync files like every setting) that starts

@@ -753,9 +753,12 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 .fr-list > .fr-min + .fr-min { border-top: 0; }
 .fr-min .fr-t { display: inline; font-size: 1.05rem; }
 .fr-len { font-family: var(--courier); font-size: .8rem; color: var(--faint); margin-left: .45rem; white-space: nowrap; }
-button.fr-len { border: 0; background: none; padding: .1rem .3rem; margin-left: .2rem; border-radius: 6px; cursor: pointer; }
-button.fr-len:hover, .fr-item.open button.fr-len { color: var(--accent); background: var(--accent-soft); }
-@media (pointer: coarse) { button.fr-len { padding: .45rem .55rem; margin: -.35rem 0; } }   /* a bigger tap area without a taller row */
+/* The (5m) is a button but looks like plain text in every state: no box, nothing covering the title.
+   On touch screens its tap area reaches further up, down and right, invisibly. */
+button.fr-len { border: 0; background: none; padding: 0; margin-left: .45rem; font: inherit; font-family: var(--courier); font-size: .8rem;
+  color: var(--faint); cursor: pointer; position: relative; }
+button.fr-len:hover { color: var(--ink-2); }
+@media (pointer: coarse) { button.fr-len::after { content: ""; position: absolute; inset: -.6rem -.7rem -.6rem -.3rem; } }
 /* a custom profile can put date and buttons on the row itself: they sit at the right end */
 .fr-min > .fr-meta { position: absolute; right: 0; top: 50%; transform: translateY(-50%); flex-wrap: nowrap; white-space: nowrap;
   padding-left: 2.5rem; background: linear-gradient(to right, transparent, var(--min-bg, var(--surface)) 2rem); }
@@ -893,3 +896,10 @@ a.fr-peek-sum:hover { color: var(--ink); }
 /* Buttons on the date line sit on its centre line with the date and read circle
    (the lift below a lead picture doesn't apply there). */
 .fr-meta > .fr-rates { margin-top: 0 !important; align-self: center; }
+
+/* Room kept above the page while a closed preview's height is made up (see closeHover in app.js). */
+.fr-topgap { height: 0; }
+.fr-topgap.closing { transition: height .3s ease-out; }
+@media (prefers-reduced-motion: reduce) { .fr-topgap.closing { transition: none; } }
+/* On Today the blog's name is already the heading above: don't repeat it in an opened post. */
+.fr-blog .fr-peek .fr-meta-blog { display: none; }

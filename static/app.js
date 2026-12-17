@@ -629,7 +629,12 @@ function attachPeek(row, p, toggle) {
     if (ev.pointerType === 'touch' || !matchMedia('(hover: hover)').matches) return;
     ensure(); clearTimeout(timer); timer = setTimeout(() => row.classList.add('peek-on'), 350);
   });
-  row.addEventListener('mouseleave', () => { clearTimeout(timer); timer = setTimeout(() => row.classList.remove('peek-on'), 120); });
+  row.addEventListener('mouseleave', (ev) => {
+    clearTimeout(timer);
+    // Left downwards (towards the next posts): close without moving what's under the pointer.
+    const down = ev.clientY >= row.getBoundingClientRect().bottom - 2;
+    timer = setTimeout(() => closeHover(row, down), 120);
+  });
   row.addEventListener('focusin', ensure);
   const flip = (ev) => {
     ev.preventDefault(); ev.stopPropagation();
@@ -645,6 +650,40 @@ function attachPeek(row, p, toggle) {
   row.querySelector('.fr-t')?.addEventListener('click', (ev) => { if (noHover.matches) flip(ev); });
 }
 const noHover = matchMedia('(hover: none)');
+// Closing a preview above the pointer would pull every post below it upwards, under the pointer.
+// Instead the page scrolls up by the same height at the same moment, so the posts under the pointer
+// stay where they are and the ones above seem to move down. Near the top there may be too little to
+// scroll: a gap above the page makes up the rest, and it closes as soon as you scroll up towards it,
+// bringing everything back to where it started.
+const topGap = h('div', { class: 'fr-topgap', 'aria-hidden': 'true' });
+main.before(topGap);
+let gapPx = 0;
+function setGap(px, animate = false) {
+  gapPx = Math.max(0, px);
+  topGap.classList.toggle('closing', animate);
+  topGap.style.height = gapPx + 'px';
+}
+function closeHover(row, keepView) {
+  if (!row.classList.contains('peek-on')) return;
+  const root = document.documentElement, before = row.offsetHeight;
+  root.style.overflowAnchor = 'none';   // the browser's own scroll anchoring would correct twice
+  row.classList.remove('peek-on');
+  const shrink = before - row.offsetHeight;
+  if (keepView && shrink > 0) {
+    const fromScroll = Math.min(shrink, scrollY);
+    if (shrink > fromScroll) setGap(gapPx + shrink - fromScroll);
+    if (fromScroll) { scrollTo({ top: scrollY - fromScroll, behavior: 'instant' }); lastY = scrollY; }   // our scroll, not the reader's
+  }
+  requestAnimationFrame(() => { root.style.overflowAnchor = ''; });
+}
+// Scrolling up towards a visible gap closes it.
+function closeGapIfSeen(up) {
+  if (gapPx && up && scrollY < gapPx + 1) setGap(0, true);
+}
+addEventListener('wheel', (ev) => closeGapIfSeen(ev.deltaY < 0), { passive: true });
+addEventListener('keydown', (ev) => closeGapIfSeen(['ArrowUp', 'PageUp', 'Home'].includes(ev.key)));
+let lastY = scrollY;
+addEventListener('scroll', () => { closeGapIfSeen(scrollY < lastY); lastY = scrollY; }, { passive: true });
 function closePeek(row) {
   row.classList.remove('open');
   row.querySelector('.fr-len')?.setAttribute('aria-expanded', 'false');
@@ -1665,6 +1704,7 @@ function route() {
   const restoreY = memo ? memo.y : null;
   keepSteady = !window.MF_TOP && (fromPost || path === lastRoute);
   window.MF_TOP = false;
+  if (gapPx) setGap(0);
   if (path !== lastRoute && !path.startsWith('/post/')) scrollTo(0, 0);
   lastRoute = path; lastFull = full;
   const shown = (() => {
