@@ -113,13 +113,21 @@ change the blog's level, or write your own note about it.
 
 - **Cards:** each blog's newest post large, with its summary and picture.
 - **Titles:** one line per post, with its date, length and buttons.
-- **Minimal:** just *Title (5m)*. The date, read mark and buttons appear when you point at a post
-  (or reach it with the keyboard), every list is titles only, and the printer's marks are gone.
-  On a phone there's nothing to point with, so the buttons live inside the post instead.
+- **Minimal:** just *Title (5m)*. Point at a title for a moment and a preview card floats up with the
+  blog, date, opening lines and every button (no picture). On a phone, tap the *(5m)*: the preview
+  opens right under the title, and tapping again closes it. Every list is titles only, and the
+  printer's marks are gone.
+
+**Advanced settings** (off by default, at the bottom of Settings) add a fourth view, **Custom**: start
+from any of the three, then choose what each post shows (date, reading time, read mark, heart, read
+later, votes), whether there are pictures and preview cards, how many lines of summary, and the
+printer's marks. *Mark all as read* lives there too. Your custom view is saved with your other
+settings, so it's in your backups.
 
 | | | |
 |---|---|---|
-| ![Choosing a view on first start](screenshots/8-pick-a-view.png) | ![Titles view](screenshots/9-view-titles.png) | ![Minimal view, pointing at one post](screenshots/10-view-minimal.png) |
+| ![Choosing a view on first start](screenshots/8-pick-a-view.png) | ![Titles view](screenshots/9-view-titles.png) | ![Minimal view with a preview card](screenshots/10-view-minimal.png) |
+| ![Minimal on a phone: tap (5m) for the preview](screenshots/12-phone-preview.png) | ![Advanced settings: a custom view](screenshots/13-advanced-settings.png) | ![Choosing a view on a phone](screenshots/11-phone-pick-a-view.png) |
 
 **On each post:**
 
@@ -130,7 +138,7 @@ change the blog's level, or write your own note about it.
   that share a phrase, and it offers to hide that phrase for you.
 
 **Mark all as read** is off by default, because it pulls toward treating your blogs as a backlog.
-If it really makes reading nicer for you, turn it on in **Settings**. A small link then appears above
+If it really makes reading nicer for you, turn it on in **Settings → Advanced settings**. A small link then appears above
 each list; it asks before it marks anything, and afterwards you have a few seconds to **Undo**.
 
 **Summaries and pictures** come from the posts themselves, not from an AI.

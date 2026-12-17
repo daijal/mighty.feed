@@ -100,19 +100,43 @@ systemLight.addEventListener('change', () => applyAccent());
 const VIEWS = [
   ['cards', 'Cards', 'Each blog’s newest post large, with summary and picture.'],
   ['titles', 'Titles', 'One line per post, with date, length and buttons.'],
-  ['minimal', 'Minimal', 'Just “Title (5m)”. Everything else shows when you point at a post.'],
+  ['minimal', 'Minimal', 'Just “Title (5m)”. Point at a post, or tap its (5m), for a preview with the buttons.'],
 ];
-const viewOf = () => VIEWS.some(([k]) => k === S?.user?.prefs?.layout) ? S.user.prefs.layout : 'cards';
-const isMinimal = () => viewOf() === 'minimal';
+const CUSTOM_VIEW = ['custom', 'Custom', 'Your own mix, set under Advanced settings below.'];
+// What each view shows. A custom profile starts from one of these and is kept in prefs.custom,
+// so it travels with backups and sync files like every other setting.
+const PRESETS = {
+  cards:   { base: 'cards',   date: true,  length: true, read: true,  heart: true,  later: true,  votes: true,  pictures: true,  lines: null, peek: false, print: true },
+  titles:  { base: 'titles',  date: true,  length: true, read: true,  heart: true,  later: true,  votes: true,  pictures: true,  lines: null, peek: false, print: true },
+  minimal: { base: 'minimal', date: false, length: true, read: false, heart: false, later: false, votes: false, pictures: false, lines: 0,    peek: true,  print: false },
+};
+// "Mark all as read" moved under Advanced: whoever had it on keeps seeing Advanced.
+const advancedOn = () => S?.user?.prefs?.advanced ?? !!S?.user?.prefs?.markAll;
+const viewsNow = () => advancedOn() ? [...VIEWS, CUSTOM_VIEW] : VIEWS;
+const viewOf = () => viewsNow().some(([k]) => k === S?.user?.prefs?.layout) ? S.user.prefs.layout : 'cards';
+const customLook = () => {
+  const c = S?.user?.prefs?.custom || {};
+  return { ...PRESETS[PRESETS[c.base] ? c.base : 'cards'], ...c };
+};
+const look = () => viewOf() === 'custom' ? customLook() : PRESETS[viewOf()];
+const isMinimal = () => look().base === 'minimal';
 function setView(k) {
   patchUser(['prefs', 'layout'], k);
   patchUser(['prefs', 'viewChosen'], true, { now: true });
   applyAccent();
 }
+function applyLook() {
+  const L = look(), root = document.documentElement, custom = viewOf() === 'custom';
+  root.classList.toggle('mf-minimal', L.base === 'minimal');
+  root.classList.toggle('mf-noprint', !L.print);
+  root.classList.toggle('mf-lines', custom && L.lines != null);
+  root.classList.toggle('mf-nosum', L.lines === 0);
+  root.style.setProperty('--sum-lines', String(Math.max(1, +L.lines || 1)));
+}
 function applyAccent() {
   const light = isLight(), root = document.documentElement;
   root.dataset.theme = light ? 'light' : 'dark';
-  root.classList.toggle('mf-minimal', isMinimal());
+  applyLook();
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', light ? '#f6f4ef' : '#07060a');
   const base = ACCENTS[S?.user?.prefs?.accent] || ACCENTS.purple, st = root.style;
   // On a light background the bright accents are too pale to read: darken them.
@@ -487,11 +511,12 @@ function progressNote(p) {
 // One post. Variants: 'lead' (big, with summary and image), 'row' (Substack-
 // archive style: title, summary, small image), 'mini' (title + one summary line),
 // 'compact' (title only, for the titles-only layout).
-// In the Minimal view every list is titles only, and a title shows just its length;
-// the rest (blog, date, read mark, buttons) appears on hover or keyboard focus.
+// In the Minimal view every list is titles only and a title shows just its length; pointing at
+// a post (or tapping its length) opens a preview with the rest. Custom profiles choose which
+// pieces show on the post itself.
 function postItem(p, opts = {}) {
   const { showBlog = false, fade = false, explain = false } = opts;
-  const minimal = isMinimal();
+  const L = look(), minimal = L.base === 'minimal';
   const variant = minimal ? 'compact' : (opts.variant || 'row');
   const why = explain ? hiddenWhy(p, { ignoreLevel: true }) : null;
   const r = S.user.reads[p.id];
@@ -500,30 +525,35 @@ function postItem(p, opts = {}) {
   if (r?.opened) cls.push('seen');
   if (fade) cls.push('old');
   if (why) cls.push('fr-hidden');
-  const img = (variant === 'compact' || variant === 'stack') ? null : thumb(p, variant === 'lead' ? 'lg' : variant === 'mini' ? 'sm' : 'md');
+  const img = (variant === 'compact' || variant === 'stack' || !L.pictures) ? null : thumb(p, variant === 'lead' ? 'lg' : variant === 'mini' ? 'sm' : 'md');
   if (img) cls.push('has-img');
   const el = h(opts.variant === 'compact' ? 'li' : 'article', { class: cls.join(' ') });
   const rerender = () => el.replaceWith(postItem(p, opts));
   const title = h('a', { class: 'fr-t', href: '#/post/' + p.id, onmouseenter: () => prefetch(p.id), onfocus: () => prefetch(p.id) }, p.title);
   const blogLine = showBlog ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null;
-  const rates = h('span', { class: 'fr-rates' }, saveButton(p, rerender), laterButton(p, rerender), h('i', { class: 'fr-vsep', 'aria-hidden': 'true' }), ...rateButtons(p, rerender));
-  const underImg = img && (variant === 'mini' || variant === 'row' || variant === 'lead');
+  const buttons = [L.heart ? saveButton(p, rerender) : null, L.later ? laterButton(p, rerender) : null];
+  const rates = buttons.some(Boolean) || L.votes ? h('span', { class: 'fr-rates' }, ...buttons,
+    buttons.some(Boolean) && L.votes ? h('i', { class: 'fr-vsep', 'aria-hidden': 'true' }) : null, L.votes ? rateButtons(p, rerender) : null) : null;
+  const underImg = img && rates && (variant === 'mini' || variant === 'row' || variant === 'lead');
   const meta = h('div', { class: 'fr-meta' },
     showBlog && variant !== 'lead' && !minimal ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null,
-    h('span', {}, ago(p.date)), minimal ? null : h('span', {}, minutes(p.words)),
-    h('span', { class: 'fr-readstate' }, progressNote(p), readButton(p, rerender)),
-    why && !minimal ? h('span', { class: 'fr-why' }, why) : null,
+    L.date ? h('span', {}, ago(p.date)) : null, L.length && !minimal ? h('span', {}, minutes(p.words)) : null,
+    L.read ? h('span', { class: 'fr-readstate' }, progressNote(p), readButton(p, rerender)) : null,
+    why ? h('span', { class: 'fr-why' }, why) : null,
     underImg ? null : rates);
+  const hasMeta = meta.childElementCount > 0;
   if (minimal) {
-    meta.classList.add('fr-hover');
-    if (showBlog) meta.prepend(h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, feedTitle(p.feed, p.id)));
     el.classList.add('fr-min');
-    el.append(h('span', { class: 'fr-min-line' }, title, h('span', { class: 'fr-len', title: minutes(p.words) + (p.words >= 120 ? ' read' : '') }, minutesShort(p.words))));
-    if (why) el.append(h('span', { class: 'fr-meta' }, h('span', { class: 'fr-why' }, why)));
-    el.append(meta);
+    const len = L.length ? minutesShort(p.words) : '⋯';
+    const toggle = L.peek ? h('button', { class: 'fr-len', type: 'button', 'aria-expanded': 'false',
+      'aria-label': `${minutes(p.words)}${p.words >= 120 ? ' read' : ''}. Show details`, title: 'Details' }, len)
+      : L.length ? h('span', { class: 'fr-len', title: minutes(p.words) + (p.words >= 120 ? ' read' : '') }, len) : null;
+    el.append(h('span', { class: 'fr-min-line' }, title, toggle));
+    if (hasMeta) el.append(meta);
+    if (L.peek) attachPeek(el, p, toggle);
     return el;
   }
-  if (variant === 'compact') { el.append(title, meta); return el; }
+  if (variant === 'compact') { el.append(title, hasMeta ? meta : null); if (L.peek) attachPeek(el, p, null); return el; }
   const sum = p.summary || p.excerpt || '';
   // Big and small cards show more of the post itself when the stored text is longer than the summary.
   const wantMore = variant === 'lead' || variant === 'mini';
@@ -532,10 +562,71 @@ function postItem(p, opts = {}) {
     const t = bodyText(html);
     if (t.length > sum.length + 20) { sumEl.textContent = t; sumEl.hidden = false; }
   });
-  el.append(h('div', { class: 'fr-item-text' }, variant === 'lead' ? blogLine : null, title, sumEl, meta));
+  el.append(h('div', { class: 'fr-item-text' }, variant === 'lead' ? blogLine : null, title, sumEl, hasMeta ? meta : null));
   if (img) el.append(underImg ? h('div', { class: 'fr-media' }, img, rates) : img);
   return el;
 }
+
+// The preview: a small card under a title with the blog, date, length, the opening of the post
+// and every button, but no picture. It floats over the list (nothing moves) and appears after a
+// short pause, so running the pointer down a list doesn't flash cards. On touch screens there's
+// no pointing: tapping the (5m) opens it in place instead, and tapping it again closes it.
+// It's built on first use, and lives inside the post's row so Tab reaches its buttons in order.
+function peekCard(p, row) {
+  const card = h('div', { class: 'fr-peek', role: 'group', 'aria-label': 'About this post' });
+  const sumEl = h('p', { class: 'fr-peek-sum' }, p.summary || p.excerpt || '');
+  const refresh = () => { draw(); row.classList.toggle('seen', !!S.user.reads[p.id]?.opened); };
+  const draw = () => fill(card,
+    h('div', { class: 'fr-meta' },
+      h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)),
+      h('span', {}, ago(p.date)), h('span', {}, minutes(p.words)),
+      h('span', { class: 'fr-readstate' }, progressNote(p), readButton(p, refresh))),
+    sumEl.textContent ? sumEl : null,
+    h('div', { class: 'fr-rates fr-peek-actions' }, saveButton(p, refresh), laterButton(p, refresh),
+      h('i', { class: 'fr-vsep', 'aria-hidden': 'true' }), ...rateButtons(p, refresh)));
+  draw();
+  prefetch(p.id).then(html => {
+    const t = bodyText(html);
+    if (t.length > sumEl.textContent.length + 20) { const had = !!sumEl.textContent; sumEl.textContent = t; if (!had) draw(); }
+  });
+  return card;
+}
+function attachPeek(row, p, toggle) {
+  let card = null;
+  const ensure = () => {
+    if (!card) { card = peekCard(p, row); row.append(card); }
+    // near the bottom of the window, open upwards instead
+    row.classList.toggle('peek-up', row.getBoundingClientRect().bottom > innerHeight - 240);
+  };
+  row.classList.add('has-peek');
+  // Shown after a short pause, hidden a moment after the pointer leaves (row and card both count).
+  let timer = 0;
+  row.addEventListener('mouseenter', (ev) => {
+    if (ev.pointerType === 'touch' || !matchMedia('(hover: hover)').matches) return;
+    ensure(); clearTimeout(timer); timer = setTimeout(() => row.classList.add('peek-on'), 350);
+  });
+  row.addEventListener('mouseleave', () => { clearTimeout(timer); timer = setTimeout(() => row.classList.remove('peek-on'), 120); });
+  row.addEventListener('focusin', ensure);
+  toggle?.addEventListener('click', (ev) => {
+    ev.preventDefault(); ev.stopPropagation();
+    ensure();
+    const open = !row.classList.contains('open');
+    for (const o of document.querySelectorAll('.fr-item.open')) if (o !== row) closePeek(o);
+    row.classList.toggle('open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+  });
+}
+function closePeek(row) {
+  row.classList.remove('open');
+  row.querySelector('.fr-len')?.setAttribute('aria-expanded', 'false');
+}
+// A tap or click anywhere else, or Esc, closes an opened preview.
+document.addEventListener('click', (ev) => {
+  for (const o of document.querySelectorAll('.fr-item.open')) if (!o.contains(ev.target)) closePeek(o);
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') for (const o of document.querySelectorAll('.fr-item.open')) { closePeek(o); o.querySelector('.fr-len')?.focus(); }
+});
 
 // ---------- views ----------
 // When the tabs don't all fit, the row scrolls sideways: fade the edge that has more tabs behind it.
@@ -595,7 +686,7 @@ addEventListener('hashchange', () => { if (!/^#\/?(home)?$/.test(location.hash))
 function viewHome() {
   setNav('home');
   const n = S.user.prefs.perBlog || 3, now = Date.now();
-  const view = viewOf(), cards = view === 'cards';
+  const view = look().base, cards = view === 'cards';
   let rows = keepSteady && steady?.view === 'home'
     ? steady.rows.filter(r => S.feeds[r.fid]).map(r => ({ ...r, vis: r.ids.map(id => S.posts[id]).filter(Boolean) })).filter(r => r.vis.length)
     : null;
@@ -1031,13 +1122,13 @@ function viewSettings() {
   every.addEventListener('change', () => patchUser(['prefs', 'refreshMinutes'], Math.max(5, +every.value || 60)));
   const nr = Object.keys(S.user.ratings).length, nread = Object.keys(S.user.reads).length;
   const layout = h('div', { class: 'fr-seg', role: 'group', 'aria-label': 'View' },
-    ...VIEWS.map(([k, label, desc]) => h('button', {
+    ...viewsNow().map(([k, label, desc]) => h('button', {
       class: viewOf() === k ? 'on' : '', 'aria-pressed': String(viewOf() === k), title: desc,
       onclick: () => { setView(k); viewSettings(); } }, label)));
   fill(main, 
     pageHead('Settings'),
     h('div', { class: 'fr-field' }, h('strong', {}, 'View '), layout,
-      h('p', { class: 'fr-sub' }, VIEWS.find(([k]) => k === viewOf())[2])),
+      h('p', { class: 'fr-sub' }, viewsNow().find(([k]) => k === viewOf())[2])),
     h('div', { class: 'fr-field' }, h('strong', {}, 'Theme '),
       h('div', { class: 'fr-seg', role: 'group', 'aria-label': 'Theme' },
         ...[['dark', 'Dark'], ['light', 'Light'], ['system', 'Match my device']].map(([k, label]) => h('button', {
@@ -1056,7 +1147,7 @@ function viewSettings() {
     h('p', { class: 'fr-sub' }, `The reader has learned from ${nread} post${nread === 1 ? '' : 's'} you opened and ${nr} vote${nr === 1 ? '' : 's'}.`,
       nr ? h('button', { class: 'fr-btn link', onclick: () => { if (confirm('Forget all your up/down votes?')) { for (const k of Object.keys(S.user.ratings)) patchUser(['ratings', k], null); model = train(); viewSettings(); } } }, ' Forget votes') : null),
     h('label', { class: 'fr-field' }, h('strong', {}, 'Posts per blog on Home '), per),
-    markAllSetting(),
+    advancedSettings(),
     h('label', { class: 'fr-field' }, h('strong', {}, 'Check blogs every '), every, ' minutes'),
     h('h2', {}, 'Global filters'),
     h('p', { class: 'fr-sub' }, 'Filters for a single blog live on that blog’s page. These apply everywhere:'),
@@ -1080,6 +1171,50 @@ function viewSettings() {
 // "Mark all as read" is off by default: it pulls toward treating the reader
 // as an inbox to empty (see DESIGN.md). Turning it on asks first.
 const MARK_ALL_WARNING = 'Only turn this on if you’re really sure it makes reading more enjoyable for you. It shouldn’t feel like a backlog 🩷';
+// Advanced settings: off by default, so most people only ever see the three views. Turned on,
+// they add a fourth view, Custom, built from these switches, and "Mark all as read".
+function advancedSettings() {
+  const p = S.user.prefs, on = advancedOn();
+  const sw = h('input', { type: 'checkbox', checked: on ? true : null });
+  sw.addEventListener('change', () => {
+    patchUser(['prefs', 'advanced'], sw.checked, { now: true });
+    if (!sw.checked && p.layout === 'custom') patchUser(['prefs', 'layout'], customLook().base, { now: true });
+    applyAccent(); viewSettings();
+  });
+  const head = h('label', { class: 'fr-field' }, sw, h('strong', {}, ' Advanced settings'),
+    h('span', { class: 'fr-sub small' }, ' More choices: your own custom view, and Mark all as read.'));
+  if (!on) return head;
+  const c = customLook();
+  const save = (next) => {
+    patchUser(['prefs', 'custom'], next);
+    setView('custom'); viewSettings();
+  };
+  const box = (k, label) => {
+    const b = h('input', { type: 'checkbox', checked: c[k] ? true : null });
+    b.addEventListener('change', () => save({ ...c, [k]: b.checked }));
+    return h('label', { class: 'fr-check' }, b, ' ' + label);
+  };
+  const lines = h('select', { 'aria-label': 'Lines of summary' },
+    ...[['', 'As the view has it'], ['0', 'None'], ...[1, 2, 3, 4, 5, 6].map(n => [String(n), n + (n === 1 ? ' line' : ' lines')])]
+      .map(([v, t]) => h('option', { value: v, selected: String(c.lines ?? '') === v ? true : null }, t)));
+  lines.addEventListener('change', () => save({ ...c, lines: lines.value === '' ? null : +lines.value }));
+  return h('div', {}, head,
+    h('section', { class: 'fr-advanced', 'aria-label': 'Advanced settings' },
+      h('h2', {}, 'Custom view'),
+      h('p', { class: 'fr-sub' }, 'Changing anything here switches you to the Custom view. It’s kept with your other settings, also in backups and sync files.'),
+      h('div', { class: 'fr-field' }, h('strong', {}, 'Start from '),
+        h('div', { class: 'fr-seg', role: 'group', 'aria-label': 'Start from' },
+          ...VIEWS.map(([k, label]) => h('button', { class: c.base === k ? 'on' : '', 'aria-pressed': String(c.base === k),
+            onclick: () => save({ ...PRESETS[k] }) }, label)))),
+      h('div', { class: 'fr-field' }, h('strong', {}, 'On each post'),
+        h('div', { class: 'fr-checks' }, box('date', 'Date'), box('length', 'Reading time'), box('read', 'Read mark'),
+          box('heart', 'Heart'), box('later', 'Read later'), box('votes', 'Votes ↑ / ↓'))),
+      h('div', { class: 'fr-field' }, h('strong', {}, 'Around the posts'),
+        h('div', { class: 'fr-checks' }, box('pictures', 'Pictures'), box('peek', 'Preview card when pointing at a title (Titles and Minimal)'),
+          box('print', 'Printer’s marks'))),
+      h('label', { class: 'fr-field' }, h('strong', {}, 'Lines of summary '), lines),
+      markAllSetting()));
+}
 function markAllSetting() {
   const box = h('input', { type: 'checkbox', checked: S.user.prefs.markAll ? true : null });
   box.addEventListener('change', () => {

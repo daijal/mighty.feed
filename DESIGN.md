@@ -24,10 +24,19 @@ Tabs, cards, outlines, post actions and header height are unchanged.
 A reader asked for much less on each post: only "post title (5m)", everything else on hover. The old
 *Home layout* setting became **View** with three choices, Cards, Titles and Minimal, offered once on Today
 the first time (and to existing users once, after updating) and always under Settings.
-Minimal: every list is titles only; date, read mark and buttons show on hover or keyboard focus, as a line
-laid over the right end of the row so rows never grow or jump; blog avatars, card boxes and the printer's
-marks are gone. Read posts still change colour. Touch screens have no hover, so there the buttons stay out
-of lists and are used inside the post (top and end). View names are provisional (one constant, `VIEWS`, in app.js).
+Minimal: every list is titles only; blog avatars, card boxes and the printer's marks are gone; read posts still
+change colour. The rest of a post is in a **preview card** (blog, date, length, opening lines, all buttons, no
+picture). On a computer it floats under the title after a 350ms pause, so running the pointer down a list
+doesn't flash cards, and it overlays the list rather than pushing it, so nothing moves under the pointer. It
+opens upwards near the bottom of the window. On touch screens there's no hover: tapping the *(5m)* opens the
+card *in place* (pushing the list down, which is fine without a pointer), and the title still opens the post,
+so reading costs no extra tap. The card lives inside its row, so Tab reaches its buttons in order.
+
+**Advanced settings** keep the three views as the whole story for most people. Turned on, they add a fourth
+view, Custom: a profile in `prefs.custom` (so it's in backups and sync files like every setting) that starts
+from one of the three presets and switches pieces on or off: date, reading time, read mark, heart, read later,
+votes, pictures, preview cards, lines of summary, printer's marks. *Mark all as read* moved there; whoever had
+it on sees Advanced turned on. View names are provisional (one constant, `VIEWS`, in app.js).
 
 ## The six laws → what the app does
 

@@ -47,14 +47,22 @@ const OUT = path.join(__dirname, '..', 'screenshots');
   await pick(page, 'Titles');
   await shot(page, '9-view-titles.png', '#/home');
   await pick(page, 'Minimal');
-  // Minimal hides everything but "Title (5m)": point at one post to show what appears on hover
+  // Minimal hides everything but "Title (5m)": point at one post to show its preview card
   await shot(page, '10-view-minimal.png', '#/home', { before: p => p.locator('.fr-min').nth(2).hover() });
+  // Advanced settings opened, with a custom profile started from Minimal
+  await shot(page, '13-advanced-settings.png', '#/settings', { before: async p => {
+    await p.getByText('Advanced settings', { exact: false }).first().click(); await p.waitForTimeout(300);
+    await p.locator('.fr-advanced').scrollIntoViewIfNeeded(); await p.evaluate(() => scrollBy(0, -120));
+  } });
   await ctx.close();
   const phone = await browser.newContext({ ...pw.devices['Pixel 7'] });
   const pp = await phone.newPage();
   await shot(pp, '11-phone-pick-a-view.png', '#/home');
   await pp.locator('.fr-chooser-opt', { hasText: 'Cards' }).click(); await pp.waitForTimeout(800);
   await shot(pp, '7-phone.png', '#/home');
+  // Minimal on a phone: tap a post's (5m) and its preview opens in place
+  await pick(pp, 'Minimal');
+  await shot(pp, '12-phone-preview.png', '#/home', { before: p => p.locator('button.fr-len').nth(1).tap() });
   await browser.close();
   console.log('screenshots written to', OUT);
 })();

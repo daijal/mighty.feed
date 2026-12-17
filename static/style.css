@@ -746,25 +746,55 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
   mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
 
 /* ---------- Minimal view ----------
-   A post is "Title (5m)". Blog, date, read mark and buttons appear on hover or keyboard focus;
-   on touch screens they stay out of the list (open the post: they're all at its top and end).
-   Read posts still change colour, so nothing is lost but the clutter. No print marks. */
-.mf-minimal .fr-print, .mf-minimal .fr-printfoot { display: none !important; }
-/* The hover line lies over the right end of the row (on the row's own background), so at rest
-   titles keep the full width and rows never grow. */
-.fr-min { --min-bg: var(--surface); position: relative; display: block; padding: .18rem 0; contain-intrinsic-size: auto 1.8rem; }
-.fr-blog.min .fr-min { --min-bg: var(--paper); }
+   A post is "Title (5m)". Pointing at it (after a short pause) or tapping the (5m) opens a preview
+   card with the blog, date, opening lines and buttons. Read posts still change colour. */
+.mf-noprint .fr-print, .mf-noprint .fr-printfoot { display: none !important; }
+/* Rows with a preview stay fully laid out (the card hangs outside the row, which
+   content-visibility would clip), and a row with an open card sits above the rows after it. */
+.fr-min { position: relative; display: block; padding: .18rem 0; }
+.fr-item.has-peek { content-visibility: visible; position: relative; }
+.fr-item.has-peek.peek-on, .fr-item.has-peek:focus-within, .fr-item.has-peek.open { z-index: 30; }
 .fr-list > .fr-min + .fr-min { border-top: 0; }
 .fr-min .fr-t { display: inline; font-size: 1.05rem; }
 .fr-len { font-family: var(--courier); font-size: .8rem; color: var(--faint); margin-left: .45rem; white-space: nowrap; }
-.fr-min .fr-meta.fr-hover { position: absolute; right: 0; top: 50%; transform: translateY(-50%); flex-wrap: nowrap; white-space: nowrap;
-  padding-left: 2.5rem; background: linear-gradient(to right, transparent, var(--min-bg) 2rem); opacity: 0; transition: opacity .12s; }
-.fr-min > .fr-meta:not(.fr-hover) { display: inline-flex; margin-left: .6rem; }
+button.fr-len { border: 0; background: none; padding: .1rem .3rem; margin-left: .2rem; border-radius: 6px; cursor: pointer; }
+button.fr-len:hover, .fr-item.open button.fr-len { color: var(--accent); background: var(--accent-soft); }
+@media (pointer: coarse) { button.fr-len { padding: .45rem .55rem; margin: -.35rem 0; } }   /* a bigger tap area without a taller row */
+/* a custom profile can put date and buttons on the row itself: they sit at the right end */
+.fr-min > .fr-meta { position: absolute; right: 0; top: 50%; transform: translateY(-50%); flex-wrap: nowrap; white-space: nowrap;
+  padding-left: 2.5rem; background: linear-gradient(to right, transparent, var(--min-bg, var(--surface)) 2rem); }
 .fr-min .fr-rate { padding-block: 0; }
-.fr-min:hover .fr-hover, .fr-min:focus-within .fr-hover { opacity: 1; }
-.fr-min .fr-rate, .fr-min .fr-rate.on { opacity: 1; }   /* the row's hover reveals them all at once */
-@media (hover: none) { .fr-min .fr-meta.fr-hover { display: none; } }
 .fr-list:has(> .fr-min) { padding: .7rem 1.25rem; }
+
+/* the preview card */
+.fr-peek { position: absolute; left: 0; top: 100%; z-index: 30; width: min(34rem, 100%); margin-top: .2rem; padding: .75rem .9rem .55rem;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0,0,0,.35);
+  visibility: hidden; opacity: 0; transition: opacity .12s, visibility 0s linear .12s; }
+.fr-item.peek-up > .fr-peek { top: auto; bottom: 100%; margin: 0 0 .2rem; }
+.fr-item.has-peek.peek-on > .fr-peek, .fr-item.has-peek:has(:focus-visible) > .fr-peek, .fr-item.has-peek.open > .fr-peek {
+  visibility: visible; opacity: 1; transition-delay: 0s, 0s; }
+.fr-peek .fr-meta { flex-wrap: wrap; }
+.fr-peek-sum { font-family: var(--serif); color: var(--ink-2); font-size: .95rem; line-height: 1.5; margin: .45rem 0 .3rem;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.fr-peek-actions { display: flex; justify-content: flex-end; margin: 0; }
+.fr-peek .fr-rate { opacity: 1; }
+[data-theme=light] .fr-peek { box-shadow: 0 8px 24px rgba(30,20,40,.14); }
+/* Touch screens: the card opens in place under the title, pushing the rest down; tapping (5m) again closes it. */
+@media (hover: none) {
+  .fr-peek { position: static; display: none; width: auto; margin: .35rem 0 .5rem; box-shadow: none; visibility: visible; opacity: 1; transition: none; }
+  .fr-item.has-peek.open > .fr-peek { display: block; }
+}
+
+/* Custom profile: lines of summary */
+.mf-lines .fr-item .fr-sum { -webkit-line-clamp: var(--sum-lines); }
+.mf-nosum .fr-item .fr-sum { display: none; }
+
+/* Advanced settings */
+.fr-advanced { margin: .4rem 0 1.2rem; padding: .9rem 1.1rem .4rem; border: 1px solid var(--line); border-radius: var(--radius); }
+.fr-advanced h2 { font-family: var(--courier); font-size: 1rem; margin: 0 0 .3rem; }
+.fr-checks { display: flex; flex-wrap: wrap; gap: .35rem 1.2rem; margin-top: .35rem; }
+.fr-check { display: inline-flex; align-items: center; gap: .3rem; }
+
 /* Today in Minimal: no boxes, no avatars; a blog is just its name over its titles. */
 /* The blog's name is a small label with a hairline above it, sitting close to its own titles
    and far from the previous blog's, so it can't be read as one more post title. */
@@ -773,6 +803,7 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 .fr-blog.min .fr-av, .fr-blog.min .fr-blog-sub { display: none; }
 .fr-blog.min .fr-blog-head { margin-bottom: 0; min-height: 0; gap: .5rem; }
 .fr-blog.min .fr-blog-id { line-height: 1; }
+.fr-blog.min .fr-min { --min-bg: var(--paper); }
 .fr-blog.min .fr-blog-name { font-family: var(--courier); font-weight: 700; font-size: .76rem; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
 .fr-blog.min .fr-when, .fr-blog.min .fr-chip { font-size: .72rem; }
 .fr-blog.min .fr-when, .fr-blog.min .fr-chip { opacity: 0; transition: opacity .12s; }
@@ -812,3 +843,7 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
   .fr-chooser-opt .fr-vs-meta, .fr-chooser-opt .fr-vs-len { font-size: .5rem; }
   .fr-chooser-opt .fr-vs-img { height: .9rem; }
 }
+/* Older posts fade; with a preview, fade only the title line so the card stays solid. */
+.fr-item.old.has-peek { opacity: 1; }
+.fr-item.old.has-peek > :not(.fr-peek) { opacity: .78; }
+[data-theme=light] .fr-item.old.has-peek > :not(.fr-peek) { opacity: 1; }
