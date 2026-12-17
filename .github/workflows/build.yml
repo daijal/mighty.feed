@@ -332,7 +332,7 @@ jobs:
           ### Download
 
           - **Android phone:** tap \`mighty_feed-$v.apk\` below, then open the downloaded file. Already have mighty_feed? It installs as an update and keeps your blogs. Installing for the first time? [Step by step](https://github.com/${GITHUB_REPOSITORY}#android).
-          - **Windows:** download \`mighty_feed-$v-windows.exe\` and double-click it. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**. [Step by step](https://github.com/${GITHUB_REPOSITORY}#windows).
+          - **Windows:** download \`mighty_feed-$v-windows.exe\` and double-click it. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**. If Windows blocks it with no "Run anyway", use \`start-windows.bat\` from the source code ZIP instead, with **Run as administrator**. [Step by step](https://github.com/${GITHUB_REPOSITORY}#windows).
           - **Mac and Linux:** use the source code ZIP below; see [the instructions](https://github.com/${GITHUB_REPOSITORY}#mac-and-linux).
 
           ### Is it genuine?

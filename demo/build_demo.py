@@ -288,6 +288,12 @@ EXTRA = {
 }
 
 
+def app_version():
+    """The app's version (kept in android-app/package.json), so the demo's footer shows it like the app."""
+    with open(os.path.join(ROOT, "android-app", "package.json"), encoding="utf-8") as f:
+        return json.load(f)["version"]
+
+
 def build_state():
     covers = {}
     posts, i = {}, 0
@@ -326,7 +332,7 @@ def build_state():
     # The app's router only accepts hex IDs in addresses like #/feed/<id>.
     assert all(re.fullmatch(r"[0-9a-f]{1,64}", f["id"]) for f in FEEDS)
     return {"feeds": {f["id"]: {**f, "url": f["site"] + "feed.xml", "added": 0, "lastError": None} for f in FEEDS},
-            "posts": posts, "user": user}
+            "posts": posts, "user": user, "version": app_version()}
 
 
 # ---------------------------------------------------------------- page
@@ -347,6 +353,7 @@ SHIM = r"""
   let S;
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch { S = null; }
   if (!S || !S.posts) S = fresh();
+  S.version = seed.version;   // the build's version, also for visitors with saved demo data
   const content = {};
   for (const p of Object.values(S.posts)) { if (p.content) { content[p.id] = p.content; delete p.content; } }
   for (const p of Object.values(seed.posts)) content[p.id] ??= p.content;

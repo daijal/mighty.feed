@@ -108,22 +108,11 @@ function applyAccent() {
   st.setProperty('--accent-2', `color-mix(in srgb, ${c} 80%, black)`);
   st.setProperty('--accent-soft', `color-mix(in srgb, ${c} 15%, transparent)`);
 }
-// The footer's print slug: when the feeds were last checked, in local time ("17 DEC 2026", "10:16").
-const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-function printFoot() {
-  const day = document.getElementById('fr-print-date'), time = document.getElementById('fr-print-time');
-  if (!day || !time) return;
-  const ts = Math.max(0, ...Object.values(S.feeds).map(f => f.lastFetch || 0));
-  const d = new Date(ts * 1000), two = n => String(n).padStart(2, '0');
-  day.textContent = ts ? `${two(d.getDate())} ${MONTHS[d.getMonth()]} ${d.getFullYear()}` : '';
-  time.textContent = ts ? `${two(d.getHours())}:${two(d.getMinutes())}` : '';
-}
 async function load() {
   S = await api('GET', '/api/state');
   const v = document.getElementById('fr-version');
   if (v && S.version) v.textContent = ` · Version ${S.version}`;
   applyAccent();
-  printFoot();
   reindex();
 }
 function reindex() {
@@ -305,7 +294,7 @@ function thumb(p, size) {
   a.append(h('img', { src: p.image, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer',
     onerror: () => {
       // The picture is gone (broken link, blocked site): lay the post out as one
-      // without a picture, with the star/vote buttons back in the date line.
+      // without a picture, with the heart and vote buttons back in the date line.
       const item = a.closest('.fr-item'), media = a.parentElement?.classList.contains('fr-media') ? a.parentElement : null;
       item?.classList.remove('has-img');
       const rates = media?.querySelector('.fr-rates'), meta = item?.querySelector('.fr-meta');
@@ -314,30 +303,30 @@ function thumb(p, size) {
     } }));
   return a;
 }
-// Vote arrows (inline SVG, so they look the same on every system). Outlined
-// when not chosen, filled when chosen.
-function arrow(dir) {
-  const NS = 'http://www.w3.org/2000/svg';
+// Post action icons (inline SVG, so they look the same on every system). All share a
+// 22 x 22 box with rounded strokes in currentColor; the heart sits a little smaller inside it.
+// Upvote: two chevrons with a dot underneath; downvote: two chevrons, no dot.
+const ICONS = {
+  heart: { d: 'M11 17.1C9.8 16.1 4.5 12.15 4.5 8.6A3.57 3.57 0 0 1 11 6.55A3.57 3.57 0 0 1 17.5 8.6C17.5 12.15 12.2 16.1 11 17.1Z' },
+  up: { d: 'M5.7 9.25L11 4.5L16.3 9.25M5.7 14.85L11 10.1L16.3 14.85', dot: [11, 16.75, 1.45] },
+  down: { d: 'M5.7 5.85L11 10.6L16.3 5.85M5.7 11.45L11 16.2L16.3 11.45' },
+};
+function actionIcon(name) {
+  const NS = 'http://www.w3.org/2000/svg', { d, dot } = ICONS[name];
   const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('width', '1em'); svg.setAttribute('height', '1em');
-  svg.setAttribute('aria-hidden', 'true');
+  for (const [k, v] of Object.entries({ viewBox: '0 0 22 22', width: '1.375em', height: '1.375em', class: 'fr-ic', 'aria-hidden': 'true', focusable: 'false' })) svg.setAttribute(k, v);
   const path = document.createElementNS(NS, 'path');
-  path.setAttribute('d', dir === 'up' ? 'M3 10.5 8 5.5 13 10.5' : 'M3 5.5 8 10.5 13 5.5');
-  path.setAttribute('stroke-linejoin', 'round');
+  path.setAttribute('d', d);
   svg.append(path);
+  if (dot) {
+    const c = document.createElementNS(NS, 'circle');
+    for (const [k, v] of Object.entries({ cx: dot[0], cy: dot[1], r: dot[2], class: 'fr-ic-dot' })) c.setAttribute(k, v);
+    svg.append(c);
+  }
   return svg;
 }
-function starIcon() {
-  const NS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('width', '1em'); svg.setAttribute('height', '1em');
-  svg.setAttribute('aria-hidden', 'true');
-  const path = document.createElementNS(NS, 'path');
-  path.setAttribute('d', 'M8 1.8 9.9 5.7 14.2 6.3 11.1 9.3 11.8 13.6 8 11.6 4.2 13.6 4.9 9.3 1.8 6.3 6.1 5.7Z');
-  path.setAttribute('stroke-linejoin', 'round');
-  svg.append(path);
-  return svg;
-}
+const arrow = dir => actionIcon(dir);
+const heartIcon = () => actionIcon('heart');
 const isSaved = p => !!S.user.saved?.[p.id];
 const isLater = p => !!S.user.later?.[p.id];
 function laterIcon() {
@@ -368,7 +357,7 @@ function toggleSave(p) {
 function saveButton(p, onchange) {
   const on = isSaved(p), label = 'Favourite';
   return h('button', { class: 'fr-rate star' + (on ? ' on' : ''), title: label, 'aria-label': label, 'aria-pressed': String(on),
-    onclick: (ev) => { ev.preventDefault(); toggleSave(p); toast(isSaved(p) ? 'Saved. Find it under Saved.' : 'Removed from Saved.'); onchange?.(); } }, starIcon());
+    onclick: (ev) => { ev.preventDefault(); toggleSave(p); toast(isSaved(p) ? 'Saved. Find it under Saved.' : 'Removed from Saved.'); onchange?.(); } }, heartIcon());
 }
 function rateButtons(p, onchange) {
   const cur = S.user.ratings[p.id];
@@ -731,11 +720,11 @@ function viewSaved(params) {
   input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(renderList, 150); });
   fill(main,
     pageHead('Saved', later ? 'Posts you put aside with the bookmark. They stay here until you remove the bookmark.'
-      : 'Posts you starred. They stay here, and stay stored, until you un-star them.'),
+      : 'Posts you saved with the heart. They stay here, and stay stored, until you take the heart off.'),
     h('div', { class: 'fr-toolbar' }, tabs, posts.length ? h('button', { class: 'fr-btn', onclick: exportMd }, 'Export as Markdown') : null, markAllButton(posts)),
     posts.length ? [h('div', { class: 'fr-searchbar' }, input), listBox]
-      : h('div', { class: 'fr-empty' }, h('div', { class: 'fr-empty-mark', 'aria-hidden': 'true' }, later ? laterIcon() : starIcon()),
-          h('p', {}, later ? 'Nothing to read later. Tap the bookmark next to any post to put it here.' : 'Nothing saved yet. Tap the star next to any post to keep it here.')));
+      : h('div', { class: 'fr-empty' }, h('div', { class: 'fr-empty-mark', 'aria-hidden': 'true' }, later ? laterIcon() : heartIcon()),
+          h('p', {}, later ? 'Nothing to read later. Tap the bookmark next to any post to put it here.' : 'Nothing saved yet. Tap the heart next to any post to keep it here.')));
   if (posts.length) renderList();
 }
 

@@ -57,6 +57,18 @@ The app asks only for internet access. It doesn't need Google Play.
    also when you close the tab, and keeps fetching new posts. To stop it: **Settings → Quit mighty_feed**.
    Double-clicking it again just opens the page.
 
+**If Windows blocks it and there's no "Run anyway"** (also not after *Properties → Unblock* or
+*Run as administrator*): some Windows PCs refuse every program without a paid signature, for
+example with Smart App Control on Windows 11. Start mighty_feed from its source code instead:
+
+1. On the [Releases page](https://github.com/daijal/mighty_feed/releases), download **Source code (zip)**
+   and unzip it (right-click → **Extract All**).
+2. In the unzipped folder, right-click **`start-windows.bat`** → **Run as administrator**, and answer
+   **Yes** when Windows asks whether to allow it. Double-clicking it normally is blocked the same way as
+   the program. The first time, it installs Python (free) if it's missing; that takes a minute.
+3. mighty_feed opens in your browser. Keep the black window open while you use it: closing it stops
+   mighty_feed. Start it the same way next time.
+
 ### Mac and Linux
 
 This version needs Python 3.9 or newer, which is free. (It also works on Windows, if you prefer it.)
@@ -89,7 +101,7 @@ Your blogs and reading history are never stored inside the program, so updating 
 | **Blogs** | All your blogs, grouped by how much you actually read them. Type to search. |
 | **Muse's Pick** | At most seven recent posts you probably shouldn't miss, no more than two per blog. Deliberately short. |
 | **Everything** | Every recent post in one list, for when you do want the firehose. Your filters still apply. The search box at the top finds any stored post by title, summary, blog name or tag. |
-| **Saved** | Posts you starred (*Favourites*) or bookmarked (*Read later*), each with its own search box. Saved posts are kept even if you unsubscribe from the blog. |
+| **Saved** | Posts you saved with the heart (*Favourites*) or bookmarked (*Read later*), each with its own search box. Saved posts are kept even if you unsubscribe from the blog. |
 | **Subscriptions** | Add blogs, set each blog's level on one screen, sort the list (A–Z, recently added, first added, latest post, level, or your taste), and import or export your list (OPML). |
 | **Settings** | Light or dark theme, accent colour, whether the Muse follows what you actually read or what you vote for, how often to check for new posts, an optional *Mark all as read* button, backups (automatic on the phone) and syncing with another device. |
 

@@ -14,8 +14,9 @@ Dark, terminal-flavoured look from the user's mockup: monospace chrome, serif he
 The `> mighty_feed` text logo became the dot-and-chevrons wordmark (inline SVG, so the light theme can switch its white ink to dark).
 Page headings use Courier Prime Bold, the sentence under them Source Sans 3, and dates, timestamps, reading times and the search
 placeholder Courier Prime Regular. All three are bundled in `static/fonts/` with their licences; the rest of the app keeps its system fonts.
-Small printer's marks are decoration only: a colour strip beside the logo (shown only where the tabs already fit beside it), one crop
-mark at the header's upper right, and a print slug at the foot of the page with the last feed check in local time.
+Small printer's marks are decoration only: a colour strip beside the logo (shown only where the tabs already fit
+beside it) and the same registration target, alone and centred, at the foot of the page. The Android app also shows
+printer's crop marks in the four corners of the page (`android-app/src/device.css`).
 Tabs, cards, outlines, post actions and header height are unchanged.
 
 ## The six laws → what the app does
@@ -148,7 +149,7 @@ you mostly save things to read *later*, it slightly over-weights them.
 ## Accessibility pass (Dec 15)
 
 - Checked every page with axe-core 4 in both themes: no violations left (the remaining ones were an unlabelled filter dropdown, a logo label that didn't match its visible text, and an empty table header in the demo's sample post).
-- Star, read-later and vote buttons keep small icons but have a 34px tap area, 44px on touch screens.
+- Heart (favourite), read-later and vote buttons keep small icons but have a 34px tap area, 44px on touch screens.
 - Button names stay constant ("Favourite", "Read later", "Vote up", "Vote down"); `aria-pressed` says whether they are on, which is how screen readers expect toggle buttons to work.
 - A "Skip to content" link appears on the first Tab press and moves focus to the page content.
 - Dates and reading times are slightly larger and brighter; the quiet icons use `--muted` instead of `--faint`.
