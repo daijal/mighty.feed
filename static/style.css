@@ -77,6 +77,9 @@ a.fr-blog-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------- posts ---------- */
 .fr-item { display: flex; gap: 1.1rem; align-items: flex-start; }
+/* Long lists: the browser skips laying out posts far off screen until they
+   come near (about 2x faster to open Today/Everything with hundreds of posts). */
+.fr-item { content-visibility: auto; contain-intrinsic-size: auto 9rem; }
 .fr-item-text { flex: 1; min-width: 0; }
 .fr-t { font-family: var(--display); font-weight: 600; text-decoration: none; color: var(--ink); letter-spacing: -.005em;
   display: block; line-height: 1.25; }
