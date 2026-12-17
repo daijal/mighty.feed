@@ -13,7 +13,7 @@
 // step land in the output folder.
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const [apk, out = 'phone-test-output'] = process.argv.slice(2);
@@ -219,7 +219,10 @@ try {
     await waitFor(() => document.body.textContent.includes('Make a backup file'), 15000, 'Settings');
     await clickText('button', 'Make a backup file');
     await tapText(/^(SAVE|Save)$/, 'the Save button');
-    await waitFor(() => !document.body.textContent.includes('Saving…') && !document.body.textContent.includes('Preparing…'), 240000, 'the backup to finish');
+    // Wait for the app's own "Saved." (or a failure), not just for "Saving…" to go away.
+    await waitFor(() => /^(Saved|Backup failed)/.test(document.getElementById('fr-toast')?.textContent || ''), 240000, 'the backup to finish');
+    const saveMsg = await run(() => document.getElementById('fr-toast')?.textContent || '');
+    if (saveMsg.startsWith('Backup failed')) throw new Error(saveMsg);
     await sleep(2000);
     if (pid() !== firstPid) throw new Error('the app crashed while writing the backup');
     const found = adb('shell', 'find', '/sdcard/', '-name', 'mightyfeed-backup-*.json').trim().split('\n').filter(Boolean);
@@ -241,6 +244,35 @@ try {
     if (pid() !== firstPid) throw new Error('the app crashed while restoring');
     const n = await run(async () => Object.keys((await window.MF_BACKEND.request('GET', '/api/state')).posts).length);
     if (n < 13000) throw new Error('only ' + n + ' posts after restoring');
+  });
+
+  await step('Restore a big older backup that still has article texts (53 MB)', async () => {
+    // Backups made before 1.0.5 carry every article's text. Make one from the file just saved.
+    const saved = adb('shell', 'find', '/sdcard/', '-name', 'mightyfeed-backup-*.json').trim().split('\n').filter(Boolean)[0];
+    const local = join(out, 'saved-backup.json');
+    adb('pull', saved, local);
+    const b = JSON.parse(readFileSync(local, 'utf8'));
+    const body = '<p>' + 'Words about things, quite a few of them, in sentences. '.repeat(70) + '</p>';
+    b.content = Object.fromEntries(Object.keys(b.state.posts).map(id => [id, body]));
+    const big = join(out, 'mightyfeed-old-backup-big.json');
+    writeFileSync(big, JSON.stringify(b));
+    b.content = null;
+    const remote = '/sdcard/Download/mightyfeed-old-backup-big.json';
+    adb('push', big, remote);
+    adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file://' + remote);
+    console.log('     old backup:', statSync(big).size, 'bytes');
+    await run(() => { window.confirm = () => true; location.hash = '#/'; });
+    await sleep(500);
+    await run(() => { location.hash = '#/settings'; });
+    await waitFor(() => document.querySelector('input[aria-label="Backup file"]'), 15000, 'the restore button');
+    await run(() => { const t = document.getElementById('fr-toast'); if (t) t.textContent = ''; document.querySelector('input[aria-label="Backup file"]').click(); });
+    await tapText(/^mightyfeed-old-backup-big\.json$/, 'the old backup in the picker', 45000);
+    await waitFor(() => /^(Restored|Restore failed)/.test(document.getElementById('fr-toast')?.textContent || ''), 300000, 'the restore to finish');
+    const failedMsg = await run(() => { const t = document.getElementById('fr-toast')?.textContent || ''; return t.startsWith('Restore failed') ? t : ''; });
+    if (failedMsg) throw new Error(failedMsg);
+    if (pid() !== firstPid) throw new Error('the app crashed while restoring');
+    const html = await run(async () => (await window.MF_BACKEND.request('GET', '/api/content/' + Object.keys((await window.MF_BACKEND.request('GET', '/api/state')).posts)[0])).html);
+    if (!html.includes('Words about things')) throw new Error('the article texts were not restored');
   });
 
   await step('No script errors anywhere', async () => {

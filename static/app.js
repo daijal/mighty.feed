@@ -1114,11 +1114,15 @@ function backupBox() {
     e.target.disabled = false;
   };
   const file = h('input', { type: 'file', accept: backend.device ? null : '.json,application/json', 'aria-label': 'Backup file', onchange: async () => {
-    const f = file.files[0]; if (!f) return;
+    let f = file.files[0]; if (!f) return;
     // The phone reads big backups in pieces (device.js restoreFile); the computer
     // version gets the whole file in one request.
     let data = null, head;
     try {
+      // Read a normal-sized backup from Android's file once, into memory: reading a
+      // picked file a second time can fail on Android. Older backups with article
+      // texts can be much bigger; those are read straight from the file, in one pass.
+      if (backend.restoreFile && f.size <= 32e6) f = new Blob([await f.arrayBuffer()]);
       if (backend.restoreFile) head = await backend.peekBackup(f);
       else { data = JSON.parse(await f.text()); head = { format: data?.format, exported: data?.exported, blogs: Object.keys(data?.state?.feeds || {}).length }; }
     } catch { head = null; }
