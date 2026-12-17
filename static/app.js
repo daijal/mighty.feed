@@ -156,8 +156,9 @@ function applyAccent() {
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', light ? '#f6f4ef' : '#07060a');
   const name = ACCENTS[S?.user?.prefs?.accent] ? S.user.prefs.accent : 'purple', st = root.style;
   const c = (light ? LIGHT_ACCENTS : ACCENTS)[name];
-  // The logo's » stays purple whatever the accent, except with grey, which is for people who want no colour.
-  st.setProperty('--logo-chev', name === 'grey' ? c : '#c58afa');
+  // The logo: the dot carries the accent colour, the » is a quiet grey.
+  st.setProperty('--logo-dot', c);
+  st.setProperty('--logo-chev', light ? '#9a94a3' : '#8a8396');
   st.setProperty('--accent-ink', light ? '#1b1820' : '#0d0714');
   st.setProperty('--accent-fill', light ? LIGHT_FILLS[name] : c);
   st.setProperty('--accent', c);
@@ -1195,7 +1196,7 @@ function viewSettings() {
       h('div', { class: 'fr-swatches', role: 'group', 'aria-label': 'Accent colour' },
         ...Object.entries(ACCENTS).map(([k, c]) => {
           const on = (ACCENTS[p.accent] ? p.accent : 'purple') === k;
-          return h('button', { class: 'fr-swatch' + (on ? ' on' : ''), style: `--c:${c}`, title: k[0].toUpperCase() + k.slice(1), 'aria-label': k[0].toUpperCase() + k.slice(1) + ' accent', 'aria-pressed': String(on),
+          return h('button', { class: 'fr-swatch' + (on ? ' on' : ''), style: `--c:${isLight() ? LIGHT_FILLS[k] : c}`, title: k[0].toUpperCase() + k.slice(1), 'aria-label': k[0].toUpperCase() + k.slice(1) + ' accent', 'aria-pressed': String(on),
             onclick: () => { patchUser(['prefs', 'accent'], k, { now: true }); applyAccent(); viewSettings(); } });
         }))),
     h('label', { class: 'fr-field' }, h('strong', {}, 'What should “you’ll probably like this” mean?'),
