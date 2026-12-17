@@ -356,20 +356,24 @@ function failure(e, error, kind) {
 }
 
 // ---------------------------------------------------------------- backup / restore
+// Backups hold everything except the article texts: blogs, settings, votes, read
+// marks, favourites, and every post's title, date, summary and link back. The
+// texts come back from the blogs' feeds after a restore (see forgetFeedVersions),
+// and older posts link to the original. That keeps backups at a few megabytes
+// instead of tens. (Older backups that do contain texts still restore them.)
 async function backup() {
-  const content = {};
-  await tx('content', 'readonly', s => new Promise((resolve, reject) => {
-    const c = s.openCursor();
-    c.onsuccess = () => { const cur = c.result; if (!cur) return resolve(); if (cur.key in D.posts) content[cur.key] = cur.value; cur.continue(); };
-    c.onerror = () => reject(c.error);
-  }));
   return { format: 'mightyfeed-backup', version: 1, exported: new Date().toISOString().slice(0, 19) + 'Z',
-    app: `mighty_feed for Android ${VERSION}`, state: clone({ feeds: D.feeds, posts: D.posts, user: D.user }), content };
+    app: `mighty_feed for Android ${VERSION}`, state: clone({ feeds: D.feeds, posts: D.posts, user: D.user }), content: {} };
+}
+// After a restore, fetch every feed in full once (not "only if changed"), so the
+// texts of the posts each feed still carries are stored again.
+function forgetFeedVersions(feeds) {
+  for (const f of Object.values(feeds)) { f.etag = null; f.modified = null; }
 }
 
 // The same backup, written in pieces through write(text), so the whole file is
-// never one string in memory. With many blogs a backup is tens of megabytes, and
-// building it in one go got the page killed by Android (v1.0.3).
+// never one string in memory (building a big one in one go got the page killed
+// by Android in v1.0.3, when backups still held every article's text).
 const CHUNK = 256 * 1024;
 async function streamBackup(write) {
   let buf = '';
@@ -388,19 +392,7 @@ async function streamBackup(write) {
   await put(JSON.stringify(head).slice(0, -1) + ',"state":');
   const st = JSON.stringify({ feeds: D.feeds, posts: D.posts, user: D.user });
   for (let i = 0; i < st.length; i += CHUNK) await put(st.slice(i, i + CHUNK));
-  await put(',"content":{');
-  const keys = (await tx('content', 'readonly', s => req(s.getAllKeys()))).filter(k => Object.hasOwn(D.posts, k));
-  let first = true;
-  for (let i = 0; i < keys.length; i += 50) {
-    const batch = keys.slice(i, i + 50);
-    const vals = await tx('content', 'readonly', s => Promise.all(batch.map(k => req(s.get(k)))));
-    for (let j = 0; j < batch.length; j++) {
-      if (typeof vals[j] !== 'string') continue;
-      await put((first ? '' : ',') + JSON.stringify(batch[j]) + ':' + JSON.stringify(vals[j]));
-      first = false;
-    }
-  }
-  await put('}}');
+  await put(',"content":{}}');   // no article texts: see backup()
   if (buf) await write(buf);
 }
 // Write a backup into a file opened natively (a picked file or the backup folder).
@@ -514,7 +506,10 @@ async function restore(data) {
   const { feeds, posts, user, content } = checked(data);
   const cleaned = Object.keys(posts).filter(pid => typeof content[pid] === 'string')
     .map(pid => [pid, E.sanitize(content[pid], posts[pid].link || '').html]);
-  await tx('content', 'readwrite', s => { s.clear(); for (const [pid, html] of cleaned) s.put(html, pid); });
+  // Texts already on this device for posts in the backup stay; the rest go.
+  const stale = (await tx('content', 'readonly', s => req(s.getAllKeys()))).filter(k => !Object.hasOwn(posts, k));
+  await tx('content', 'readwrite', s => { for (const k of stale) s.delete(k); for (const [pid, html] of cleaned) s.put(html, pid); });
+  forgetFeedVersions(feeds);
   D.feeds = feeds; D.posts = posts; D.user = user;
   save('feeds', 'posts', 'user');
   await flush();
@@ -572,6 +567,7 @@ async function restoreFile(blob) {
   for (const [pid, html] of early) await keep(pid, html);
   await writeBatch();
   const { feeds, posts, user } = checkedState;
+  forgetFeedVersions(feeds);
   D.feeds = feeds; D.posts = posts; D.user = user;
   save('feeds', 'posts', 'user');
   await flush();
