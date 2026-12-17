@@ -683,8 +683,8 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
   src: url("/fonts/CourierPrime-Bold.woff2") format("woff2"); }
 @font-face { font-family: "Source Sans 3"; font-style: normal; font-weight: 400; font-display: swap;
   src: url("/fonts/SourceSans3-Regular.woff2") format("woff2"); }
-:root { --courier: "Courier Prime", var(--mono); --logo-ink: #fff; --print-target: #f8f5ff; }
-[data-theme=light] { --logo-ink: var(--ink); --print-target: var(--ink); }
+:root { --courier: "Courier Prime", var(--mono); --logo-ink: #fff; --print-target: #f8f5ff; --print-crop: #eae4f2; }
+[data-theme=light] { --logo-ink: var(--ink); --print-target: var(--ink); --print-crop: var(--ink); }
 
 /* Logo: the artwork replaces the "> mighty_feed" text in the same slot.
    The link keeps the old line height, so the header stays the same height. */
@@ -718,6 +718,12 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 .fr-printfoot { display: flex; justify-content: center; margin-top: 1.6rem; }
 .fr-register { width: 17.7px; height: 17.7px; fill: none; stroke: var(--print-target); stroke-width: 1.1; }
 @media (max-width: 640px) { .fr-register { width: 13px; height: 13px; } }
+/* Crop marks in the four corners of the page: only in the Android app (device.css shows them). */
+.fr-crop { display: none; position: absolute; width: 12px; height: 12px; fill: none; stroke: var(--print-crop); stroke-width: 1; opacity: .44; }
+.fr-crop-tl { top: 4px; left: 4px; }
+.fr-crop-tr { top: 4px; right: 4px; transform: scaleX(-1); }
+.fr-crop-bl { bottom: 4px; left: 4px; transform: scaleY(-1); }
+.fr-crop-br { bottom: 4px; right: 4px; transform: rotate(180deg); }
 
 /* Tabs that don't fit: right-aligned with an auto margin instead of justify-content: flex-end,
    so the overflow goes to the right and stays scrollable (flex-end pushed the first tab

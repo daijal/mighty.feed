@@ -15,7 +15,8 @@ The `> mighty_feed` text logo became the dot-and-chevrons wordmark (inline SVG, 
 Page headings use Courier Prime Bold, the sentence under them Source Sans 3, and dates, timestamps, reading times and the search
 placeholder Courier Prime Regular. All three are bundled in `static/fonts/` with their licences; the rest of the app keeps its system fonts.
 Small printer's marks are decoration only: a colour strip beside the logo (shown only where the tabs already fit
-beside it) and the same registration target, alone and centred, at the foot of the page.
+beside it) and the same registration target, alone and centred, at the foot of the page. The Android app also shows
+printer's crop marks in the four corners of the page (`android-app/src/device.css`).
 Tabs, cards, outlines, post actions and header height are unchanged.
 
 ## The six laws → what the app does

@@ -2,3 +2,7 @@
 /* Small additions for the Android app. */
 .mf-update { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .8rem auto 0; max-width: 44rem; margin-left: max(1rem, calc((100% - 44rem) / 2)); margin-right: max(1rem, calc((100% - 44rem) / 2)); }
 /* No mouse: hover-only things are always visible on touch screens already (style.css). */
+
+/* Printer's crop marks in the four corners of the page (hidden in the computer version). */
+body { position: relative; }   /* so the lower marks sit at the bottom of the page */
+.fr-crop { display: block; }
