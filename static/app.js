@@ -603,7 +603,7 @@ function peekCard(p, row) {
   const draw = () => fill(card,
     h('div', { class: 'fr-meta' },
       h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)),
-      agoEl(p.date), h('span', {}, mins(p.words)),
+      agoEl(p.date), h('span', {}, minutesShort(p.words)),   // "(5m)", the same as beside the title
       h('span', { class: 'fr-readstate' }, readButton(p, refresh))),
     sumEl.textContent ? sumEl : null,
     h('div', { class: 'fr-rates fr-peek-actions' }, saveButton(p, refresh), laterButton(p, refresh),
