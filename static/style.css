@@ -688,7 +688,7 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 
 /* Logo: the artwork replaces the "> mighty_feed" text in the same slot.
    The link keeps the old line height, so the header stays the same height. */
-.fr-brandgroup { display: flex; align-items: center; gap: 45px; flex: none; }
+.fr-brandgroup { display: flex; align-items: center; gap: 33px; flex: none; }
 .fr-brand { align-items: center; min-height: 1.5em; color: var(--logo-ink); }
 .fr-logo { display: block; width: 194px; height: auto; aspect-ratio: 1515 / 195; flex: none; }
 
@@ -697,11 +697,11 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 .fr-press { width: 128px; height: auto; aspect-ratio: 123 / 17; }
 .fr-print-target { stroke: var(--print-target); }
 [data-theme=light] .fr-print-white { stroke: var(--line); stroke-width: 1; }
-/* The colour strip (after the reference: 128 x 18px, 45px after the wordmark) shows only
+/* The colour strip (after the reference: 128 x 18px, 33px after the wordmark) shows only
    where the tabs already fit beside it, so it never moves the tabs. */
 @media (min-width: 641px) and (max-width: 1119px) { .fr-press { display: none; } }
 @media (max-width: 640px) {
-  .fr-brandgroup { gap: 24px; }
+  .fr-brandgroup { gap: 18px; }
   .fr-press { width: 94px; }
 }
 @media (max-width: 359px) { .fr-press { display: none; } }
