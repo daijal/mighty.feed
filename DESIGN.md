@@ -30,8 +30,9 @@ change colour. The rest of a post is in a **preview card** (blog, date, length, 
 picture). It opens *in place*, downwards, pushing the posts below down (the user's choice over a floating
 box). On a computer it opens after a 350ms pause on the title, so running the pointer down a list doesn't open
 everything. Trade-off: moving down out of an opened post closes it and the list shifts back up, so the pointer
-can land a few titles further on. On touch screens tapping the *(5m)* opens it, and the title still opens
-the post, so reading costs no extra tap. The card lives inside its row, so Tab reaches its buttons in order.
+can land a few titles further on. On touch screens tapping the title (or its *(5m)*) opens and closes it, and
+the post opens from the preview's text or its *Open →* link: two taps to read, the user's choice, so a title
+tap is always safe to explore. With a mouse or keyboard the title still opens the post directly. The card lives inside its row, so Tab reaches its buttons in order.
 
 **Advanced settings** keep the three views as the whole story for most people. Turned on, they add a fourth
 view, Custom: a profile in `prefs.custom` (so it's in backups and sync files like every setting) that starts

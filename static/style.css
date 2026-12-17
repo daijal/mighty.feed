@@ -772,7 +772,12 @@ button.fr-len:hover, .fr-item.open button.fr-len { color: var(--accent); backgro
 @media (prefers-reduced-motion: reduce) { .fr-item.has-peek > .fr-peek { animation: none; } }
 .fr-peek .fr-meta { flex-wrap: wrap; }
 .fr-peek-sum { font-family: var(--serif); color: var(--ink-2); font-size: .95rem; line-height: 1.5; margin: .45rem 0 .3rem;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; text-decoration: none; }
+a.fr-peek-sum:hover { color: var(--ink); }
+.fr-peek-open { margin-right: auto; align-self: center; font-family: var(--courier); font-size: .9rem; color: var(--accent);
+  text-decoration: none; padding: .4rem .2rem; }
+.fr-peek-open:hover { text-decoration: underline; text-underline-offset: 3px; }
+.mf-mono .fr-peek-open { color: var(--ink-2); }
 .fr-peek-actions { display: flex; justify-content: flex-end; margin: 0; }
 .fr-peek .fr-rate { opacity: 1; }
 .fr-blog.min .fr-peek { background: var(--surface); }

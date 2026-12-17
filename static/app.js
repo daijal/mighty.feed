@@ -598,7 +598,9 @@ function postItem(p, opts = {}) {
 // It's built on first use, and lives inside the post's row so Tab reaches its buttons in order.
 function peekCard(p, row) {
   const card = h('div', { class: 'fr-peek', role: 'group', 'aria-label': 'About this post' });
-  const sumEl = h('p', { class: 'fr-peek-sum' }, p.summary || p.excerpt || '');
+  // The opening lines are a link to the post: on phones that's how you open it (a tap on the title
+  // opens and closes this preview instead).
+  const sumEl = h('a', { class: 'fr-peek-sum', href: '#/post/' + p.id }, p.summary || p.excerpt || '');
   const refresh = () => { draw(); row.classList.toggle('seen', !!S.user.reads[p.id]?.opened); };
   const draw = () => fill(card,
     h('div', { class: 'fr-meta' },
@@ -606,7 +608,7 @@ function peekCard(p, row) {
       agoEl(p.date), h('span', {}, minutesShort(p.words)),   // "(5m)", the same as beside the title
       h('span', { class: 'fr-readstate' }, readButton(p, refresh))),
     sumEl.textContent ? sumEl : null,
-    h('div', { class: 'fr-rates fr-peek-actions' }, saveButton(p, refresh), laterButton(p, refresh),
+    h('div', { class: 'fr-rates fr-peek-actions' }, h('a', { class: 'fr-peek-open', href: '#/post/' + p.id }, 'Open →'), saveButton(p, refresh), laterButton(p, refresh),
       h('i', { class: 'fr-vsep', 'aria-hidden': 'true' }), ...rateButtons(p, refresh)));
   draw();
   prefetch(p.id).then(html => {
@@ -629,15 +631,20 @@ function attachPeek(row, p, toggle) {
   });
   row.addEventListener('mouseleave', () => { clearTimeout(timer); timer = setTimeout(() => row.classList.remove('peek-on'), 120); });
   row.addEventListener('focusin', ensure);
-  toggle?.addEventListener('click', (ev) => {
+  const flip = (ev) => {
     ev.preventDefault(); ev.stopPropagation();
     ensure();
     const open = !row.classList.contains('open');
     for (const o of document.querySelectorAll('.fr-item.open')) if (o !== row) closePeek(o);
     row.classList.toggle('open', open);
-    toggle.setAttribute('aria-expanded', String(open));
-  });
+    toggle?.setAttribute('aria-expanded', String(open));
+  };
+  toggle?.addEventListener('click', flip);
+  // Phones: tapping the title opens and closes the preview; the post opens from the preview's text.
+  // (With a mouse or keyboard the title still opens the post straight away.)
+  row.querySelector('.fr-t')?.addEventListener('click', (ev) => { if (noHover.matches) flip(ev); });
 }
+const noHover = matchMedia('(hover: none)');
 function closePeek(row) {
   row.classList.remove('open');
   row.querySelector('.fr-len')?.setAttribute('aria-expanded', 'false');

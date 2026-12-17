@@ -115,8 +115,8 @@ change the blog's level, or write your own note about it.
 - **List:** one line per post, with its date, length, read circle and buttons.
 - **dynomight mode** (named after dynomight, whose request it was): just *Title (5m)*, without colours.
   Point at a title for a moment and the post opens downwards in place, pushing the ones below down: the
-  blog, date, opening lines and every button (no picture). On a phone, tap the *(5m)* to open it the
-  same way, and tap again to close it. Every list is titles only, and the printer's marks are gone.
+  blog, date, opening lines and every button (no picture). On a phone, tap a title (or its *(5m)*) to
+  open it the same way and tap again to close it; tap the opening lines or *Open →* to read the post. Every list is titles only, and the printer's marks are gone.
 
 **The read circle** shows how far you got: empty when you haven't started, a slice while you're
 partway (at most 85% full), and full only at 100%: you reached the end of the post, or marked it read. Click it to mark a post read or unread.
