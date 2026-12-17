@@ -227,3 +227,5 @@ you mostly save things to read *later*, it slightly over-weights them.
 - The fix: Today and Muse's Pick keep showing the same posts, in the same order, when you come back from a post or when new posts arrive in the background. They update when you open them again from the menu, or when the Android back button takes you to the top of Today.
 
 The logo keeps its purple whatever the accent: in dark mode a white dot and purple », in light mode a purple dot and grey ». With the grey accent the » turns grey, and in light mode the dot takes the wordmark's ink. In light mode the colour picker shows each colour as light mode uses it (the pale tone).
+
+**Dark mode background** is a soft near-black, #111015 (was #07060a), with surfaces #17161c / #201e27; the Android app and browser bar use the same colour.

@@ -153,7 +153,7 @@ function applyAccent() {
   const light = isLight(), root = document.documentElement;
   root.dataset.theme = light ? 'light' : 'dark';
   applyLook();
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', light ? '#f6f4ef' : '#07060a');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', light ? '#f6f4ef' : '#111015');
   const name = ACCENTS[S?.user?.prefs?.accent] ? S.user.prefs.accent : 'purple', st = root.style;
   const c = (light ? LIGHT_ACCENTS : ACCENTS)[name];
   // The logo keeps its purple whatever the accent, except grey (for people who want no colour).

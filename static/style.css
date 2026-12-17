@@ -3,8 +3,8 @@
    System fonts, plus three bundled ones (static/fonts/) for headings and dates;
    nothing loads from third parties, so it works offline. */
 :root {
-  --paper: #07060a; --surface: #0c0b10; --surface-2: #15131b; --ink: #f4f1f8; --ink-2: #d6d0de;
-  --muted: #a39cae; --faint: #6f6879; --line: #3b2d4f; --line-2: #231d2c;
+  --paper: #111015; --surface: #17161c; --surface-2: #201e27; --ink: #f4f1f8; --ink-2: #d6d0de;
+  --muted: #a39cae; --faint: #6f6879; --line: #3b2d4f; --line-2: #2a2533;
   --accent: #c58af9; --accent-2: #a970e8; --accent-soft: rgba(197, 138, 249, .15); --accent-ink: #0d0714; --warn: #ff9e7a;
   --heart: #e460a7; --down: #ff8fa8;
   --shadow: none; --shadow-hover: 0 0 0 1px var(--accent-2), 0 8px 30px rgba(140, 80, 220, .18);
