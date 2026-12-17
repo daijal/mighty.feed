@@ -1238,7 +1238,7 @@ function advancedSettings() {
     applyAccent(); viewSettings();
   });
   const head = h('label', { class: 'fr-field' }, sw, h('strong', {}, ' Advanced settings'),
-    h('span', { class: 'fr-sub small' }, ' More choices: your own custom view, Mark all as read, and how often to check blogs.'));
+    h('span', { class: 'fr-sub small' }, ' for users with strong preferences ;)'));
   if (!on) return head;
   const c = customLook();
   const save = (next) => {
@@ -1268,11 +1268,13 @@ function advancedSettings() {
       h('div', { class: 'fr-field' }, h('strong', {}, 'Around the posts'),
         h('div', { class: 'fr-checks' }, box('logos', 'Blog logos'), box('pictures', 'Pictures'),
           box('peek', 'Preview card when pointing at a title (List and dynomight)'),
-          box('colors', 'Coloured symbols (pink heart, green read mark…)'), box('updated', '“Last updated” on Today'),
+          box('colors', 'Coloured symbols (pink heart, green up-vote…)'), box('updated', '“Last updated” on Today'),
           box('print', 'Printer’s marks'))),
       h('label', { class: 'fr-field' }, h('strong', {}, 'Lines of summary '), lines),
       markAllSetting()),
-    h('label', { class: 'fr-field' }, h('strong', {}, 'Check blogs every '), refreshEvery(), ' minutes'));
+    h('label', { class: 'fr-field' }, h('strong', {}, 'Check blogs every '), refreshEvery(), ' minutes'),
+    h('p', { class: 'fr-sub' }, 'Missing a setting? ',
+      h('a', { href: 'https://github.com/daijal/mighty_feed/issues', target: '_blank', rel: 'noopener noreferrer' }, 'Request settings and features here'), '.'));
 }
 function refreshEvery() {
   const every = h('input', { type: 'number', min: 5, max: 1440, value: S.user.prefs.refreshMinutes || 60 });
