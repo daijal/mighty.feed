@@ -110,6 +110,8 @@ function applyAccent() {
 }
 async function load() {
   S = await api('GET', '/api/state');
+  const v = document.getElementById('fr-version');
+  if (v && S.version) v.textContent = ` · Version ${S.version}`;
   applyAccent();
   reindex();
 }
