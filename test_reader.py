@@ -3,7 +3,7 @@ import json
 import os
 import socket
 import time
-from unittest import mock
+import unittest.mock as mock
 import tempfile
 import unittest
 import urllib.error
