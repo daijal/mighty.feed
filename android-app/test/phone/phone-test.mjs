@@ -226,7 +226,10 @@ try {
     if (!found.length) throw new Error('no backup file was saved');
     const size = +adb('shell', 'stat', '-c', '%s', found[0]).trim();
     console.log('     backup file:', found[0], size, 'bytes');
-    if (!(size > 20e6) && (await run(() => !!window.MF_BACKEND.restoreFile))) throw new Error('the backup file is too small: ' + size + ' bytes');
+    // Backups hold links, not article texts: a few MB for 13,000 posts, and the file must be complete.
+    if (!(size > 1e6 && size < 20e6)) throw new Error('unexpected backup size: ' + size + ' bytes');
+    const end = adb('shell', 'tail', '-c', '16', found[0]).trim();
+    if (!end.endsWith('"content":{}}')) throw new Error('the backup file is cut off: …' + end);
   });
 
   await step('Restore that backup file through Android’s open screen', async () => {
