@@ -521,11 +521,23 @@ function postItem(p, opts = {}) {
 }
 
 // ---------- views ----------
+// When the tabs don't all fit, the row scrolls sideways: fade the edge that has more tabs behind it.
+const navEl = document.querySelector('.fr-nav');
+function navEdges() {
+  if (!navEl) return;
+  const max = navEl.scrollWidth - navEl.clientWidth;
+  navEl.classList.toggle('more-l', max > 1 && navEl.scrollLeft > 1);
+  navEl.classList.toggle('more-r', max > 1 && navEl.scrollLeft < max - 1);
+}
+navEl?.addEventListener('scroll', navEdges, { passive: true });
+addEventListener('resize', navEdges);
+document.fonts?.ready.then(navEdges);
 function setNav(view) {
   for (const a of document.querySelectorAll('a[data-view]')) a.classList.toggle('on', a.dataset.view === view);
   // On phones the tabs scroll sideways: bring the current one into view.
   const on = document.querySelector('.fr-nav a.on'), nav = on?.parentElement;
   if (on && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2 - nav.offsetLeft, behavior: 'smooth' });
+  navEdges();
 }
 function emptyState() {
   return h('div', { class: 'fr-empty' }, h('div', { class: 'fr-empty-mark', 'aria-hidden': 'true' }, '❦'),

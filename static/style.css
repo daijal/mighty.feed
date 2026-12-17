@@ -731,3 +731,16 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
   .fr-printfoot-l, .fr-printfoot-r { flex-direction: column; }
   .fr-printfoot-r { align-items: flex-end; }
 }
+
+/* Tabs that don't fit: right-aligned with an auto margin instead of justify-content: flex-end,
+   so the overflow goes to the right and stays scrollable (flex-end pushed the first tab
+   off the left edge, out of reach, from 641 to about 925px). The faded edge shows there's more. */
+@media (min-width: 641px) {
+  .fr-nav { justify-content: flex-start; }
+  .fr-nav > a:first-child { margin-left: auto; }
+}
+.fr-nav { scroll-padding-inline: 2.5rem; }
+.fr-nav.more-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); }
+.fr-nav.more-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent); }
+.fr-nav.more-l.more-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
