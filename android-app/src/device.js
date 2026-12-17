@@ -598,7 +598,7 @@ async function handle(method, path, body = {}) {
   await ready;
   let m;
   if (method === 'GET') {
-    if (path === '/api/state') return clone({ version: 1, feeds: D.feeds, posts: D.posts, user: D.user });
+    if (path === '/api/state') return clone({ version: VERSION, feeds: D.feeds, posts: D.posts, user: D.user });
     if ((m = /^\/api\/content\/([0-9a-f]{16})$/.exec(path))) {
       const html = await getContent(m[1]);
       if (html == null) throw new Error('no content stored for this post');
