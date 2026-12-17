@@ -51,6 +51,11 @@ also beside pictures (the date line moves under a small picture, at full width).
 **Settings** keeps everyday choices open; *Shortcut keys*, *Your data*, *Create backups* (with Restore),
 *Sync with another device* and *App info and updates* are titles that open on click.
 
+**Accent colours in light mode** are picked by hand (LIGHT_ACCENTS in app.js), not made by mixing the dark-mode
+colour with black, which turned the purple a greyish plum. Each reads at contrast 4.6–6 on the page and under
+white text. The logo's » stays brand purple with every accent except **grey**, where it turns grey too (grey is
+for people who want no colour).
+
 **Read circle** (replaces the tick and the words "Read" / "Resume · 40%", which crowded the buttons off phone
 screens): an empty ring, a slice for how far you got, capped at 85% so "almost" never looks like "done", and a
 full disc only at 100% (end reached, where the last 3% counts, or marked read). "Read" itself moved from 90% to

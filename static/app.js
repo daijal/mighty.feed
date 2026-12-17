@@ -89,6 +89,9 @@ addEventListener('pagehide', () => { saveProgress(); flushOps(true); });
 
 // Accent colour: one hue for buttons, links and highlights. Stored in prefs.
 const ACCENTS = { purple: '#c58af9', green: '#7ee06a', blue: '#6fb4ff', teal: '#4fd8c4', orange: '#ffa35c', pink: '#ff7eb6', yellow: '#f2d36b', grey: '#b4afbc' };
+// The same colours for the light theme: chosen by hand (darkening the bright ones with black turned them
+// greyish), each readable on the page and under white text (contrast 4.6–6).
+const LIGHT_ACCENTS = { purple: '#7a3fd1', green: '#2e7d32', blue: '#1d64c4', teal: '#0b7468', orange: '#b0520d', pink: '#c0306f', yellow: '#806400', grey: '#625d6b' };
 // Theme: dark (default), light, or whatever the system uses.
 const systemLight = matchMedia('(prefers-color-scheme: light)');
 function isLight() {
@@ -148,9 +151,10 @@ function applyAccent() {
   root.dataset.theme = light ? 'light' : 'dark';
   applyLook();
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', light ? '#f6f4ef' : '#07060a');
-  const base = ACCENTS[S?.user?.prefs?.accent] || ACCENTS.purple, st = root.style;
-  // On a light background the bright accents are too pale to read: darken them.
-  const c = light ? `color-mix(in srgb, ${base} 58%, black)` : base;
+  const name = ACCENTS[S?.user?.prefs?.accent] ? S.user.prefs.accent : 'purple', st = root.style;
+  const c = (light ? LIGHT_ACCENTS : ACCENTS)[name];
+  // The logo's » stays purple whatever the accent, except with grey, which is for people who want no colour.
+  st.setProperty('--logo-chev', name === 'grey' ? c : '#c58afa');
   st.setProperty('--accent-ink', light ? '#ffffff' : '#0d0714');
   st.setProperty('--accent', c);
   st.setProperty('--accent-2', `color-mix(in srgb, ${c} 80%, black)`);
