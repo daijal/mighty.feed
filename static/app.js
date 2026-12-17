@@ -88,13 +88,13 @@ function flushOps(useBeacon) {
 addEventListener('pagehide', () => { saveProgress(); flushOps(true); });
 
 // Accent colour: one hue for buttons, links and highlights. Stored in prefs.
-const ACCENTS = { purple: '#c58af9', green: '#7ee06a', blue: '#6fb4ff', teal: '#4fd8c4', orange: '#ffa35c', pink: '#ff7eb6', yellow: '#f2d36b', grey: '#b4afbc' };
+const ACCENTS = { purple: '#c58af9', green: '#a5e181', blue: '#668ae0', pink: '#f987cf', yellow: '#f3ce7e', grey: '#b4afbc' };
 // The same colours for the light theme: chosen by hand (darkening the bright ones with black turned them
 // greyish): muted, and readable on the page (contrast 4.6).
-const LIGHT_ACCENTS = { purple: '#805db4', green: '#457a48', blue: '#4270ad', teal: '#297a71', orange: '#9d6032', pink: '#ab5078', yellow: '#826c20', grey: '#726c7c' };
+const LIGHT_ACCENTS = { purple: '#805db4', green: '#507938', blue: '#4f6cb3', pink: '#a8457f', yellow: '#876a2d', grey: '#726c7c' };
 // Light mode's filled shapes (selected tab, main buttons) are soft pale tones with black text on them;
 // the darker, muted LIGHT_ACCENTS are for accent text and the read circle, so those stay readable (4.6:1).
-const LIGHT_FILLS = { purple: '#c8b0de', green: '#bcd7b6', blue: '#aec6e0', teal: '#b7d7d2', orange: '#e0c4ae', pink: '#e0aec4', yellow: '#dcd2b2', grey: '#c6c2cc' };
+const LIGHT_FILLS = { purple: '#c8b0de', green: '#c3d6b7', blue: '#b6c0d8', pink: '#deb0cd', yellow: '#dccfb2', grey: '#c6c2cc' };
 // Theme: dark (default), light, or whatever the system uses.
 const systemLight = matchMedia('(prefers-color-scheme: light)');
 function isLight() {
@@ -1194,7 +1194,7 @@ function viewSettings() {
     h('div', { class: 'fr-field' }, h('strong', {}, 'Colour '),
       h('div', { class: 'fr-swatches', role: 'group', 'aria-label': 'Accent colour' },
         ...Object.entries(ACCENTS).map(([k, c]) => {
-          const on = (p.accent || 'purple') === k;
+          const on = (ACCENTS[p.accent] ? p.accent : 'purple') === k;
           return h('button', { class: 'fr-swatch' + (on ? ' on' : ''), style: `--c:${c}`, title: k[0].toUpperCase() + k.slice(1), 'aria-label': k[0].toUpperCase() + k.slice(1) + ' accent', 'aria-pressed': String(on),
             onclick: () => { patchUser(['prefs', 'accent'], k, { now: true }); applyAccent(); viewSettings(); } });
         }))),
