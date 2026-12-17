@@ -52,11 +52,10 @@ also beside pictures (the date line moves under a small picture, at full width).
 *Sync with another device* and *App info and updates* are titles that open on click.
 
 **Accent colours in light mode** are picked by hand, not made by mixing the dark-mode colour with black, which
-turned the purple a greyish plum. Two tones per colour: filled shapes (selected tab, main buttons, the read
-circle) use a lighter one (LIGHT_FILLS, close to the dark-mode colour) with black text on it; accent-coloured
-text (dates, links, labels) uses a darker one (LIGHT_ACCENTS) so it stays readable, contrast 4.6–6. The pink,
-green and red symbols are calmer in light mode than in dark mode. The logo's » stays brand purple with every accent except **grey**, where it turns grey too (grey is
-for people who want no colour).
+turned the purple a greyish plum. Two tones per colour, both muted: filled shapes (selected tab, main buttons)
+use a soft pale one (LIGHT_FILLS) with black text on it (contrast 9–12); accent text (dates, links, labels)
+and the read circle use a darker one (LIGHT_ACCENTS) that still reads at 4.6:1 on the page. The pink, green
+and red symbols are calmer in light mode than in dark mode.
 
 **Read circle** (replaces the tick and the words "Read" / "Resume · 40%", which crowded the buttons off phone
 screens): an empty ring, a slice for how far you got, capped at 85% so "almost" never looks like "done", and a

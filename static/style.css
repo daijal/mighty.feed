@@ -867,8 +867,8 @@ a.fr-peek-sum:hover { color: var(--ink); }
 .fr-pie .fr-pie-ring { fill: none !important; stroke: currentColor; stroke-width: 1.5; }
 .fr-pie .fr-pie-fill { fill: currentColor !important; stroke: none; }
 .fr-rate.read { color: var(--faint); }
-.fr-rate.read.part { color: var(--accent-fill, var(--accent)); }
-.fr-rate.read.on, .fr-rate.read.on:hover { color: var(--accent-fill, var(--accent)); background: none; }   /* read: the same accent as part-read, just full */
+.fr-rate.read.part { color: var(--accent); }
+.fr-rate.read.on, .fr-rate.read.on:hover { color: var(--accent); background: none; }   /* read: the same accent as part-read, just full */
 .fr-meta .fr-rate.read.part { opacity: 1; }
 
 /* Settings: what the page shows around the posts */
