@@ -766,10 +766,15 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 @media (hover: none) { .fr-min .fr-meta.fr-hover { display: none; } }
 .fr-list:has(> .fr-min) { padding: .7rem 1.25rem; }
 /* Today in Minimal: no boxes, no avatars; a blog is just its name over its titles. */
-.fr-blog.min, .fr-blog.min:hover { background: none; border: 0; box-shadow: none; padding: 0; margin-bottom: 1.5rem; }
+/* The blog's name is a small label with a hairline above it, sitting close to its own titles
+   and far from the previous blog's, so it can't be read as one more post title. */
+.fr-blog.min, .fr-blog.min:hover { background: none; border: 0; border-top: 1px solid var(--line-2); border-radius: 0; box-shadow: none;
+  padding: .85rem 0 0; margin-bottom: 1.6rem; }
 .fr-blog.min .fr-av, .fr-blog.min .fr-blog-sub { display: none; }
-.fr-blog.min .fr-blog-head { margin-bottom: .1rem; }
-.fr-blog.min .fr-blog-name { font-family: var(--courier); font-weight: 700; font-size: .9rem; color: var(--muted); }
+.fr-blog.min .fr-blog-head { margin-bottom: 0; min-height: 0; gap: .5rem; }
+.fr-blog.min .fr-blog-id { line-height: 1; }
+.fr-blog.min .fr-blog-name { font-family: var(--courier); font-weight: 700; font-size: .76rem; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.fr-blog.min .fr-when, .fr-blog.min .fr-chip { font-size: .72rem; }
 .fr-blog.min .fr-when, .fr-blog.min .fr-chip { opacity: 0; transition: opacity .12s; }
 .fr-blog.min .fr-blog-head:hover :is(.fr-when, .fr-chip), .fr-blog.min .fr-blog-head:focus-within :is(.fr-when, .fr-chip) { opacity: 1; }
 .mf-minimal .fr-grid > .fr-card.fr-list { padding: .7rem 1.25rem; }
