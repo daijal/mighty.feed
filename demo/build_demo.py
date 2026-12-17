@@ -6,7 +6,11 @@ blogs. No installation, no network. Used for the claude.ai preview page.
 
     python3 demo/build_demo.py      ->  demo/dist/index.html
 
-All blogs and posts below are invented sample content.
+The first post is real: dynomight's "Feed readers have colossal screaming design issues"
+(https://dynomight.net/feed-readers/, 14 Dec 2026), the post this app is built on. The demo
+shows only its title, subtitle, picture (a public-domain Munch painting) and opening two
+paragraphs, with dynomight's site icon, and links to the original. See demo/assets/README.md.
+All other blogs and posts below are invented sample content.
 Needs Pillow for the sample pictures (pip install pillow).
 """
 import base64
@@ -15,6 +19,7 @@ import json
 import math
 import os
 import random
+import re
 
 from PIL import Image, ImageDraw
 
@@ -131,6 +136,12 @@ def cover(kind, seed):
     return jpeg(img)
 
 
+def asset(name, mime):
+    """A stored picture from demo/assets/ as a data URI (the demo is one file and needs no network)."""
+    with open(os.path.join(HERE, "assets", name), "rb") as f:
+        return f"data:{mime};base64," + base64.b64encode(f.read()).decode()
+
+
 def icon(bg, fg, shape):
     img = Image.new("RGB", (96, 96), bg)
     d = ImageDraw.Draw(img)
@@ -154,25 +165,29 @@ def icon(bg, fg, shape):
 P = lambda *paras: "".join(f"<p>{x}</p>" for x in paras)
 
 FEEDS = [
-    dict(id="allotment001", title="Allotment Diaries", site="https://allotment.example/",
+    dict(id="d1a0000000f7", title="DYNOMIGHT", site="https://dynomight.net/",
+         subtitle="science and existential angst", siteDescription="",
+         note="The post this reader is built on.",
+         categories=["essays"], level="pin", icon=asset("dynomight-icon.png", "image/png")),
+    dict(id="a110000000a1", title="Allotment Diaries", site="https://allotment.example/",
          subtitle="Notes from a small vegetable plot",
          siteDescription="Essays on growing food in a rented allotment: what to plant, what to give up on, and how to keep going through a wet summer.",
          note="Slow, careful posts about vegetable growing. Usually worth it.",
-         categories=["gardening"], level="pin", icon=icon((44, 95, 79), (236, 226, 200), "leaf")),
-    dict(id="saturday0002", title="The Saturday Ride", site="https://saturdayride.example/",
+         categories=["gardening"], level="normal", icon=icon((44, 95, 79), (236, 226, 200), "leaf")),
+    dict(id="5a7000000b02", title="The Saturday Ride", site="https://saturdayride.example/",
          subtitle="Cycling around the city, slowly",
          siteDescription="A weekly roundup of quiet routes, bike-shop finds and café stops, plus the occasional essay about getting around town on two wheels.",
          categories=["cycling"], level="normal", icon=icon((214, 120, 90), (255, 240, 220), "snail")),
-    dict(id="nightsky0003", title="Night Sky Notes", site="https://nightsky.example/",
+    dict(id="0c5000000c03", title="Night Sky Notes", site="https://nightsky.example/",
          subtitle="", siteDescription="An amateur astronomer writes about what you can see from a back garden with binoculars, a small telescope, and patience.",
          categories=["astronomy"], level="normal", icon=icon((40, 46, 90), (240, 236, 250), "moon")),
-    dict(id="breadpat0004", title="Bread & Patience", site="https://breadpatience.example/",
+    dict(id="b7ead0000d04", title="Bread & Patience", site="https://breadpatience.example/",
          subtitle="Home baking, one loaf at a time",
          siteDescription="", categories=["baking"], level="normal", icon=None),
-    dict(id="oldstreet005", title="Old Streets", site="https://oldstreets.example/",
+    dict(id="01d000000e05", title="Old Streets", site="https://oldstreets.example/",
          subtitle="", siteDescription="Local history written for walkers: why a street bends where it does, and what the buildings used to be.",
          categories=["local-history"], level="picky", icon=None),
-    dict(id="workbench006", title="The Workbench", site="https://workbench.example/",
+    dict(id="e0b000000f06", title="The Workbench", site="https://workbench.example/",
          subtitle="Beginner woodworking", siteDescription="Practical woodworking for people with a small flat and a few hand tools.",
          categories=["woodworking"], level="bookmark", icon=None),
 ]
@@ -204,45 +219,55 @@ BOARD_POST = P(
 )
 
 
+# The real post: only its opening, quoted, with the way to the rest. Text as published on dynomight.net.
+DYNOMIGHT_URL = "https://dynomight.net/feed-readers/"
+DYNOMIGHT_POST = P(
+    "We, as a civilization, have issues. Tiny snippets of text can’t deal, because stuff is complicated. Formal papers can deal, but they’re slow and kind of boring. So blogs are good.",
+    "Also, the things we’re attracted to often aren’t the things we want to be attracted to. (Who among us isn’t tempted by pie and sketchy aspartame studies?) If a company curates your media diet for you, they have incentives to exploit those attractions. So it’s good to curate your own media diet.",
+    f'<em>The demo shows the opening only. <a href="{DYNOMIGHT_URL}">Read the whole post on dynomight.net</a>.</em>',
+)
+
+
 def generic(summary, extra):
     return P(summary, extra, "<em>This is a sample post in the mighty_feed demo, shortened to a few paragraphs.</em>")
 
 
 POSTS = [
     # fid, title, summary, age (days), words, image kind, body
-    ("allotment001", "Your vegetable plot is a pantry, not a showroom",
+    ("d1a0000000f7", "Feed readers have colossal screaming design issues", "for example being bad", 3, 6000, None, DYNOMIGHT_POST),
+    ("a110000000a1", "Your vegetable plot is a pantry, not a showroom",
      "Most of us don't need a picture-perfect garden; we need one that keeps feeding us. That's fine, as long as we stop judging it by the wrong standard.", 0.4, 1180, "garden", FOOTNOTE_POST),
-    ("allotment001", "Three weeks of sowing a little every Sunday",
+    ("a110000000a1", "Three weeks of sowing a little every Sunday",
      "I sowed one short row every Sunday for three weeks. The surprising part was how much less went to waste.", 6, 1650, "cards", None),
-    ("allotment001", "What square-foot planting got right",
+    ("a110000000a1", "What square-foot planting got right",
      "Dividing a bed into small squares let beginners plan a garden without ever being told they were doing crop rotation. Newer methods keep forgetting why that worked.", 13, 2300, "grid", None),
-    ("allotment001", "Composting, explained without the jargon",
+    ("a110000000a1", "Composting, explained without the jargon",
      "Greens, browns, air and time. That one recipe fixes more problems than it sounds like it should.", 24, 1400, None, None),
-    ("saturday0002", "Ride roundup #142", "This week: a canal path with no traffic lights, a bakery that opens at six, and a very long post about tyre pressure.", 1, 380, None, None),
-    ("saturday0002", "Why I stopped tracking my rides",
+    ("5a7000000b02", "Ride roundup #142", "This week: a canal path with no traffic lights, a bakery that opens at six, and a very long post about tyre pressure.", 1, 380, None, None),
+    ("5a7000000b02", "Why I stopped tracking my rides",
      "Speed and distance numbers made me ride for an imagined leaderboard. Turning them off made cycling feel like mine again.", 2, 1250, "hills", None),
-    ("saturday0002", "Ride roundup #141", "Seven quiet streets, two puncture tips and a café that still has a bike rack from the eighties.", 8, 420, None, None),
-    ("saturday0002", "A guided tour of the city's hidden cut-throughs", "Some of the best routes in town are a single alley long. A tour of twelve of them, and what they have in common.", 11, 1900, "web", None),
-    ("saturday0002", "Ride roundup #140", "Folding bikes, a hand-drawn route map, and a reader-submitted list of favourite hills.", 15, 400, None, None),
-    ("saturday0002", "Ride roundup #139", "A slow week: three links and a note about winter lights.", 22, 210, None, None),
-    ("nightsky0003", "What cheap binoculars taught me about the Moon",
+    ("5a7000000b02", "Ride roundup #141", "Seven quiet streets, two puncture tips and a café that still has a bike rack from the eighties.", 8, 420, None, None),
+    ("5a7000000b02", "A guided tour of the city's hidden cut-throughs", "Some of the best routes in town are a single alley long. A tour of twelve of them, and what they have in common.", 11, 1900, "web", None),
+    ("5a7000000b02", "Ride roundup #140", "Folding bikes, a hand-drawn route map, and a reader-submitted list of favourite hills.", 15, 400, None, None),
+    ("5a7000000b02", "Ride roundup #139", "A slow week: three links and a note about winter lights.", 22, 210, None, None),
+    ("0c5000000c03", "What cheap binoculars taught me about the Moon",
      "The best night to look at the Moon isn't the full Moon. A pair of binoculars showed me where the detail really is.", 3, 980, "loop", BOARD_POST),
-    ("nightsky0003", "Finding Saturn from a city garden",
+    ("0c5000000c03", "Finding Saturn from a city garden",
      "Light pollution hides most stars, but not the planets. How to find Saturn when you can barely see the Plough.", 9, 1720, None, None),
-    ("nightsky0003", "A short history of the star chart",
+    ("0c5000000c03", "A short history of the star chart",
      "From carved stones to phone apps, the way we map the sky tells a story about what people needed to find, and when.", 19, 2600, "inventory", None),
-    ("breadpat0004", "Planning a bake around the dough, not the clock",
+    ("b7ead0000d04", "Planning a bake around the dough, not the clock",
      "A recipe says how long things take, not when the dough is ready. I started baking by watching the dough instead.", 2, 1500, "week", None),
-    ("breadpat0004", "What a sourdough starter actually needs",
+    ("b7ead0000d04", "What a sourdough starter actually needs",
      "Flour, water, warmth and a regular feed. Written for anyone about to make their first one.", 10, 2100, None, None),
-    ("breadpat0004", "Notes from a cold kitchen",
+    ("b7ead0000d04", "Notes from a cold kitchen",
      "Winter slowed every loaf down. A few notes on what changed, and why a cool kitchen isn't a problem once you plan for it.", 20, 900, "room", None),
-    ("oldstreet005", "Why the old tram lines still shape the city",
+    ("01d000000e05", "Why the old tram lines still shape the city",
      "The trams stopped running decades ago, but the streets they ran on are still the widest in town. A walk along the old routes.", 5, 1600, "tickets", None),
-    ("oldstreet005", "Who looks after the town clock?",
+    ("01d000000e05", "Who looks after the town clock?",
      "Everyone checks it and nobody knows who winds it. The story of three volunteers who have kept it running for twenty years.", 30, 2800, None, None),
-    ("workbench006", "The joint is the heart of the build", "If a joint doesn't fit before glue, it won't fit after. Most beginner problems start there.", 4, 1100, None, None),
-    ("workbench006", "Sand last, not first", "Why sanding too early wastes an afternoon, and what to do instead.", 16, 1300, None, None),
+    ("e0b000000f06", "The joint is the heart of the build", "If a joint doesn't fit before glue, it won't fit after. Most beginner problems start there.", 4, 1100, None, None),
+    ("e0b000000f06", "Sand last, not first", "Why sanding too early wastes an afternoon, and what to do instead.", 16, 1300, None, None),
 ]
 
 EXTRA = {
@@ -276,9 +301,11 @@ def build_state():
                 P(summary) + "<ul><li><a href=\"https://example.com/\">A sample link</a>: one line on why it's worth a look.</li>"
                 "<li><a href=\"https://example.com/\">Another sample link</a>: a quiet route worth a detour.</li></ul>"
                 + P("<em>This is a sample post in the mighty_feed demo.</em>"))
-        posts[pid] = {"id": pid, "feed": fid, "title": title, "link": f"https://example.com/sample/{pid}", "age": age,
-                      "words": words, "summary": summary, "excerpt": summary, "image": covers.get(kind),
-                      "tags": [], "author": "", "content": body}
+        real = fid == "d1a0000000f7"
+        posts[pid] = {"id": pid, "feed": fid, "title": title, "link": DYNOMIGHT_URL if real else f"https://example.com/sample/{pid}",
+                      "age": age, "words": words, "summary": summary, "excerpt": summary,
+                      "image": asset("dynomight-feed-readers.jpg", "image/jpeg") if real else covers.get(kind),
+                      "tags": [], "author": "dynomight" if real else "", "content": body}
     by_title = {p["title"]: p["id"] for p in posts.values()}
     t = by_title.__getitem__
     user = {
@@ -296,6 +323,8 @@ def build_state():
                   t("Ride roundup #139"): {"ago": 20, "max": 0.05, "pos": 0}},
         "saved": {t("What square-foot planting got right"): {"ago": 11}, t("What a sourdough starter actually needs"): {"ago": 2}},
     }
+    # The app's router only accepts hex IDs in addresses like #/feed/<id>.
+    assert all(re.fullmatch(r"[0-9a-f]{1,64}", f["id"]) for f in FEEDS)
     return {"feeds": {f["id"]: {**f, "url": f["site"] + "feed.xml", "added": 0, "lastError": None} for f in FEEDS},
             "posts": posts, "user": user}
 
@@ -303,7 +332,7 @@ def build_state():
 # ---------------------------------------------------------------- page
 SHIM = r"""
 (() => {
-  const DAY = 86400e3, KEY = 'mightyfeed-demo-v2';
+  const DAY = 86400e3, KEY = 'mightyfeed-demo-v5';
   const seed = JSON.parse(document.getElementById('mf-demo-data').textContent);
   // Ages in the sample data are relative, so the demo always looks current.
   function fresh() {
@@ -388,7 +417,7 @@ DEMO_CSS = """
 #mf-file .row { display: flex; gap: .5rem; justify-content: flex-end; margin-top: .6rem; }
 """
 
-DEMO_BODY_TOP = """<div id="mf-demo" role="region" aria-label="About this demo"><span><strong>mighty_feed demo</strong> with invented sample blogs. Votes, stars and notes are kept in this browser only.</span>
+DEMO_BODY_TOP = """<div id="mf-demo" role="region" aria-label="About this demo"><span><strong>mighty_feed demo</strong> with one real post from dynomight.net and invented sample blogs. Votes, stars and notes are kept in this browser only.</span>
 <button type="button" id="mf-reset">Reset demo</button></div>"""
 DEMO_BODY_END = """<div id="mf-file" hidden><div role="dialog" aria-label="Exported file"><h2>file</h2>
 <p class="fr-sub small">Downloads are blocked in this preview, so here is the file's text to copy.</p>
@@ -415,6 +444,11 @@ def main():
     state = build_state()
     page = read_text(os.path.join(STATIC, "index.html"))
     css = read_text(os.path.join(STATIC, "style.css"))
+    # The demo is one file: the bundled fonts go into the CSS as data URIs.
+    for name in sorted(os.listdir(os.path.join(STATIC, "fonts"))):
+        if name.endswith(".woff2"):
+            with open(os.path.join(STATIC, "fonts", name), "rb") as f:
+                css = css.replace(f'url("/fonts/{name}")', "url(data:font/woff2;base64," + base64.b64encode(f.read()).decode() + ")")
     js = read_text(os.path.join(STATIC, "app.js"))
     svg = read_text(os.path.join(STATIC, "icon.svg"))
     icon_uri = "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
@@ -431,7 +465,7 @@ def main():
     page = page.replace('<script type="module" src="/app.js"></script>',
                         f'<script type="application/json" id="mf-demo-data">{data}</script>\n'
                         f"<script>{SHIM}</script>\n<script type=\"module\">{js}</script>\n{DEMO_BODY_END}")
-    assert "/app.js" not in page and "/style.css" not in page
+    assert "/app.js" not in page and "/style.css" not in page and 'url("/fonts/' not in page
     path = os.path.join(OUT, "index.html")
     with open(path, "w", encoding="utf-8") as f:
         f.write(page)

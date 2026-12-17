@@ -9,7 +9,7 @@ Everything you read stays on your own phone or computer.
 ![Today: one card per blog, its newest post large with a picture, older posts below](screenshots/1-today.png)
 
 **Get it:** [Android](#android) · [Windows](#windows) · [Mac and Linux](#mac-and-linux) ·
-or [try the demo](https://claude.ai/artifact/S2qVYGrPxdLk6EihxsnBDg) in your browser first (invented sample blogs, nothing to install).
+or [try the demo](https://claude.ai/artifact/S2qVYGrPxdLk6EihxsnBDg) in your browser first (one real dynomight post, otherwise invented sample blogs, nothing to install).
 
 ## What makes it different
 

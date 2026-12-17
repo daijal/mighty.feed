@@ -11,7 +11,7 @@ const OUT = path.join(__dirname, '..', 'screenshots');
 (async () => {
   const browser = await pw.chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   const shot = async (page, name, hash, opts = {}) => {
-    await page.goto('about:blank'); await page.goto(DEMO + hash); await page.waitForTimeout(1200);
+    await page.goto('about:blank'); await page.goto(DEMO + hash); await page.waitForTimeout(2500);  // pictures load lazily
     await page.evaluate(() => document.getElementById('mf-demo')?.remove());   // the demo's notice bar
     if (opts.before) { await opts.before(page); await page.waitForTimeout(600); }
     await page.screenshot({ path: path.join(OUT, name), clip: opts.clip });

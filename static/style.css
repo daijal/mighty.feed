@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /* mighty_feed: dark, terminal-flavoured chrome, serif headlines, one purple accent.
-   System fonts only, so it works offline and loads nothing from third parties. */
+   System fonts, plus three bundled ones (static/fonts/) for headings, dates and the print footer;
+   nothing loads from third parties, so it works offline. */
 :root {
   --paper: #07060a; --surface: #0c0b10; --surface-2: #15131b; --ink: #f4f1f8; --ink-2: #d6d0de;
   --muted: #a39cae; --faint: #6f6879; --line: #3b2d4f; --line-2: #231d2c;
@@ -671,3 +672,75 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 .fr-fetchhelp p { margin: 0; }
 .fr-fetchhelp details { margin-top: .4rem; font-size: .8rem; opacity: .75; }
 .fr-fetchhelp code { word-break: break-word; }
+
+/* =====================================================================
+   Dec 17: masthead artwork, three bundled fonts, print marks.
+   Fonts are scoped to single text roles so they can't reach the tabs or articles.
+   ===================================================================== */
+@font-face { font-family: "Courier Prime"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("/fonts/CourierPrime-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Courier Prime"; font-style: normal; font-weight: 700; font-display: swap;
+  src: url("/fonts/CourierPrime-Bold.woff2") format("woff2"); }
+@font-face { font-family: "Source Sans 3"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("/fonts/SourceSans3-Regular.woff2") format("woff2"); }
+:root { --courier: "Courier Prime", var(--mono); --logo-ink: #fff; --print-ink: #eae4f2; --print-target: #f8f5ff; }
+[data-theme=light] { --logo-ink: var(--ink); --print-ink: var(--ink); --print-target: var(--ink); }
+
+/* Logo: the artwork replaces the "> mighty_feed" text in the same slot.
+   The link keeps the old line height, so the header stays the same height. */
+.fr-brandgroup { display: flex; align-items: center; gap: 45px; flex: none; }
+.fr-brand { align-items: center; min-height: 1.5em; color: var(--logo-ink); }
+.fr-logo { display: block; width: 194px; height: auto; aspect-ratio: 1515 / 195; flex: none; }
+
+/* Print marks: decoration only. */
+.fr-print { display: block; flex: none; pointer-events: none; user-select: none; }
+.fr-press { width: 128px; height: auto; aspect-ratio: 123 / 17; }
+.fr-print-target { stroke: var(--print-target); }
+[data-theme=light] .fr-print-white { stroke: var(--line); stroke-width: 1; }
+.fr-crop { width: 12px; height: 12px; fill: none; stroke: var(--print-ink); stroke-width: 1; opacity: .44; }
+.fr-register { width: 10px; height: 10px; fill: none; stroke: var(--print-ink); stroke-width: .8; opacity: .48; }
+/* Upper right of the header only, flipped horizontally. */
+.fr-crop-tr { position: absolute; top: 4px; right: 4px; transform: scaleX(-1); }
+/* The colour strip (after the reference: 128 x 18px, 45px after the wordmark) shows only
+   where the tabs already fit beside it, so it never moves the tabs. */
+@media (min-width: 641px) and (max-width: 1119px) { .fr-press { display: none; } }
+@media (max-width: 640px) {
+  .fr-brandgroup { gap: 24px; }
+  .fr-press { width: 94px; }
+}
+@media (max-width: 359px) { .fr-press { display: none; } }
+
+/* Typography roles */
+.fr-masthead h1, .fr-pagehead h1 { font-family: var(--courier); font-weight: 700; }
+.fr-masthead > .fr-sub, .fr-pagehead > .fr-sub { font-family: "Source Sans 3", var(--mono); font-weight: 400; }
+.fr-date { font-family: var(--courier); font-weight: 400; }
+.fr-checked, .fr-when, .fr-meta > span:not([class]) { font-family: var(--courier); font-weight: 400; }
+.fr-search::placeholder { font-family: var(--courier); font-weight: 400; }
+
+/* Print footer: filename and page, registration target, last update. */
+.fr-printfoot { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .4rem 1rem;
+  margin-top: 1.6rem; padding: 0 20px 16px; font-family: var(--courier); font-weight: 400; font-size: .72rem;
+  letter-spacing: .04em; color: var(--faint); text-align: left; }
+.fr-printfoot-l, .fr-printfoot-r { display: flex; flex-wrap: wrap; gap: .1rem 1rem; min-width: 0; }
+.fr-printfoot-r { justify-content: flex-end; text-align: right; }
+.fr-printfoot .fr-crop { position: absolute; bottom: 0; }
+.fr-crop-bl { left: 0; transform: scaleY(-1); }
+.fr-crop-br { right: 0; transform: rotate(180deg); }
+@media (max-width: 640px) {
+  .fr-printfoot { gap: .3rem .6rem; padding: 0 16px 16px; }
+  .fr-printfoot-l, .fr-printfoot-r { flex-direction: column; }
+  .fr-printfoot-r { align-items: flex-end; }
+}
+
+/* Tabs that don't fit: right-aligned with an auto margin instead of justify-content: flex-end,
+   so the overflow goes to the right and stays scrollable (flex-end pushed the first tab
+   off the left edge, out of reach, from 641 to about 925px). The faded edge shows there's more. */
+@media (min-width: 641px) {
+  .fr-nav { justify-content: flex-start; }
+  .fr-nav > a:first-child { margin-left: auto; }
+}
+.fr-nav { scroll-padding-inline: 2.5rem; }
+.fr-nav.more-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); }
+.fr-nav.more-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent); }
+.fr-nav.more-l.more-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }

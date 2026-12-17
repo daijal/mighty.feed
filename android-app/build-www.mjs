@@ -18,6 +18,7 @@ const CSP = "default-src 'self'; img-src * data: blob:; media-src *; style-src '
 rmSync(www, { recursive: true, force: true });
 mkdirSync(www);
 for (const f of ['app.js', 'style.css', 'icon.svg']) cpSync(join(statics, f), join(www, f));
+cpSync(join(statics, 'fonts'), join(www, 'fonts'), { recursive: true });
 for (const f of ['engine.js', 'device.js', 'backupstream.js', 'device.css']) cpSync(join(here, 'src', f), join(www, f));
 cpSync(join(here, 'node_modules', '@capacitor', 'core', 'dist', 'capacitor.js'), join(www, 'capacitor.js'));
 writeFileSync(join(www, 'build-info.js'), `export const VERSION = ${JSON.stringify(version)};\n`);

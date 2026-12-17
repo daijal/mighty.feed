@@ -9,6 +9,15 @@ argued with.
 
 Dark, terminal-flavoured look from the user's mockup: monospace chrome, serif headlines, one purple accent, logo in the top bar. (A subscriptions sidebar was tried and removed.) Accent colour is a setting: purple by default, six others. Tabs renamed: Home → Today, Chef's choice → Muse's Pick. Home's subtitle rotates through the user's slogans. The mockup's "3 new" per blog was left out on purpose (1st law). Light mode was dropped for now.
 
+## Masthead, fonts and print marks (Dec 17)
+
+The `> mighty_feed` text logo became the dot-and-chevrons wordmark (inline SVG, so the light theme can switch its white ink to dark).
+Page headings use Courier Prime Bold, the sentence under them Source Sans 3, and dates, timestamps, reading times and the search
+placeholder Courier Prime Regular. All three are bundled in `static/fonts/` with their licences; the rest of the app keeps its system fonts.
+Small printer's marks are decoration only: a colour strip beside the logo (shown only where the tabs already fit beside it), one crop
+mark at the header's upper right, and a print slug at the foot of the page with the last feed check in local time.
+Tabs, cards, outlines, post actions and header height are unchanged.
+
 ## The six laws → what the app does
 
 | Law (from the post) | Implementation | Trade-off I accepted |
