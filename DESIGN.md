@@ -48,8 +48,8 @@ also beside pictures (the date line moves under a small picture, at full width).
 
 **Read circle** (replaces the tick and the words "Read" / "Resume · 40%", which crowded the buttons off phone
 screens): an empty ring, a slice for how far you got, capped at 85% so "almost" never looks like "done", and a
-full disc once the post counts as read (end reached, 90%, or marked). The 85% cap is the user's; the 90% read
-threshold is older and unchanged, so a post read 86–89% still shows 85%.
+full disc only at 100% (end reached, where the last 3% counts, or marked read). "Read" itself moved from 90% to
+100% to match, so the circle and the read/unread toggle never disagree; pinned blogs and Mark all as read follow it.
 
 ## The six laws → what the app does
 

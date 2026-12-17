@@ -119,8 +119,7 @@ change the blog's level, or write your own note about it.
   tapping again closes it. Every list is titles only, and the printer's marks are gone.
 
 **The read circle** shows how far you got: empty when you haven't started, a slice while you're
-partway (at most 85% full), and full once the post counts as read: you reached the end, read 90% of it,
-or marked it. Click it to mark a post read or unread.
+partway (at most 85% full), and full only at 100%: you reached the end of the post, or marked it read. Click it to mark a post read or unread.
 
 **Advanced settings** (off by default, at the bottom of Settings) add a fourth view, **Custom**: start
 from any of the three, then choose what each post shows (date, reading time, read circle, heart, read

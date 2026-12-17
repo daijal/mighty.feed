@@ -322,7 +322,7 @@ function hiddenWhy(p, { ignoreLevel = false } = {}) {
   return null;
 }
 const visible = p => !hiddenWhy(p);
-const unfinished = p => { const r = S.user.reads[p.id]; return !r || (r.max || 0) < 0.9; };
+const unfinished = p => { const r = S.user.reads[p.id]; return !r || (r.max || 0) < 1; };
 
 // ---------- visual building blocks ----------
 function hue(str) { let x = 7; for (const c of str) x = (x * 31 + c.codePointAt(0)) >>> 0; return x % 360; }
@@ -452,10 +452,11 @@ function fetchHelp(raw) {
     return { short: 'address refused', text: e };
   return { short: 'fetch failing', text: 'Couldn’t fetch the latest posts last time. It tries again on the next refresh.' };
 }
-const isRead = p => (S.user.reads[p.id]?.max || 0) >= 0.9;
+// Read = 100%: you reached the end (the last 3% counts, see saveProgress) or marked it read.
+const isRead = p => (S.user.reads[p.id]?.max || 0) >= 1;
 // The read mark is a small progress circle: empty until you've read some of a post, a slice
 // for how far you got (shown at most 85% full), and full once the post counts as read
-// (you reached the end, read 90%, or marked it). It replaces the old tick and the words
+// (you reached the end, or marked it). It replaces the old tick and the words
 // "Read" and "Resume · 40%", which took room the buttons need on phones.
 function readShare(p) {
   const r = S.user.reads[p.id];
