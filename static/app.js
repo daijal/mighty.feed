@@ -88,7 +88,13 @@ function flushOps(useBeacon) {
 addEventListener('pagehide', () => { saveProgress(); flushOps(true); });
 
 // Accent colour: one hue for buttons, links and highlights. Stored in prefs.
-const ACCENTS = { purple: '#c58af9', green: '#7ee06a', blue: '#6fb4ff', teal: '#4fd8c4', orange: '#ffa35c', pink: '#ff7eb6', yellow: '#f2d36b', grey: '#b4afbc' };
+const ACCENTS = { purple: '#c58af9', green: '#a5e181', blue: '#668ae0', pink: '#f987cf', yellow: '#f3ce7e', grey: '#b4afbc' };
+// The same colours for the light theme: chosen by hand (darkening the bright ones with black turned them
+// greyish): muted, and readable on the page (contrast 4.6).
+const LIGHT_ACCENTS = { purple: '#805db4', green: '#507938', blue: '#4f6cb3', pink: '#a8457f', yellow: '#876a2d', grey: '#726c7c' };
+// Light mode's filled shapes (selected tab, main buttons) are soft pale tones with black text on them;
+// the darker, muted LIGHT_ACCENTS are for accent text and the read circle, so those stay readable (4.6:1).
+const LIGHT_FILLS = { purple: '#c8b0de', green: '#c3d6b7', blue: '#b6c0d8', pink: '#deb0cd', yellow: '#dccfb2', grey: '#c6c2cc' };
 // Theme: dark (default), light, or whatever the system uses.
 const systemLight = matchMedia('(prefers-color-scheme: light)');
 function isLight() {
@@ -96,14 +102,67 @@ function isLight() {
   return t === 'light' || (t === 'system' && systemLight.matches);
 }
 systemLight.addEventListener('change', () => applyAccent());
+// Views: how much each post shows. Labels live only here, so renaming a view is a one-line change.
+// (The stored keys stay cards / titles / minimal, so saved settings and backups keep working.)
+// "dynomight mode" after dynomight, whose request it was, and whose post this reader is built on.
+const VIEWS = [
+  ['cards', 'Magazine', 'Each blog’s newest post large, with summary and picture.'],
+  ['titles', 'List', 'One line per post, with date, length and buttons.'],
+  ['minimal', 'dynomight', 'Just “Title (5m)”, no colours. Point at a post, or tap its (5m), for a preview with the buttons.'],
+];
+const CUSTOM_VIEW = ['custom', 'Custom', 'Your own mix, set under Advanced settings below.'];
+// What each view shows. A custom profile starts from one of these and is kept in prefs.custom,
+// so it travels with backups and sync files like every other setting.
+const PRESETS = {
+  cards:   { base: 'cards',   date: true,  length: true, read: true,  heart: true,  later: true,  votes: true,  pictures: true,  lines: null, peek: false, print: true,  logos: true,  updated: true, colors: true },
+  titles:  { base: 'titles',  date: true,  length: true, read: true,  heart: true,  later: true,  votes: true,  pictures: true,  lines: null, peek: false, print: true,  logos: true,  updated: true, colors: true },
+  minimal: { base: 'minimal', date: false, length: true, read: false, heart: false, later: false, votes: false, pictures: false, lines: 0,    peek: true,  print: false, logos: false, updated: true, colors: false },
+};
+// "Mark all as read" moved under Advanced: whoever had it on keeps seeing Advanced.
+const advancedOn = () => S?.user?.prefs?.advanced ?? !!S?.user?.prefs?.markAll;
+const viewsNow = () => advancedOn() ? [...VIEWS, CUSTOM_VIEW] : VIEWS;
+const viewOf = () => viewsNow().some(([k]) => k === S?.user?.prefs?.layout) ? S.user.prefs.layout : 'cards';
+const customLook = () => {
+  const c = S?.user?.prefs?.custom || {};
+  return { ...PRESETS[PRESETS[c.base] ? c.base : 'cards'], ...c };
+};
+const look = () => viewOf() === 'custom' ? customLook() : PRESETS[viewOf()];
+const isMinimal = () => look().base === 'minimal';
+function setView(k) {
+  patchUser(['prefs', 'layout'], k);
+  patchUser(['prefs', 'viewChosen'], true, { now: true });
+  applyAccent();
+}
+function applyLook() {
+  const L = look(), root = document.documentElement, custom = viewOf() === 'custom';
+  root.classList.toggle('mf-minimal', L.base === 'minimal');
+  root.classList.toggle('mf-noprint', !L.print);
+  root.classList.toggle('mf-lines', custom && L.lines != null);
+  root.classList.toggle('mf-nosum', L.lines === 0);
+  root.classList.toggle('mf-nologo', !L.logos);
+  root.classList.toggle('mf-noupdated', !L.updated);
+  root.classList.toggle('mf-mono', !L.colors);
+  root.style.setProperty('--sum-lines', String(Math.max(1, +L.lines || 1)));
+  const nav = document.querySelector('a[data-view="chef"]');
+  if (nav) nav.textContent = pickName();
+}
+// dynomight mode calls Muse's Pick "Chef's Choice" (the name in dynomight's post), with a chef's voice.
+const chefMode = () => viewOf() === 'minimal';
+const pickName = () => chefMode() ? 'Chef’s Choice' : 'Muse’s Pick';
 function applyAccent() {
   const light = isLight(), root = document.documentElement;
   root.dataset.theme = light ? 'light' : 'dark';
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', light ? '#f6f4ef' : '#07060a');
-  const base = ACCENTS[S?.user?.prefs?.accent] || ACCENTS.purple, st = root.style;
-  // On a light background the bright accents are too pale to read: darken them.
-  const c = light ? `color-mix(in srgb, ${base} 58%, black)` : base;
-  st.setProperty('--accent-ink', light ? '#ffffff' : '#0d0714');
+  applyLook();
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', light ? '#f6f4ef' : '#111015');
+  const name = ACCENTS[S?.user?.prefs?.accent] ? S.user.prefs.accent : 'purple', st = root.style;
+  const c = (light ? LIGHT_ACCENTS : ACCENTS)[name];
+  // The logo keeps its purple whatever the accent, except grey (for people who want no colour).
+  // Dark: white dot, purple ». Light: purple dot, grey ».
+  const grey = name === 'grey';
+  st.setProperty('--logo-dot', light && !grey ? '#9139df' : 'currentColor');   // grey + light: the dot is the wordmark's ink
+  st.setProperty('--logo-chev', light ? '#9a94a3' : (grey ? ACCENTS.grey : '#c58afa'));
+  st.setProperty('--accent-ink', light ? '#1b1820' : '#0d0714');
+  st.setProperty('--accent-fill', light ? LIGHT_FILLS[name] : c);
   st.setProperty('--accent', c);
   st.setProperty('--accent-2', `color-mix(in srgb, ${c} 80%, black)`);
   st.setProperty('--accent-soft', `color-mix(in srgb, ${c} 15%, transparent)`);
@@ -133,7 +192,14 @@ function ago(ts) {
   if (s < 86400 * 365) return Math.round(s / 86400 / 30) + 'mo ago';
   return (s / 86400 / 365).toFixed(1).replace(/\.0$/, '') + 'y ago';
 }
+// A post's or blog's age as just "3d" (less text; "ago" goes without saying). The full date is in the tooltip.
+function agoEl(ts, attrs = {}) {
+  const full = ts ? new Date(ts * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : '';
+  return h('span', { ...attrs, title: full || null }, ago(ts).replace(/ ago$/, ''));
+}
 const minutes = w => w < 120 ? 'short' : Math.max(1, Math.round(w / 230)) + ' min';
+const mins = w => w < 120 ? '<1m' : Math.max(1, Math.round(w / 230)) + 'm';   // "7m": the short form on post lines
+const minutesShort = w => '(' + mins(w) + ')';
 const feedTitle = (fid, pid) => S.feeds[fid]?.title || (pid && S.user.saved?.[pid]?.feedTitle) || '(blog no longer followed)';
 // What a blog is about, best source first: your own note, then how the site
 // describes itself, then the feed's tagline.
@@ -272,7 +338,7 @@ function hiddenWhy(p, { ignoreLevel = false } = {}) {
   return null;
 }
 const visible = p => !hiddenWhy(p);
-const unfinished = p => { const r = S.user.reads[p.id]; return !r || (r.max || 0) < 0.9; };
+const unfinished = p => { const r = S.user.reads[p.id]; return !r || (r.max || 0) < 1; };
 
 // ---------- visual building blocks ----------
 function hue(str) { let x = 7; for (const c of str) x = (x * 31 + c.codePointAt(0)) >>> 0; return x % 360; }
@@ -402,17 +468,27 @@ function fetchHelp(raw) {
     return { short: 'address refused', text: e };
   return { short: 'fetch failing', text: 'Couldn’t fetch the latest posts last time. It tries again on the next refresh.' };
 }
-const isRead = p => (S.user.reads[p.id]?.max || 0) >= 0.9;
-function checkIcon() {
+// Read = 100%: you reached the end (the last 3% counts, see saveProgress) or marked it read.
+const isRead = p => (S.user.reads[p.id]?.max || 0) >= 1;
+// The read mark is a small progress circle: empty until you've read some of a post, a slice
+// for how far you got (shown at most 85% full), and full once the post counts as read
+// (you reached the end, or marked it). It replaces the old tick and the words
+// "Read" and "Resume · 40%", which took room the buttons need on phones.
+function readShare(p) {
+  const r = S.user.reads[p.id];
+  if (isRead(p)) return 1;
+  return Math.min(0.85, Math.max(r?.max || 0, r?.pos || 0));
+}
+function readIcon(share) {
   const NS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('width', '1em'); svg.setAttribute('height', '1em');
-  svg.setAttribute('aria-hidden', 'true');
-  const c = document.createElementNS(NS, 'circle');
-  c.setAttribute('cx', '8'); c.setAttribute('cy', '8'); c.setAttribute('r', '6.2');
-  const path = document.createElementNS(NS, 'path');
-  path.setAttribute('d', 'M5.2 8.3 7.2 10.2 10.9 6'); path.setAttribute('class', 'tick');
-  svg.append(c, path);
+  const mk = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+  const svg = mk('svg', { viewBox: '0 0 16 16', width: '1em', height: '1em', 'aria-hidden': 'true', class: 'fr-pie' });
+  svg.append(mk('circle', { cx: 8, cy: 8, r: 6.2, class: 'fr-pie-ring' }));
+  if (share >= 1) svg.append(mk('circle', { cx: 8, cy: 8, r: 6.2, class: 'fr-pie-fill' }));
+  else if (share >= 0.03) {
+    const a = share * 2 * Math.PI, x = 8 + 6.2 * Math.sin(a), y = 8 - 6.2 * Math.cos(a);
+    svg.append(mk('path', { class: 'fr-pie-fill', d: `M8 8V1.8A6.2 6.2 0 ${share > 0.5 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}Z` }));
+  }
   return svg;
 }
 // Mark as read / unread. A manual mark is remembered as such, so it never
@@ -429,10 +505,11 @@ function toggleRead(p) {
   model = train();
 }
 function readButton(p, onchange) {
-  const on = isRead(p);
-  return h('button', { class: 'fr-rate read' + (on ? ' on' : ''), title: on ? 'Read (click to mark unread)' : 'Mark as read',
-    'aria-label': 'Read', 'aria-pressed': String(on),
-    onclick: (ev) => { ev.preventDefault(); toggleRead(p); onchange?.(); } }, checkIcon());
+  const on = isRead(p), share = readShare(p), pct = Math.round(Math.min(0.99, S.user.reads[p.id]?.max || 0) * 100);
+  const label = on ? 'Read. Click to mark unread' : share >= 0.03 ? `${pct}% read, reopens where you stopped. Click to mark read` : 'Not read yet. Click to mark read';
+  return h('button', { class: 'fr-rate read' + (on ? ' on' : share >= 0.03 ? ' part' : ''), title: label,
+    'aria-label': label, 'aria-pressed': String(on),
+    onclick: (ev) => { ev.preventDefault(); toggleRead(p); onchange?.(); } }, readIcon(share));
 }
 // "Mark all as read" for a list, with a few seconds to undo. Bulk marks are
 // remembered as manual, so they say nothing to the Muse about your taste.
@@ -462,18 +539,20 @@ function markAllRead(todo) {
     model = train();
   }]], 8000, { countdown: true });
 }
-function progressNote(p) {
-  const r = S.user.reads[p.id];
-  if (r?.pos > 0.03 && r.pos < 0.9) return h('span', { class: 'fr-resume', title: 'You stopped here; it reopens at this point' }, 'Resume · ' + Math.round(r.pos * 100) + '%');
-  if ((r?.max || 0) >= 0.9) return h('span', { class: 'fr-done' }, 'Read');
-  return null;
-}
+
+const narrowScreen = matchMedia('(max-width: 640px)');
+narrowScreen.addEventListener('change', () => { if (!location.hash.startsWith('#/post/')) route(); });
 
 // One post. Variants: 'lead' (big, with summary and image), 'row' (Substack-
 // archive style: title, summary, small image), 'mini' (title + one summary line),
 // 'compact' (title only, for the titles-only layout).
+// In the Minimal view every list is titles only and a title shows just its length; pointing at
+// a post (or tapping its length) opens a preview with the rest. Custom profiles choose which
+// pieces show on the post itself.
 function postItem(p, opts = {}) {
-  const { variant = 'row', showBlog = false, fade = false, explain = false } = opts;
+  const { showBlog = false, fade = false, explain = false } = opts;
+  const L = look(), minimal = L.base === 'minimal';
+  const variant = minimal ? 'compact' : (opts.variant || 'row');
   const why = explain ? hiddenWhy(p, { ignoreLevel: true }) : null;
   const r = S.user.reads[p.id];
   const cls = ['fr-item', 'fr-' + variant];
@@ -481,21 +560,36 @@ function postItem(p, opts = {}) {
   if (r?.opened) cls.push('seen');
   if (fade) cls.push('old');
   if (why) cls.push('fr-hidden');
-  const img = (variant === 'compact' || variant === 'stack') ? null : thumb(p, variant === 'lead' ? 'lg' : variant === 'mini' ? 'sm' : 'md');
+  const img = (variant === 'compact' || variant === 'stack' || !L.pictures) ? null : thumb(p, variant === 'lead' ? 'lg' : variant === 'mini' ? 'sm' : 'md');
   if (img) cls.push('has-img');
-  const el = h(variant === 'compact' ? 'li' : 'article', { class: cls.join(' ') });
+  const el = h(opts.variant === 'compact' ? 'li' : 'article', { class: cls.join(' ') });
   const rerender = () => el.replaceWith(postItem(p, opts));
   const title = h('a', { class: 'fr-t', href: '#/post/' + p.id, onmouseenter: () => prefetch(p.id), onfocus: () => prefetch(p.id) }, p.title);
   const blogLine = showBlog ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null;
-  const rates = h('span', { class: 'fr-rates' }, saveButton(p, rerender), laterButton(p, rerender), h('i', { class: 'fr-vsep', 'aria-hidden': 'true' }), ...rateButtons(p, rerender));
-  const underImg = img && (variant === 'mini' || variant === 'row' || variant === 'lead');
+  const buttons = [L.heart ? saveButton(p, rerender) : null, L.later ? laterButton(p, rerender) : null];
+  const rates = buttons.some(Boolean) || L.votes ? h('span', { class: 'fr-rates' }, ...buttons,
+    buttons.some(Boolean) && L.votes ? h('i', { class: 'fr-vsep', 'aria-hidden': 'true' }) : null, L.votes ? rateButtons(p, rerender) : null) : null;
+  // Computers put the buttons under the picture; phones keep them on the date line, one row for everything.
+  const underImg = img && rates && !narrowScreen.matches && (variant === 'mini' || variant === 'row' || variant === 'lead');
   const meta = h('div', { class: 'fr-meta' },
-    showBlog && variant !== 'lead' ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null,
-    h('span', {}, ago(p.date)), h('span', {}, minutes(p.words)),
-    h('span', { class: 'fr-readstate' }, progressNote(p), readButton(p, rerender)),
+    showBlog && variant !== 'lead' && !minimal ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null,
+    L.date ? agoEl(p.date) : null, L.length && !minimal ? h('span', { title: minutes(p.words) + (p.words >= 120 ? ' read' : '') }, mins(p.words)) : null,
+    L.read ? h('span', { class: 'fr-readstate' }, readButton(p, rerender)) : null,
     why ? h('span', { class: 'fr-why' }, why) : null,
     underImg ? null : rates);
-  if (variant === 'compact') { el.append(title, meta); return el; }
+  const hasMeta = meta.childElementCount > 0;
+  if (minimal) {
+    el.classList.add('fr-min');
+    const len = L.length ? minutesShort(p.words) : '⋯';
+    const toggle = L.peek ? h('button', { class: 'fr-len', type: 'button', 'aria-expanded': 'false',
+      'aria-label': `${minutes(p.words)}${p.words >= 120 ? ' read' : ''}. Show details`, title: 'Details' }, len)
+      : L.length ? h('span', { class: 'fr-len', title: minutes(p.words) + (p.words >= 120 ? ' read' : '') }, len) : null;
+    el.append(h('span', { class: 'fr-min-line' }, title, toggle));
+    if (hasMeta) el.append(meta);
+    if (L.peek) attachPeek(el, p, toggle);
+    return el;
+  }
+  if (variant === 'compact') { el.append(title, hasMeta ? meta : null); if (L.peek) attachPeek(el, p, null); return el; }
   const sum = p.summary || p.excerpt || '';
   // Big and small cards show more of the post itself when the stored text is longer than the summary.
   const wantMore = variant === 'lead' || variant === 'mini';
@@ -504,10 +598,97 @@ function postItem(p, opts = {}) {
     const t = bodyText(html);
     if (t.length > sum.length + 20) { sumEl.textContent = t; sumEl.hidden = false; }
   });
-  el.append(h('div', { class: 'fr-item-text' }, variant === 'lead' ? blogLine : null, title, sumEl, meta));
+  // Phones: beside a small picture the text column is too narrow for the date line and buttons, so
+  // that line goes under both, at full width.
+  const metaBelow = hasMeta && img && narrowScreen.matches && variant !== 'lead';
+  el.append(h('div', { class: 'fr-item-text' }, variant === 'lead' ? blogLine : null, title, sumEl, hasMeta && !metaBelow ? meta : null));
   if (img) el.append(underImg ? h('div', { class: 'fr-media' }, img, rates) : img);
+  if (metaBelow) { meta.classList.add('fr-meta-below'); el.classList.add('meta-below'); el.append(meta); }
   return el;
 }
+
+// The preview: the post opens downwards under its title, with the blog, date, length, the opening
+// of the post and every button, but no picture; the posts below move down. On a computer it opens
+// after a short pause on the title, so running the pointer down a list doesn't open everything; on
+// touch screens tapping the (5m) opens it, and tapping it again closes it.
+// It's built on first use, and lives inside the post's row so Tab reaches its buttons in order.
+function peekCard(p, row) {
+  const card = h('div', { class: 'fr-peek', role: 'group', 'aria-label': 'About this post' });
+  // The opening lines are a link to the post: on phones that's how you open it (a tap on the title
+  // opens and closes this preview instead).
+  const sumEl = h('a', { class: 'fr-peek-sum', href: '#/post/' + p.id }, p.summary || p.excerpt || '');
+  const refresh = () => { draw(); row.classList.toggle('seen', !!S.user.reads[p.id]?.opened); };
+  const draw = () => fill(card,
+    h('div', { class: 'fr-meta' },
+      h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)),
+      agoEl(p.date), h('span', {}, minutesShort(p.words)),   // "(5m)", the same as beside the title
+      h('span', { class: 'fr-readstate' }, readButton(p, refresh))),
+    sumEl.textContent ? sumEl : null,
+    h('div', { class: 'fr-rates fr-peek-actions' }, h('a', { class: 'fr-peek-open', href: '#/post/' + p.id }, 'Open →'), saveButton(p, refresh), laterButton(p, refresh),
+      h('i', { class: 'fr-vsep', 'aria-hidden': 'true' }), ...rateButtons(p, refresh)));
+  draw();
+  prefetch(p.id).then(html => {
+    const t = bodyText(html);
+    if (t.length > sumEl.textContent.length + 20) { const had = !!sumEl.textContent; sumEl.textContent = t; if (!had) draw(); }
+  });
+  return card;
+}
+function attachPeek(row, p, toggle) {
+  let card = null, timer = 0;
+  const title = row.querySelector('.fr-t');
+  const ensure = () => {
+    if (!card) {
+      card = peekCard(p, row); row.append(card);
+      card.addEventListener('mouseleave', (ev) => {
+        if (ev.relatedTarget === title || title?.contains(ev.relatedTarget)) return;
+        clearTimeout(timer); timer = setTimeout(() => row.classList.remove('peek-on'), 180);
+      });
+    }
+  };
+  row.classList.add('has-peek');
+  // Computers: resting the pointer on the title for a moment pops the preview up; it stays while
+  // the pointer is on the title or the pop-up, and fades a moment after it leaves both.
+  title?.addEventListener('mouseenter', () => {
+    if (!hoverable.matches) return;
+    ensure(); clearTimeout(timer);
+    timer = setTimeout(() => {
+      // near the bottom of the window, pop up above the title instead
+      row.classList.toggle('peek-up', row.getBoundingClientRect().bottom > innerHeight - 260);
+      row.classList.add('peek-on');
+    }, 300);
+  });
+  title?.addEventListener('mouseleave', (ev) => {
+    if (card?.contains(ev.relatedTarget)) return;
+    clearTimeout(timer); timer = setTimeout(() => row.classList.remove('peek-on'), 180);
+  });
+  row.addEventListener('mouseover', (ev) => { if (card?.contains(ev.target) && row.classList.contains('peek-on')) clearTimeout(timer); });
+  row.addEventListener('mouseleave', () => { clearTimeout(timer); timer = setTimeout(() => row.classList.remove('peek-on'), 180); });
+  row.addEventListener('focusin', ensure);
+  const flip = (ev) => {
+    ev.preventDefault(); ev.stopPropagation();
+    ensure();
+    const open = !row.classList.contains('open');
+    for (const o of document.querySelectorAll('.fr-item.open')) if (o !== row) closePeek(o);
+    row.classList.toggle('open', open);
+    toggle?.setAttribute('aria-expanded', String(open));
+  };
+  toggle?.addEventListener('click', flip);
+  // Phones: tapping the title opens and closes the preview; the post opens from the preview's text.
+  // (With a mouse or keyboard the title still opens the post straight away.)
+  row.querySelector('.fr-t')?.addEventListener('click', (ev) => { if (noHover.matches) flip(ev); });
+}
+const noHover = matchMedia('(hover: none)'), hoverable = matchMedia('(hover: hover)');
+function closePeek(row) {
+  row.classList.remove('open');
+  row.querySelector('.fr-len')?.setAttribute('aria-expanded', 'false');
+}
+// A tap or click anywhere else, or Esc, closes an opened preview.
+document.addEventListener('click', (ev) => {
+  for (const o of document.querySelectorAll('.fr-item.open')) if (!o.contains(ev.target)) closePeek(o);
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') for (const o of document.querySelectorAll('.fr-item.open')) { closePeek(o); o.querySelector('.fr-len')?.focus(); }
+});
 
 // ---------- views ----------
 // When the tabs don't all fit, the row scrolls sideways: fade the edge that has more tabs behind it.
@@ -567,7 +748,7 @@ addEventListener('hashchange', () => { if (!/^#\/?(home)?$/.test(location.hash))
 function viewHome() {
   setNav('home');
   const n = S.user.prefs.perBlog || 3, now = Date.now();
-  const cards = (S.user.prefs.layout || 'cards') === 'cards';
+  const view = look().base, cards = view === 'cards';
   let rows = keepSteady && steady?.view === 'home'
     ? steady.rows.filter(r => S.feeds[r.fid]).map(r => ({ ...r, vis: r.ids.map(id => S.posts[id]).filter(Boolean) })).filter(r => r.vis.length)
     : null;
@@ -592,24 +773,44 @@ function viewHome() {
       h('h1', {}, 'From your blogs'),
       h('p', { class: 'fr-sub fr-slogan' }, slogan(),
         checked ? h('span', { class: 'fr-checked' }, ` Last updated ${ago(checked)}`) : null)),
+    S.user.prefs.viewChosen ? null : viewChooser(),
     rows.length ? markAllBar(rows.flatMap(r => r.vis)) : emptyState(),
     ...rows.map(({ fid, vis, pinnedTop }) => {
       const f = S.feeds[fid];
-      return h('section', { class: 'fr-card fr-blog' + (cards ? '' : ' slim') },
+      return h('section', { class: 'fr-card fr-blog' + (cards ? '' : ' slim') + (view === 'minimal' ? ' min' : '') },
         h('header', { class: 'fr-blog-head' },
           avatar(fid),
           h('div', { class: 'fr-blog-id' },
             h('a', { class: 'fr-blog-name', href: '#/feed/' + fid }, feedTitle(fid)),
             cards ? (aboutOf(fid) ? h('span', { class: 'fr-about' }, aboutOf(fid)) : null)
-                  : (f.subtitle ? h('span', { class: 'fr-blog-sub' }, f.subtitle) : null)),
+                  : (f.subtitle && view === 'titles' ? h('span', { class: 'fr-blog-sub' }, f.subtitle) : null)),
           pinnedTop ? h('span', { class: 'fr-chip accent', title: 'Pinned: stays on top until you finish its recent posts' }, 'Pinned') : null,
-          h('span', { class: 'fr-when' }, ago(vis[0].date))),
+          agoEl(vis[0].date, { class: 'fr-when' })),
         cards
           ? [postItem(vis[0], { variant: 'lead', fade: isOld(vis[0]) }),
              vis.length > 1 ? h('div', { class: 'fr-more' }, vis.slice(1).map(p => postItem(p, { variant: 'mini', fade: isOld(p) }))) : null]
           : h('ul', { class: 'fr-compact-list' }, vis.map(p => postItem(p, { variant: 'compact', fade: isOld(p) }))));
     }),
   );
+}
+
+// Shown once on Today, until a view is picked here or in Settings. Each choice
+// carries a small drawing of what it looks like.
+function viewSample(k) {
+  const line = (w, extra = '') => h('span', { class: 'fr-vs-line' + extra, style: `width:${w}%` });
+  const rows = k === 'cards'
+    ? [h('span', { class: 'fr-vs-img' }), line(90, ' big'), line(70), line(80), line(55)]
+    : [0, 1, 2, 3].map(i => h('span', { class: 'fr-vs-row' }, line([72, 58, 66, 50][i], ' big'),
+        k === 'titles' ? h('span', { class: 'fr-vs-meta' }, '•••  ♡ ↑↓') : h('span', { class: 'fr-vs-len' }, '(5m)')));
+  return h('span', { class: 'fr-vs fr-vs-' + k, 'aria-hidden': 'true' }, ...rows);
+}
+function viewChooser() {
+  return h('section', { class: 'fr-card fr-chooser', 'aria-labelledby': 'fr-chooser-h' },
+    h('h2', { id: 'fr-chooser-h' }, 'How much should each post show?'),
+    h('div', { class: 'fr-chooser-opts' }, ...VIEWS.map(([k, label, desc]) => h('button', {
+      class: 'fr-chooser-opt' + (viewOf() === k ? ' on' : ''), 'aria-pressed': String(viewOf() === k),
+      onclick: () => { setView(k); route(); } }, viewSample(k), h('strong', {}, label), h('span', {}, desc)))),
+    h('p', { class: 'fr-sub' }, 'You can change this any time in Settings.'));
 }
 
 // Blogs: bucketed by how much you read them, alphabetical inside, plus search.
@@ -649,7 +850,7 @@ function viewBlogs(query = '') {
             f.categories?.length ? h('span', { class: 'fr-cats' }, catChips(f.id)) : null),
           tip ? h('span', { class: 'fr-chip accent', title: '“' + tip.title + '” looks like your kind of thing' }, 'Maybe this') : null,
           levelOf(f.id) !== 'normal' ? h('span', { class: 'fr-chip' }, LEVEL_NAMES[levelOf(f.id)]) : null,
-          h('span', { class: 'fr-when' }, latest ? ago(latest.date) : ''));
+          (latest ? agoEl(latest.date, { class: 'fr-when' }) : h('span', { class: 'fr-when' })));
       })) : null)));
   };
   input.addEventListener('input', render);
@@ -677,10 +878,11 @@ function viewChef() {
   }
   steady = { view: 'chef', ids: picks.map(x => x.p.id) };
   fill(main, 
-    pageHead('Muse’s Pick', 'I wonder what you’ll make of these ⋆｡°✩'),
+    chefMode() ? pageHead('Chef’s Choice', 'Fresh today. I’d start with these.') : pageHead('Muse’s Pick', 'I wonder what you’ll make of these ⋆｡°✩'),
     markAllBar(picks.map(x => x.p)),
-    trained < 5 ? h('div', { class: 'fr-banner' }, 'The Muse doesn’t know you yet. Read a few posts, or vote with the ↑ / ↓ arrows next to titles, and suggestions will show up here.') : null,
-    picks.length ? h('div', { class: 'fr-grid' }, picks.map(({ p }) => h('div', { class: 'fr-card' }, postItem(p, { variant: 'lead', showBlog: true }))))
+    trained < 5 ? h('div', { class: 'fr-banner' }, (chefMode() ? 'The chef doesn’t know your taste yet.' : 'The Muse doesn’t know you yet.') + ' Read a few posts, or vote with the ↑ / ↓ arrows next to titles, and suggestions will show up here.') : null,
+    picks.length && isMinimal() ? h('div', { class: 'fr-card fr-list' }, picks.map(({ p }) => postItem(p, { showBlog: true })))
+      : picks.length ? h('div', { class: 'fr-grid' }, picks.map(({ p }) => h('div', { class: 'fr-card' }, postItem(p, { variant: 'lead', showBlog: true }))))
       : trained >= 5 ? h('p', { class: 'fr-empty' }, 'Nothing stands out right now. That’s fine.') : null,
   );
 }
@@ -978,16 +1180,15 @@ function viewSettings() {
   slider.addEventListener('change', () => { patchUser(['prefs', 'slider'], +slider.value); model = train(); });
   const per = h('input', { type: 'number', min: 1, max: 10, value: p.perBlog || 3 });
   per.addEventListener('change', () => patchUser(['prefs', 'perBlog'], Math.min(10, Math.max(1, +per.value || 3))));
-  const every = h('input', { type: 'number', min: 5, max: 1440, value: p.refreshMinutes || 60 });
-  every.addEventListener('change', () => patchUser(['prefs', 'refreshMinutes'], Math.max(5, +every.value || 60)));
   const nr = Object.keys(S.user.ratings).length, nread = Object.keys(S.user.reads).length;
-  const layout = h('div', { class: 'fr-seg', role: 'group', 'aria-label': 'Home layout' },
-    ...[['cards', 'Cards with summaries'], ['titles', 'Titles only']].map(([k, label]) => h('button', {
-      class: (p.layout || 'cards') === k ? 'on' : '', 'aria-pressed': String((p.layout || 'cards') === k),
-      onclick: () => { patchUser(['prefs', 'layout'], k); viewSettings(); } }, label)));
+  const layout = h('div', { class: 'fr-seg', role: 'group', 'aria-label': 'View' },
+    ...viewsNow().map(([k, label, desc]) => h('button', {
+      class: viewOf() === k ? 'on' : '', 'aria-pressed': String(viewOf() === k), title: desc,
+      onclick: () => { setView(k); viewSettings(); } }, label)));
   fill(main, 
     pageHead('Settings'),
-    h('div', { class: 'fr-field' }, h('strong', {}, 'Home layout '), layout),
+    h('div', { class: 'fr-field' }, h('strong', {}, 'View '), layout,
+      h('p', { class: 'fr-sub' }, viewsNow().find(([k]) => k === viewOf())[2])),
     h('div', { class: 'fr-field' }, h('strong', {}, 'Theme '),
       h('div', { class: 'fr-seg', role: 'group', 'aria-label': 'Theme' },
         ...[['dark', 'Dark'], ['light', 'Light'], ['system', 'Match my device']].map(([k, label]) => h('button', {
@@ -996,8 +1197,8 @@ function viewSettings() {
     h('div', { class: 'fr-field' }, h('strong', {}, 'Colour '),
       h('div', { class: 'fr-swatches', role: 'group', 'aria-label': 'Accent colour' },
         ...Object.entries(ACCENTS).map(([k, c]) => {
-          const on = (p.accent || 'purple') === k;
-          return h('button', { class: 'fr-swatch' + (on ? ' on' : ''), style: `--c:${c}`, title: k[0].toUpperCase() + k.slice(1), 'aria-label': k[0].toUpperCase() + k.slice(1) + ' accent', 'aria-pressed': String(on),
+          const on = (ACCENTS[p.accent] ? p.accent : 'purple') === k;
+          return h('button', { class: 'fr-swatch' + (on ? ' on' : ''), style: `--c:${isLight() ? LIGHT_FILLS[k] : c}`, title: k[0].toUpperCase() + k.slice(1), 'aria-label': k[0].toUpperCase() + k.slice(1) + ' accent', 'aria-pressed': String(on),
             onclick: () => { patchUser(['prefs', 'accent'], k, { now: true }); applyAccent(); viewSettings(); } });
         }))),
     h('label', { class: 'fr-field' }, h('strong', {}, 'What should “you’ll probably like this” mean?'),
@@ -1006,30 +1207,96 @@ function viewSettings() {
     h('p', { class: 'fr-sub' }, `The reader has learned from ${nread} post${nread === 1 ? '' : 's'} you opened and ${nr} vote${nr === 1 ? '' : 's'}.`,
       nr ? h('button', { class: 'fr-btn link', onclick: () => { if (confirm('Forget all your up/down votes?')) { for (const k of Object.keys(S.user.ratings)) patchUser(['ratings', k], null); model = train(); viewSettings(); } } }, ' Forget votes') : null),
     h('label', { class: 'fr-field' }, h('strong', {}, 'Posts per blog on Home '), per),
-    markAllSetting(),
-    h('label', { class: 'fr-field' }, h('strong', {}, 'Check blogs every '), every, ' minutes'),
+    advancedSettings(),
     h('h2', {}, 'Global filters'),
     h('p', { class: 'fr-sub' }, 'Filters for a single blog live on that blog’s page. These apply everywhere:'),
     globalRules(),
-    backend.device ? null : h('h2', {}, 'Keys'),
-    backend.device ? null : h('p', { class: 'fr-sub' }, h('kbd', {}, '/'), ' search blogs · ', h('kbd', {}, 'g'), ' then ', h('kbd', {}, 'h'), '/', h('kbd', {}, 'b'), '/', h('kbd', {}, 'c'), ' go to Home/Blogs/Muse’s Pick · ',
-      h('kbd', {}, 'Esc'), ' back · in a post: ', h('kbd', {}, '+'), ' vote up, ', h('kbd', {}, '-'), ' vote down, ', h('kbd', {}, 's'), ' favourite, ', h('kbd', {}, 'l'), ' read later, ', h('kbd', {}, 'm'), ' read / unread, ', h('kbd', {}, 'o'), ' open original'),
-    h('h2', {}, 'Your data'),
-    backend.device
-      ? h('p', { class: 'fr-sub' }, 'Everything is stored inside the app, on this phone only. Uninstalling the app deletes it, so keep a backup somewhere safe: let the app save one every week, or make a backup file yourself. Backups hold your blogs, settings, votes, read marks, favourites and a link to every post, but not the articles’ texts: after a restore those are fetched again from the blogs, and older posts open on the blog itself. That keeps backups small.')
-      : h('p', { class: 'fr-sub' }, 'Everything is in one folder' + (S.dataDir ? ': ' : '.'), S.dataDir ? h('code', {}, S.dataDir) : null, '. It holds state.json (subscriptions, ratings, reading positions, filters) and one HTML file per post. Copy that folder to move or back it up with the texts included. Backup files hold everything but the articles’ texts, which are fetched again from the blogs after a restore.'),
-    backend.dataExtras ? backend.dataExtras(h) : null,
-    backupBox(),
-    h('h2', {}, 'Sync with another device'),
-    h('p', { class: 'fr-sub' }, 'Moves your blogs, favourites and read-later list between your phone and computer, by hand: make a sync file here, move it to the other device (email it to yourself, a cloud folder, a USB cable), and add it there. It only adds what is missing: nothing on the other device is changed or removed. Votes, read marks, filters and settings stay where they are.'),
-    syncBox(),
-    backend.settingsExtras ? backend.settingsExtras(h) : null,
-    S.canQuit ? quitBox() : null,
+    backend.device ? null : foldSection('Shortcut keys', h('p', { class: 'fr-sub' }, h('kbd', {}, '/'), ' search blogs · ', h('kbd', {}, 'g'), ' then ', h('kbd', {}, 'h'), '/', h('kbd', {}, 'b'), '/', h('kbd', {}, 'c'), ' go to Home/Blogs/' + pickName() + ' · ',
+      h('kbd', {}, 'Esc'), ' back · in a post: ', h('kbd', {}, '+'), ' vote up, ', h('kbd', {}, '-'), ' vote down, ', h('kbd', {}, 's'), ' favourite, ', h('kbd', {}, 'l'), ' read later, ', h('kbd', {}, 'm'), ' read / unread, ', h('kbd', {}, 'o'), ' open original')),
+    foldSection('Your data',
+      backend.device
+        ? h('p', { class: 'fr-sub' }, 'Everything is stored inside the app, on this phone only. Uninstalling the app deletes it, so keep a backup somewhere safe: let the app save one every week, or make a backup file yourself. Backups hold your blogs, settings, votes, read marks, favourites and a link to every post, but not the articles’ texts: after a restore those are fetched again from the blogs, and older posts open on the blog itself. That keeps backups small.')
+        : h('p', { class: 'fr-sub' }, 'Everything is in one folder' + (S.dataDir ? ': ' : '.'), S.dataDir ? h('code', {}, S.dataDir) : null, '. It holds state.json (subscriptions, ratings, reading positions, filters) and one HTML file per post. Copy that folder to move or back it up with the texts included. Backup files hold everything but the articles’ texts, which are fetched again from the blogs after a restore.')),
+    foldSection('Create backups',
+      backend.dataExtras ? backend.dataExtras(h) : null,
+      backupBox()),
+    foldSection('Sync with another device',
+      h('p', { class: 'fr-sub' }, 'Moves your blogs, favourites and read-later list between your phone and computer, by hand: make a sync file here, move it to the other device (email it to yourself, a cloud folder, a USB cable), and add it there. It only adds what is missing: nothing on the other device is changed or removed. Votes, read marks, filters and settings stay where they are.'),
+      syncBox()),
+    foldSection('App info and updates',
+      backend.settingsExtras ? backend.settingsExtras(h)
+        : h('p', { class: 'fr-sub' }, `mighty_feed${S.version ? ', version ' + S.version : ''}. New versions are on `,
+          h('a', { href: 'https://github.com/daijal/mighty_feed/releases', target: '_blank', rel: 'noopener noreferrer' }, 'the Releases page'),
+          ': download the new copy and use it instead of this one. Your blogs and reading history stay where they are.'),
+      S.canQuit ? quitBox() : null),
   );
+}
+// A Settings section that opens when you click its title. Which ones are open is remembered
+// while the app is open, since Settings redraws itself after every change.
+const foldsOpen = new Set();
+function foldSection(title, ...kids) {
+  const d = h('details', { class: 'fr-fold', open: foldsOpen.has(title) ? true : null },
+    h('summary', {}, h('h2', {}, title)), h('div', { class: 'fr-fold-body' }, ...kids));
+  d.addEventListener('toggle', () => { if (d.open) foldsOpen.add(title); else foldsOpen.delete(title); });
+  return d;
 }
 // "Mark all as read" is off by default: it pulls toward treating the reader
 // as an inbox to empty (see DESIGN.md). Turning it on asks first.
 const MARK_ALL_WARNING = 'Only turn this on if you’re really sure it makes reading more enjoyable for you. It shouldn’t feel like a backlog 🩷';
+// Advanced settings: off by default, so most people only ever see the three views. Turned on,
+// they add a fourth view, Custom, built from these switches, and "Mark all as read".
+function advancedSettings() {
+  const p = S.user.prefs, on = advancedOn();
+  const sw = h('input', { type: 'checkbox', checked: on ? true : null });
+  sw.addEventListener('change', () => {
+    patchUser(['prefs', 'advanced'], sw.checked, { now: true });
+    if (!sw.checked && p.layout === 'custom') patchUser(['prefs', 'layout'], customLook().base, { now: true });
+    applyAccent(); viewSettings();
+  });
+  const head = h('label', { class: 'fr-field' }, sw, h('strong', {}, ' Advanced settings'),
+    h('span', { class: 'fr-sub small' }, ' for users with strong preferences ;)'));
+  if (!on) return head;
+  const c = customLook();
+  const save = (next) => {
+    patchUser(['prefs', 'custom'], next);
+    setView('custom'); viewSettings();
+  };
+  const box = (k, label) => {
+    const b = h('input', { type: 'checkbox', checked: c[k] ? true : null });
+    b.addEventListener('change', () => save({ ...c, [k]: b.checked }));
+    return h('label', { class: 'fr-check' }, b, ' ' + label);
+  };
+  const lines = h('select', { 'aria-label': 'Lines of summary' },
+    ...[['', 'As the view has it'], ['0', 'None'], ...[1, 2, 3, 4, 5, 6].map(n => [String(n), n + (n === 1 ? ' line' : ' lines')])]
+      .map(([v, t]) => h('option', { value: v, selected: String(c.lines ?? '') === v ? true : null }, t)));
+  lines.addEventListener('change', () => save({ ...c, lines: lines.value === '' ? null : +lines.value }));
+  return h('div', {}, head,
+    h('section', { class: 'fr-advanced', 'aria-label': 'Advanced settings' },
+      h('h2', {}, 'Custom view'),
+      h('p', { class: 'fr-sub' }, 'Changing anything here switches you to the Custom view. It’s kept with your other settings, also in backups and sync files.'),
+      h('div', { class: 'fr-field' }, h('strong', {}, 'Start from '),
+        h('div', { class: 'fr-seg', role: 'group', 'aria-label': 'Start from' },
+          ...VIEWS.map(([k, label]) => h('button', { class: c.base === k ? 'on' : '', 'aria-pressed': String(c.base === k),
+            onclick: () => save({ ...PRESETS[k] }) }, label)))),
+      h('div', { class: 'fr-field' }, h('strong', {}, 'On each post'),
+        h('div', { class: 'fr-checks' }, box('date', 'Date'), box('length', 'Reading time'), box('read', 'Read mark'),
+          box('heart', 'Heart'), box('later', 'Read later'), box('votes', 'Votes ↑ / ↓'))),
+      h('div', { class: 'fr-field' }, h('strong', {}, 'Around the posts'),
+        h('div', { class: 'fr-checks' }, box('logos', 'Blog logos'), box('pictures', 'Pictures'),
+          box('peek', 'Preview card when pointing at a title (List and dynomight)'),
+          box('colors', 'Coloured symbols (pink heart, green up-vote…)'), box('updated', '“Last updated” on Today'),
+          box('print', 'Printer’s marks'))),
+      h('label', { class: 'fr-field' }, h('strong', {}, 'Lines of summary '), lines),
+      markAllSetting()),
+    h('label', { class: 'fr-field' }, h('strong', {}, 'Check blogs every '), refreshEvery(), ' minutes'),
+    h('p', { class: 'fr-sub' }, 'Missing a setting? ',
+      h('a', { href: 'https://github.com/daijal/mighty_feed/issues', target: '_blank', rel: 'noopener noreferrer' }, 'Request settings and features here'), '.'));
+}
+function refreshEvery() {
+  const every = h('input', { type: 'number', min: 5, max: 1440, value: S.user.prefs.refreshMinutes || 60 });
+  every.addEventListener('change', () => patchUser(['prefs', 'refreshMinutes'], Math.max(5, +every.value || 60)));
+  return every;
+}
 function markAllSetting() {
   const box = h('input', { type: 'checkbox', checked: S.user.prefs.markAll ? true : null });
   box.addEventListener('change', () => {
@@ -1050,7 +1317,7 @@ function quitBox() {
       h('p', { class: 'fr-sub' }, 'To read again, start mighty_feed the way you usually do.')));
   };
   return h('div', {},
-    h('h2', {}, 'Stop mighty_feed'),
+    h('h3', {}, 'Stop mighty_feed'),
     h('p', { class: 'fr-sub' }, `mighty_feed ${S.version || ''} runs in the background on this computer, also when this tab is closed, and keeps fetching new posts. Stop it here; starting it again opens this page.`),
     h('button', { class: 'fr-btn', onclick: quit }, 'Quit mighty_feed'));
 }

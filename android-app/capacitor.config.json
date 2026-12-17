@@ -2,7 +2,7 @@
   "appId": "io.github.daijal.mightyfeed",
   "appName": "mighty_feed",
   "webDir": "www",
-  "backgroundColor": "#07060a",
+  "backgroundColor": "#111015",
   "loggingBehavior": "none",
   "android": {
     "allowMixedContent": false

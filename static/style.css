@@ -3,10 +3,10 @@
    System fonts, plus three bundled ones (static/fonts/) for headings and dates;
    nothing loads from third parties, so it works offline. */
 :root {
-  --paper: #07060a; --surface: #0c0b10; --surface-2: #15131b; --ink: #f4f1f8; --ink-2: #d6d0de;
-  --muted: #a39cae; --faint: #6f6879; --line: #3b2d4f; --line-2: #231d2c;
+  --paper: #111015; --surface: #17161c; --surface-2: #201e27; --ink: #f4f1f8; --ink-2: #d6d0de;
+  --muted: #a39cae; --faint: #6f6879; --line: #3b2d4f; --line-2: #2a2533;
   --accent: #c58af9; --accent-2: #a970e8; --accent-soft: rgba(197, 138, 249, .15); --accent-ink: #0d0714; --warn: #ff9e7a;
-  --heart: #f74da8; --down: #ff8fa8;
+  --heart: #e460a7; --down: #ff8fa8;
   --shadow: none; --shadow-hover: 0 0 0 1px var(--accent-2), 0 8px 30px rgba(140, 80, 220, .18);
   --serif: "Iowan Old Style", "Charter", "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
   --display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
@@ -120,7 +120,7 @@ a.fr-blog-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .fr-compact-list { list-style: none; margin: 0; padding: 0; }
 .fr-compact { padding: .3rem 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .8rem; }
 .fr-compact .fr-t { font-size: 1.05rem; flex: 1 1 18rem; }
-.fr-compact .fr-meta { flex: none; }
+.fr-compact .fr-meta { flex: 0 1 auto; max-width: 100%; min-width: 0; }   /* may shrink and wrap: never wider than the post */
 
 /* read / old / hidden states: quiet, never gone */
 .fr-item.seen .fr-t { color: var(--muted); font-weight: 500; }
@@ -330,7 +330,7 @@ body { font-family: var(--sans); }
 .fr-nav { margin-left: 0; gap: .4rem; flex: 1; }
 .fr-nav a { font-family: var(--mono); font-size: .98rem; color: var(--ink-2); border-radius: 5px; padding: .3rem .85rem; }
 .fr-nav a:hover { color: var(--ink); background: var(--surface-2); }
-.fr-nav a.on { color: var(--accent-ink); background: var(--accent); box-shadow: none; font-weight: 600; }
+.fr-nav a.on { color: var(--accent-ink); background: var(--accent-fill, var(--accent)); box-shadow: none; font-weight: 600; }
 .fr-gear { color: var(--ink-2); display: grid; place-items: center; padding: .35rem .2rem .35rem 1.1rem; border-left: 1px solid var(--line); }
 .fr-gear svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
 .fr-gear:hover, .fr-gear.on { color: var(--accent); }
@@ -410,7 +410,7 @@ h2 { font-family: var(--mono); letter-spacing: .06em; }
 .fr-rate svg { stroke-width: 1.6; }
 .fr-rate.up, .fr-rate.down { border-color: var(--accent); color: var(--accent); }
 .fr-rate:hover { background: var(--accent-soft); color: var(--ink); }
-.fr-rate.up.on { background: var(--accent); color: var(--accent-ink); }
+.fr-rate.up.on { background: var(--accent-fill, var(--accent)); color: var(--accent-ink); }
 .fr-rate.down.on { background: var(--down); border-color: var(--down); color: var(--accent-ink); }
 .fr-rate.star.on { background: var(--heart); border-color: var(--heart); color: #1a1405; }
 .fr-rate.star:hover { color: var(--heart); border-color: var(--heart); }
@@ -420,11 +420,11 @@ h2 { font-family: var(--mono); letter-spacing: .06em; }
 /* other surfaces */
 .fr-btn { font-family: var(--mono); font-size: .88rem; border-radius: 6px; background: transparent; border-color: var(--line); color: var(--ink); }
 .fr-btn:hover { border-color: var(--accent); color: var(--accent); }
-.fr-btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.fr-btn.primary { background: var(--accent-fill, var(--accent)); color: var(--accent-ink); border-color: var(--accent-fill, var(--accent)); }
 .fr-btn.primary:hover { color: var(--accent-ink); }
 .fr-seg { background: var(--surface-2); border-radius: 7px; }
 .fr-seg button { font-family: var(--mono); border-radius: 5px; }
-.fr-seg button.on { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+.fr-seg button.on { background: var(--accent-fill, var(--accent)); color: var(--accent-ink); box-shadow: none; }
 .fr-search, .fr-form input[type=text], .fr-form input[type=number], .fr-form select, .fr-note textarea {
   background: var(--surface); border-color: var(--line); color: var(--ink); border-radius: 8px; }
 .fr-search { font-family: var(--mono); }
@@ -432,7 +432,7 @@ h2 { font-family: var(--mono); letter-spacing: .06em; }
 .fr-group h2, .fr-filters summary { font-family: var(--mono); }
 .fr-banner { background: var(--accent-soft); color: var(--ink); }
 #fr-toast { background: var(--surface-2); color: var(--ink); border: 1px solid var(--accent-2); font-family: var(--mono); font-size: .88rem; }
-#fr-toast button:first-of-type { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+#fr-toast button:first-of-type { background: var(--accent-fill, var(--accent)); color: var(--accent-ink); border-color: var(--accent-fill, var(--accent)); }
 #fr-pop { background: var(--surface-2); border-color: var(--accent-2); }
 .fr-crumb { font-family: var(--mono); letter-spacing: .02em; text-transform: none; }
 .fr-byline { font-family: var(--mono); font-size: .85rem; }
@@ -502,7 +502,7 @@ main { max-width: 56rem; margin: 0 auto; padding: 1.8rem 1.5rem 6rem; }
 @media (max-width: 640px) { .fr-nav { flex: 0 0 100%; } }
 
 /* ---------- Dec 15, round 3 ---------- */
-:root { --line: #2a2730; --line-2: #1d1b22; --up: #6fdc8c; }
+:root { --line: #2a2730; --line-2: #1d1b22; --up: #7bd092; }
 .fr-blog, .fr-card { border-color: var(--line); }
 .fr-blog:hover { box-shadow: 0 0 0 1px var(--hover-line); }
 .fr-masthead h1, .fr-pagehead h1, .fr-feedhead h1 { font-family: var(--mono); font-weight: 700; letter-spacing: -.03em; }
@@ -578,7 +578,7 @@ main:focus-visible { outline: none; }
 [data-theme=light] {
   --paper: #f6f4ef; --surface: #ffffff; --surface-2: #f0ede6; --ink: #1b1820; --ink-2: #3d3845;
   --muted: #5f5868; --faint: #7a7383; --line: #ddd8ce; --line-2: #ebe7df; --hover-line: #c9c3b8;
-  --heart: #f74da8; --down: #c2365c; --up: #1f8a46; --warn: #a3401c;
+  --heart: #c8578f; --down: #b0526a; --up: #3f7d58; --warn: #a3401c;   /* calmer than dark mode's: they sit on a pale page */
   color-scheme: light;
 }
 [data-theme=light] .fr-av { color: #1b1820; }
@@ -594,10 +594,7 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 .fr-skip:focus { top: .6rem; }
 
 /* mark as read / unread */
-.fr-rate.read:hover { color: var(--up); background: var(--surface-2); }
-.fr-rate.read.on { color: var(--up); background: none; }
-.fr-rate.read.on svg circle { fill: currentColor; }
-.fr-rate.read.on svg .tick { stroke: var(--paper); fill: none; }
+.fr-rate.read:hover { color: var(--accent); background: var(--surface-2); }
 
 /* ---------- phones: post rows ---------- */
 @media (max-width: 640px) {
@@ -744,3 +741,172 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 .fr-nav.more-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent); }
 .fr-nav.more-l.more-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
   mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
+
+/* ---------- Minimal view ----------
+   A post is "Title (5m)". Pointing at it (after a short pause) or tapping the (5m) opens a preview
+   card with the blog, date, opening lines and buttons. Read posts still change colour. */
+.mf-noprint .fr-print, .mf-noprint .fr-printfoot { display: none !important; }
+/* Rows with a preview stay fully laid out (the card hangs outside the row, which
+   content-visibility would clip), and a row with an open card sits above the rows after it. */
+.fr-min { position: relative; display: block; padding: .18rem 0; }
+.fr-item.has-peek { content-visibility: visible; position: relative; }
+.fr-list > .fr-min + .fr-min { border-top: 0; }
+.fr-min .fr-t { display: inline; font-size: 1.05rem; }
+.fr-len { font-family: var(--courier); font-size: .8rem; color: var(--faint); margin-left: .45rem; white-space: nowrap; }
+/* The (5m) is a button but looks like plain text in every state: no box, nothing covering the title.
+   On touch screens its tap area reaches further up, down and right, invisibly. */
+button.fr-len { border: 0; background: none; padding: 0; margin-left: .45rem; font: inherit; font-family: var(--courier); font-size: .8rem;
+  color: var(--faint); cursor: pointer; position: relative; }
+button.fr-len:hover { color: var(--ink-2); }
+@media (pointer: coarse) { button.fr-len::after { content: ""; position: absolute; inset: -.6rem -.7rem -.6rem -.3rem; } }
+/* a custom profile can put date and buttons on the row itself: they sit at the right end */
+.fr-min > .fr-meta { position: absolute; right: 0; top: 50%; transform: translateY(-50%); flex-wrap: nowrap; white-space: nowrap;
+  padding-left: 2.5rem; background: linear-gradient(to right, transparent, var(--min-bg, var(--surface)) 2rem); }
+.fr-min .fr-rate { padding-block: 0; }
+.fr-list:has(> .fr-min) { padding: .7rem 1.25rem; }
+
+/* The preview. Computers: a pop-up under the title (above it near the bottom of the window) that
+   eases in, covering the titles below without moving anything. Phones: tapping the title opens it
+   in place, pushing the posts below down. */
+.fr-peek { position: absolute; left: -.9rem; top: 100%; z-index: 30; width: min(34rem, calc(100% + 1.8rem)); margin-top: .15rem;
+  padding: .75rem .9rem .55rem; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 14px 40px rgba(0,0,0,.45), 0 2px 6px rgba(0,0,0,.25);
+  visibility: hidden; opacity: 0; transform: translateY(-4px) scale(.985); transform-origin: 1.5rem 0;
+  transition: opacity .16s ease, transform .16s ease, visibility 0s linear .16s; }
+.fr-item.peek-up > .fr-peek { top: auto; bottom: 100%; margin: 0 0 .15rem; transform: translateY(4px) scale(.985); transform-origin: 1.5rem 100%; }
+.fr-item.has-peek.peek-on > .fr-peek, .fr-item.has-peek.open > .fr-peek, .fr-item.has-peek:has(:focus-visible) > .fr-peek {
+  visibility: visible; opacity: 1; transform: none; transition: opacity .18s ease-out, transform .18s ease-out, visibility 0s; }
+.fr-item.has-peek.peek-on, .fr-item.has-peek.open, .fr-item.has-peek:focus-within { z-index: 30; }
+[data-theme=light] .fr-peek { box-shadow: 0 12px 32px rgba(30,20,40,.16), 0 2px 6px rgba(30,20,40,.08); }
+@media (prefers-reduced-motion: reduce) { .fr-peek, .fr-item.peek-up > .fr-peek { transform: none; transition: none; } }
+@media (hover: none) {
+  .fr-peek { position: static; display: none; width: auto; margin: .35rem 0 .55rem; transform: none; box-shadow: none;
+    visibility: visible; opacity: 1; transition: none; border-radius: 0 var(--radius) var(--radius) 0; border-width: 0 0 0 2px; }
+  .fr-item.has-peek.open > .fr-peek { display: block; animation: fr-peek-in .14s ease-out; }
+}
+@keyframes fr-peek-in { from { opacity: 0; transform: translateY(-3px); } }
+.fr-peek .fr-meta { flex-wrap: wrap; }
+.fr-peek-sum { font-family: var(--serif); color: var(--ink-2); font-size: .95rem; line-height: 1.5; margin: .45rem 0 .3rem;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; text-decoration: none; }
+a.fr-peek-sum:hover { color: var(--ink); }
+.fr-peek-open { margin-right: auto; align-self: center; font-family: var(--courier); font-size: .9rem; color: var(--accent);
+  text-decoration: none; padding: .4rem .2rem; }
+.fr-peek-open:hover { text-decoration: underline; text-underline-offset: 3px; }
+.mf-mono .fr-peek-open { color: var(--ink-2); }
+.fr-peek-actions { display: flex; justify-content: flex-end; margin: 0; }
+.fr-peek .fr-rate { opacity: 1; }
+  .fr-item.has-peek.open > .fr-peek { display: block; }
+}
+
+/* Custom profile: lines of summary */
+.mf-lines .fr-item .fr-sum { -webkit-line-clamp: var(--sum-lines); }
+.mf-nosum .fr-item .fr-sum { display: none; }
+
+/* Advanced settings */
+.fr-advanced { margin: .4rem 0 1.2rem; padding: .9rem 1.1rem .4rem; border: 1px solid var(--line); border-radius: var(--radius); }
+.fr-advanced h2 { font-family: var(--courier); font-size: 1rem; margin: 0 0 .3rem; }
+.fr-checks { display: flex; flex-wrap: wrap; gap: .35rem 1.2rem; margin-top: .35rem; }
+.fr-check { display: inline-flex; align-items: center; gap: .3rem; }
+
+/* Today in Minimal: no boxes, no avatars; a blog is just its name over its titles. */
+/* The blog's name is a small label with a hairline above it, sitting close to its own titles
+   and far from the previous blog's, so it can't be read as one more post title. */
+.fr-blog.min, .fr-blog.min:hover { background: none; border: 0; border-top: 1px solid var(--line-2); border-radius: 0; box-shadow: none;
+  padding: .85rem 0 0; margin-bottom: 1.6rem; }
+.fr-blog.min .fr-blog-sub { display: none; }
+.fr-blog.min .fr-av { --size: 16px; border-radius: 4px; font-size: .6rem; }
+.fr-blog.min .fr-blog-head { margin-bottom: 0; min-height: 0; gap: .5rem; }
+.fr-blog.min .fr-blog-id { line-height: 1; }
+.fr-blog.min .fr-min { --min-bg: var(--paper); }
+.fr-blog.min .fr-blog-name { font-family: var(--courier); font-weight: 700; font-size: .76rem; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.fr-blog.min .fr-when, .fr-blog.min .fr-chip { font-size: .72rem; }
+.fr-blog.min .fr-when, .fr-blog.min .fr-chip { opacity: 0; transition: opacity .12s; }
+.fr-blog.min .fr-blog-head:hover :is(.fr-when, .fr-chip), .fr-blog.min .fr-blog-head:focus-within :is(.fr-when, .fr-chip) { opacity: 1; }
+.mf-minimal .fr-grid > .fr-card.fr-list { padding: .7rem 1.25rem; }
+
+/* ---------- "How much should each post show?" (once, on Today) ---------- */
+.fr-chooser { padding: 1.1rem 1.25rem 1rem; margin-bottom: 1.4rem; }
+.fr-chooser h2 { font-family: var(--courier); font-size: 1.1rem; margin: 0 0 .8rem; }
+.fr-chooser-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .8rem; }
+.fr-chooser-opt { display: flex; flex-direction: column; gap: .3rem; text-align: left; padding: .8rem; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--ink); border-radius: var(--radius); font: inherit; cursor: pointer; }
+.fr-chooser-opt:hover, .fr-chooser-opt.on { border-color: var(--accent); }
+.fr-chooser-opt > span:last-child { color: var(--muted); font-size: .86rem; line-height: 1.35; }
+.fr-chooser .fr-sub { margin: .8rem 0 0; font-size: .85rem; }
+.fr-vs { display: flex; flex-direction: column; gap: 5px; height: 5.2rem; padding: .55rem; margin-bottom: .3rem; border-radius: 8px;
+  background: var(--paper); border: 1px solid var(--line-2); overflow: hidden; }
+.fr-vs-line { display: block; height: 4px; border-radius: 2px; background: var(--line); }
+.fr-vs-line.big { height: 6px; background: var(--muted); opacity: .7; }
+.fr-vs-img { display: block; height: 1.5rem; border-radius: 4px; background: var(--accent-soft); flex: none; }
+.fr-vs-row { display: flex; align-items: center; gap: 6px; flex: 1; }
+.fr-vs-row .fr-vs-line { flex: none; }
+.fr-vs-meta, .fr-vs-len { font-family: var(--courier); font-size: .62rem; line-height: 1; color: var(--faint); white-space: nowrap; }
+.fr-vs-meta { margin-left: auto; letter-spacing: .05em; }
+
+/* Safety net (phones): the date line and its buttons never run past the post's edge.
+   Posts paint inside their own box (content-visibility), so anything wider was cut off;
+   now the buttons wrap onto another line instead. */
+.fr-item-text > .fr-meta, .fr-compact > .fr-meta { max-width: 100%; }
+:is(.fr-item-text, .fr-compact) > .fr-meta > .fr-rates { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
+.fr-rates > .fr-rate { flex: none; }
+@media (max-width: 640px) {
+  /* the three choices as compact rows: small drawing on the left, words on the right */
+  .fr-chooser-opts { grid-template-columns: 1fr; gap: .5rem; }
+  .fr-chooser-opt { display: grid; grid-template-columns: 5.5rem 1fr; column-gap: .8rem; row-gap: .1rem; padding: .6rem; }
+  .fr-chooser-opt > .fr-vs { grid-row: span 2; height: 3.6rem; margin: 0; padding: .4rem; gap: 3px; }
+  .fr-chooser-opt .fr-vs-meta, .fr-chooser-opt .fr-vs-len { font-size: .5rem; }
+  .fr-chooser-opt .fr-vs-img { height: .9rem; }
+}
+/* Older posts fade; with a preview, fade only the title line so the card stays solid. */
+.fr-item.old.has-peek { opacity: 1; }
+.fr-item.old.has-peek > :not(.fr-peek) { opacity: .78; }
+[data-theme=light] .fr-item.old.has-peek > :not(.fr-peek) { opacity: 1; }
+
+/* Read mark: a progress circle. Empty ring = not read, a slice = how far you got (at most 85%),
+   full = read. Grey while unread, the accent colour once started (part or full). */
+.fr-pie .fr-pie-ring { fill: none !important; stroke: currentColor; stroke-width: 1.5; }
+.fr-pie .fr-pie-fill { fill: currentColor !important; stroke: none; }
+.fr-rate.read { color: var(--faint); }
+.fr-rate.read.part { color: var(--accent); }
+.fr-rate.read.on, .fr-rate.read.on:hover { color: var(--accent); background: none; }   /* read: the same accent as part-read, just full */
+.fr-meta .fr-rate.read.part { opacity: 1; }
+
+/* Settings: what the page shows around the posts */
+.mf-nologo .fr-av { display: none; }
+.mf-noupdated .fr-checked { display: none; }
+/* No colours (dynomight mode): symbols in the text colour, states shown by shape alone
+   (filled heart, filled circle, bolder arrows). */
+.mf-mono :is(.fr-rate.on, .fr-rate.star.on, .fr-rate.up.on, .fr-rate.down.on, .fr-rate.later.on, .fr-rate.read.on, .fr-rate.read.part) {
+  color: var(--ink-2); background: none; border-color: transparent; }
+.mf-mono :is(.fr-rate.star, .fr-rate.later, .fr-rate.read, .fr-rate.up, .fr-rate.down):hover { color: var(--ink); }
+.mf-mono .fr-blog.min .fr-blog-name { color: var(--muted); }
+.mf-mono .fr-t:hover { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+/* Phones: date, length, read circle and the four buttons fit one line, with full 44px tap areas. */
+@media (max-width: 640px) {
+  .fr-meta { column-gap: .35rem; }
+  .fr-meta > span:not(.fr-rates):not(.fr-why) + span:not(.fr-rates):not(.fr-why)::before { margin-right: .35rem; }
+  .fr-meta .fr-rates .fr-vsep { margin: 0; }
+}
+@media (max-width: 640px) and (pointer: coarse) { .fr-readstate > .fr-rate.read { min-width: 32px; } }
+@media (max-width: 640px) {
+  .fr-item.meta-below { flex-wrap: wrap; row-gap: .25rem; }
+  .fr-item.meta-below > .fr-item-text { flex: 1 1 0; }
+  .fr-item.meta-below > .fr-meta-below { flex: 0 0 100%; order: 3; }
+}
+
+/* Settings sections that open on click */
+.fr-fold { border-top: 1px solid var(--line-2); }
+.fr-fold:last-of-type { border-bottom: 1px solid var(--line-2); }
+.fr-fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .6rem; padding: .8rem 0; }
+.fr-fold > summary::-webkit-details-marker { display: none; }
+.fr-fold > summary::before { content: "›"; font-family: var(--courier); color: var(--accent); width: .8em; transition: transform .15s; }
+.fr-fold[open] > summary::before { transform: rotate(90deg); }
+.fr-fold > summary h2 { margin: 0; font-size: .9rem; color: var(--ink-2); }
+.fr-fold > summary:hover h2 { color: var(--ink); }
+.fr-fold-body { padding: 0 0 1rem 1.4rem; }
+/* Buttons on the date line sit on its centre line with the date and read circle
+   (the lift below a lead picture doesn't apply there). */
+.fr-meta > .fr-rates { margin-top: 0 !important; align-self: center; }
+
+/* On Today the blog's name is already the heading above: don't repeat it in an opened post. */
+.fr-blog .fr-peek .fr-meta-blog { display: none; }

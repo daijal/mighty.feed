@@ -19,6 +19,49 @@ beside it) and the same registration target, alone and centred, at the foot of t
 printer's crop marks in the four corners of the page (`android-app/src/device.css`).
 Tabs, cards, outlines, post actions and header height are unchanged.
 
+## Three views, dynomight mode, Advanced settings (Dec 17)
+
+A reader asked for much less on each post: only "post title (5m)", everything else on hover. The old
+*Home layout* setting became **View** with three choices, Magazine, List and dynomight (named after
+dynomight, whose request it was; the stored keys stay `cards`, `titles`, `minimal`), offered once on Today
+the first time (and to existing users once, after updating) and always under Settings.
+dynomight mode: Muse's Pick is renamed **Chef's Choice** (the name dynomight's post uses), with a chef's subtitle "Fresh today. I'd start with these."; only in the named mode, not a Custom view started from it. No colours on symbols; every list is titles only; blog avatars, card boxes and the printer's marks are gone; read posts still
+change colour. The rest of a post is in a **preview card** (blog, date, length, opening lines, all buttons, no
+picture). On a computer it's a **pop-up**: pointing at the *title* (not the empty part of the row) for 300ms
+fades a card in under it, over the list, so nothing moves; near the bottom of the window it opens above the
+title instead. It stays while the pointer is on the title or the card (so the buttons can be clicked) and
+closes 180ms after it leaves both. History: an in-place version pushed the posts below down, then scrolled
+the page to keep the posts under the pointer still when it closed; the user dropped both after weighing where
+the reader's eyes are: the page shouldn't change shape because of where a pointer happens to rest. On touch
+screens tapping the title (or its *(5m)*) opens and closes it *in place* (a floating card would cover other
+posts and need its own way to close), and the post opens from the preview's text or its *Open →* link: two
+taps to read, the user's choice, so a title tap is always safe to explore. With a mouse or keyboard the title
+still opens the post directly. The card lives inside its row, so Tab reaches its buttons in order.
+
+**Advanced settings** keep the three views as the whole story for most people. Turned on, they add a fourth
+view, Custom: a profile in `prefs.custom` (so it's in backups and sync files like every setting) that starts
+from one of the three presets and switches pieces on or off: date, reading time, read mark, heart, read later,
+votes, blog logos, pictures, preview cards, coloured symbols, "Last updated", lines of summary, printer's marks.
+*Mark all as read* and the refresh interval moved there; whoever had Mark all on sees Advanced turned on.
+
+**Less text on post lines**: ages read "3d" (full date in the tooltip) and reading time "7m"; the post page keeps
+"7 min read". On phones date, length, read circle and the four buttons share one line at full 44px tap size,
+also beside pictures (the date line moves under a small picture, at full width).
+
+**Settings** keeps everyday choices open; *Shortcut keys*, *Your data*, *Create backups* (with Restore),
+*Sync with another device* and *App info and updates* are titles that open on click.
+
+**Accent colours in light mode** are picked by hand, not made by mixing the dark-mode colour with black, which
+turned the purple a greyish plum. Two tones per colour, both muted: filled shapes (selected tab, main buttons)
+use a soft pale one (LIGHT_FILLS) with black text on it (contrast 9–12); accent text (dates, links, labels)
+and the read circle use a darker one (LIGHT_ACCENTS) that still reads at 4.6:1 on the page. The pink, green
+and red symbols are calmer in light mode than in dark mode.
+
+**Read circle** (replaces the tick and the words "Read" / "Resume · 40%", which crowded the buttons off phone
+screens): an empty ring, a slice for how far you got, capped at 85% so "almost" never looks like "done", and a
+full disc only at 100% (end reached, where the last 3% counts, or marked read). "Read" itself moved from 90% to
+100% to match, so the circle and the read/unread toggle never disagree; pinned blogs and Mark all as read follow it.
+
 ## The six laws → what the app does
 
 | Law (from the post) | Implementation | Trade-off I accepted |
@@ -182,3 +225,7 @@ you mostly save things to read *later*, it slightly over-weights them.
 
 - The problem: Today shows the newest few posts per blog, and Muse's Pick leaves out posts you've read. If new posts arrived while you were reading (the app checks in the background), going back showed a different Today, and the post you were reading could be gone.
 - The fix: Today and Muse's Pick keep showing the same posts, in the same order, when you come back from a post or when new posts arrive in the background. They update when you open them again from the menu, or when the Android back button takes you to the top of Today.
+
+The logo keeps its purple whatever the accent: in dark mode a white dot and purple », in light mode a purple dot and grey ». With the grey accent the » turns grey, and in light mode the dot takes the wordmark's ink. In light mode the colour picker shows each colour as light mode uses it (the pale tone).
+
+**Dark mode background** is a soft near-black, #111015 (was #07060a), with surfaces #17161c / #201e27; the Android app and browser bar use the same colour.
