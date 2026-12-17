@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/* global window, document, location -- used inside run(), which runs in the phone's web view */
+/* global window, document, location, MutationObserver -- used inside run(), which runs in the phone's web view */
 // Drives the real app on a virtual Android phone (GitHub Actions starts the
 // emulator; see .github/workflows/build.yml, job "Phone test").
 //
@@ -46,7 +46,12 @@ async function step(name, fn) {
       console.log('     message shown:', await run(() => document.querySelector('#fr-toast')?.textContent || '(none)'));
       console.log('     page text:', (await run(() => document.querySelector('#fr-main')?.innerText || '')).replace(/\s+/g, ' ').slice(0, 800));
     } catch { /* page not reachable */ }
-    try { console.log('     phone log:\n' + adb('logcat', '-d', '-v', 'brief', '-s', 'chromium:*', 'Capacitor:*', 'Capacitor/Console:*', 'AndroidRuntime:*').split('\n').slice(-40).join('\n')); } catch { /* best effort */ }
+    try { console.log('     messages the app showed:', JSON.stringify(await run(() => window.__toasts || []))); } catch { /* page not reachable */ }
+    try {
+      const p = pid() || firstPid;
+      console.log('     app log:\n' + adb('logcat', '-d', '-v', 'brief', ...(p ? ['--pid=' + p] : [])).split('\n').filter(l => !/ (V|D)\//.test(l)).slice(-60).join('\n'));
+      console.log('     crashes:\n' + adb('logcat', '-d', '-v', 'brief', '-s', 'AndroidRuntime:E', 'chromium:E', 'Capacitor:E').split('\n').slice(-30).join('\n'));
+    } catch { /* best effort */ }
     try { writeFileSync(join(out, 'ui-at-failure.xml'), uiDump()); } catch { /* best effort */ }
     throw e;
   }
@@ -217,9 +222,18 @@ try {
   await step('Make a backup file through Android’s save screen', async () => {
     await run(() => { location.hash = '#/settings'; });
     await waitFor(() => document.body.textContent.includes('Make a backup file'), 15000, 'Settings');
+    // Record every message (toast) the app shows, to know how the backup ended.
+    await run(() => {
+      window.__toasts = [];
+      const t = document.querySelector('#fr-toast');
+      new MutationObserver(() => { if (t.textContent) window.__toasts.push(t.textContent); }).observe(t, { childList: true, subtree: true, characterData: true });
+    });
     await clickText('button', 'Make a backup file');
     await tapText(/^(SAVE|Save)$/, 'the Save button');
-    await waitFor(() => !document.body.textContent.includes('Saving…') && !document.body.textContent.includes('Preparing…'), 240000, 'the backup to finish');
+    await waitFor(() => (window.__toasts || []).some(t => /Saved\.|failed/i.test(t)), 300000, 'the backup to finish');
+    const said = await run(() => window.__toasts);
+    console.log('     the app said:', JSON.stringify(said));
+    if (!said.some(t => /Saved\./.test(t))) throw new Error('the backup failed: ' + said.join(' / '));
     await sleep(2000);
     if (pid() !== firstPid) throw new Error('the app crashed while writing the backup');
     const found = adb('shell', 'find', '/sdcard/', '-name', 'mightyfeed-backup-*.json').trim().split('\n').filter(Boolean);
