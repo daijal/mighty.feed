@@ -19,9 +19,10 @@ const OUT = path.join(__dirname, '..', 'screenshots');
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   await page.goto(DEMO + '#/home'); await page.waitForTimeout(1200);
-  // star two posts and mark one read, so Saved and the read tick have something to show
+  // favourite two posts (heart) and mark one read, so Saved and the read tick have something to show
   const stars = page.locator('button.star'); for (const i of [0, 3]) await stars.nth(i).click();
-  await page.locator('button.read').first().click();
+  // mark a post in the second card read: the first card is dynomight's pinned post, which stays on top only while unread
+  await page.locator('.fr-blog').nth(1).locator('button.read').first().click();
   await shot(page, '1-today.png', '#/home');
   const first = await page.evaluate(() => document.querySelector('a.fr-t').getAttribute('href'));
   await shot(page, '3-reader.png', first);

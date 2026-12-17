@@ -462,8 +462,8 @@ def main():
     data = json.dumps(state, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     page = page.replace("<title>mighty_feed</title>",
                         "<title>mighty_feed demo</title>\n<meta name=\"claude:search\" content=\"A working demo of mighty_feed, a calm "
-                        "feed reader for blogs without unread counts. Browse sample blogs as cards with summaries and cover images, "
-                        "read posts with footnote pop-ups, vote with up and down arrows, star favourites and filter posts. "
+                        "feed reader for blogs without unread counts. Browse a real dynomight post and sample blogs as cards with summaries and cover images, "
+                        "read posts with footnote pop-ups, vote posts up or down, keep favourites with a heart and filter posts. "
                         "Similar to an RSS reader or newsletter inbox.\">")
     page = page.replace('<link rel="stylesheet" href="/style.css">', f"<style>{css}\n{DEMO_CSS}</style>")
     page = page.replace('<link rel="manifest" href="/manifest.webmanifest">\n', "")
