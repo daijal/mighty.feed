@@ -96,9 +96,23 @@ function isLight() {
   return t === 'light' || (t === 'system' && systemLight.matches);
 }
 systemLight.addEventListener('change', () => applyAccent());
+// Views: how much each post shows. Labels live only here, so renaming a view is a one-line change.
+const VIEWS = [
+  ['cards', 'Cards', 'Each blog’s newest post large, with summary and picture.'],
+  ['titles', 'Titles', 'One line per post, with date, length and buttons.'],
+  ['minimal', 'Minimal', 'Just “Title (5m)”. Everything else shows when you point at a post.'],
+];
+const viewOf = () => VIEWS.some(([k]) => k === S?.user?.prefs?.layout) ? S.user.prefs.layout : 'cards';
+const isMinimal = () => viewOf() === 'minimal';
+function setView(k) {
+  patchUser(['prefs', 'layout'], k);
+  patchUser(['prefs', 'viewChosen'], true, { now: true });
+  applyAccent();
+}
 function applyAccent() {
   const light = isLight(), root = document.documentElement;
   root.dataset.theme = light ? 'light' : 'dark';
+  root.classList.toggle('mf-minimal', isMinimal());
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', light ? '#f6f4ef' : '#07060a');
   const base = ACCENTS[S?.user?.prefs?.accent] || ACCENTS.purple, st = root.style;
   // On a light background the bright accents are too pale to read: darken them.
@@ -134,6 +148,7 @@ function ago(ts) {
   return (s / 86400 / 365).toFixed(1).replace(/\.0$/, '') + 'y ago';
 }
 const minutes = w => w < 120 ? 'short' : Math.max(1, Math.round(w / 230)) + ' min';
+const minutesShort = w => '(' + (w < 120 ? '<1m' : Math.max(1, Math.round(w / 230)) + 'm') + ')';
 const feedTitle = (fid, pid) => S.feeds[fid]?.title || (pid && S.user.saved?.[pid]?.feedTitle) || '(blog no longer followed)';
 // What a blog is about, best source first: your own note, then how the site
 // describes itself, then the feed's tagline.
@@ -472,8 +487,12 @@ function progressNote(p) {
 // One post. Variants: 'lead' (big, with summary and image), 'row' (Substack-
 // archive style: title, summary, small image), 'mini' (title + one summary line),
 // 'compact' (title only, for the titles-only layout).
+// In the Minimal view every list is titles only, and a title shows just its length;
+// the rest (blog, date, read mark, buttons) appears on hover or keyboard focus.
 function postItem(p, opts = {}) {
-  const { variant = 'row', showBlog = false, fade = false, explain = false } = opts;
+  const { showBlog = false, fade = false, explain = false } = opts;
+  const minimal = isMinimal();
+  const variant = minimal ? 'compact' : (opts.variant || 'row');
   const why = explain ? hiddenWhy(p, { ignoreLevel: true }) : null;
   const r = S.user.reads[p.id];
   const cls = ['fr-item', 'fr-' + variant];
@@ -483,18 +502,27 @@ function postItem(p, opts = {}) {
   if (why) cls.push('fr-hidden');
   const img = (variant === 'compact' || variant === 'stack') ? null : thumb(p, variant === 'lead' ? 'lg' : variant === 'mini' ? 'sm' : 'md');
   if (img) cls.push('has-img');
-  const el = h(variant === 'compact' ? 'li' : 'article', { class: cls.join(' ') });
+  const el = h(opts.variant === 'compact' ? 'li' : 'article', { class: cls.join(' ') });
   const rerender = () => el.replaceWith(postItem(p, opts));
   const title = h('a', { class: 'fr-t', href: '#/post/' + p.id, onmouseenter: () => prefetch(p.id), onfocus: () => prefetch(p.id) }, p.title);
   const blogLine = showBlog ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null;
   const rates = h('span', { class: 'fr-rates' }, saveButton(p, rerender), laterButton(p, rerender), h('i', { class: 'fr-vsep', 'aria-hidden': 'true' }), ...rateButtons(p, rerender));
   const underImg = img && (variant === 'mini' || variant === 'row' || variant === 'lead');
   const meta = h('div', { class: 'fr-meta' },
-    showBlog && variant !== 'lead' ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null,
-    h('span', {}, ago(p.date)), h('span', {}, minutes(p.words)),
+    showBlog && variant !== 'lead' && !minimal ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null,
+    h('span', {}, ago(p.date)), minimal ? null : h('span', {}, minutes(p.words)),
     h('span', { class: 'fr-readstate' }, progressNote(p), readButton(p, rerender)),
-    why ? h('span', { class: 'fr-why' }, why) : null,
+    why && !minimal ? h('span', { class: 'fr-why' }, why) : null,
     underImg ? null : rates);
+  if (minimal) {
+    meta.classList.add('fr-hover');
+    if (showBlog) meta.prepend(h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, feedTitle(p.feed, p.id)));
+    el.classList.add('fr-min');
+    el.append(h('span', { class: 'fr-min-line' }, title, h('span', { class: 'fr-len', title: minutes(p.words) + (p.words >= 120 ? ' read' : '') }, minutesShort(p.words))));
+    if (why) el.append(h('span', { class: 'fr-meta' }, h('span', { class: 'fr-why' }, why)));
+    el.append(meta);
+    return el;
+  }
   if (variant === 'compact') { el.append(title, meta); return el; }
   const sum = p.summary || p.excerpt || '';
   // Big and small cards show more of the post itself when the stored text is longer than the summary.
@@ -567,7 +595,7 @@ addEventListener('hashchange', () => { if (!/^#\/?(home)?$/.test(location.hash))
 function viewHome() {
   setNav('home');
   const n = S.user.prefs.perBlog || 3, now = Date.now();
-  const cards = (S.user.prefs.layout || 'cards') === 'cards';
+  const view = viewOf(), cards = view === 'cards';
   let rows = keepSteady && steady?.view === 'home'
     ? steady.rows.filter(r => S.feeds[r.fid]).map(r => ({ ...r, vis: r.ids.map(id => S.posts[id]).filter(Boolean) })).filter(r => r.vis.length)
     : null;
@@ -592,16 +620,17 @@ function viewHome() {
       h('h1', {}, 'From your blogs'),
       h('p', { class: 'fr-sub fr-slogan' }, slogan(),
         checked ? h('span', { class: 'fr-checked' }, ` Last updated ${ago(checked)}`) : null)),
+    S.user.prefs.viewChosen ? null : viewChooser(),
     rows.length ? markAllBar(rows.flatMap(r => r.vis)) : emptyState(),
     ...rows.map(({ fid, vis, pinnedTop }) => {
       const f = S.feeds[fid];
-      return h('section', { class: 'fr-card fr-blog' + (cards ? '' : ' slim') },
+      return h('section', { class: 'fr-card fr-blog' + (cards ? '' : ' slim') + (view === 'minimal' ? ' min' : '') },
         h('header', { class: 'fr-blog-head' },
           avatar(fid),
           h('div', { class: 'fr-blog-id' },
             h('a', { class: 'fr-blog-name', href: '#/feed/' + fid }, feedTitle(fid)),
             cards ? (aboutOf(fid) ? h('span', { class: 'fr-about' }, aboutOf(fid)) : null)
-                  : (f.subtitle ? h('span', { class: 'fr-blog-sub' }, f.subtitle) : null)),
+                  : (f.subtitle && view === 'titles' ? h('span', { class: 'fr-blog-sub' }, f.subtitle) : null)),
           pinnedTop ? h('span', { class: 'fr-chip accent', title: 'Pinned: stays on top until you finish its recent posts' }, 'Pinned') : null,
           h('span', { class: 'fr-when' }, ago(vis[0].date))),
         cards
@@ -610,6 +639,25 @@ function viewHome() {
           : h('ul', { class: 'fr-compact-list' }, vis.map(p => postItem(p, { variant: 'compact', fade: isOld(p) }))));
     }),
   );
+}
+
+// Shown once on Today, until a view is picked here or in Settings. Each choice
+// carries a small drawing of what it looks like.
+function viewSample(k) {
+  const line = (w, extra = '') => h('span', { class: 'fr-vs-line' + extra, style: `width:${w}%` });
+  const rows = k === 'cards'
+    ? [h('span', { class: 'fr-vs-img' }), line(90, ' big'), line(70), line(80), line(55)]
+    : [0, 1, 2, 3].map(i => h('span', { class: 'fr-vs-row' }, line([72, 58, 66, 50][i], ' big'),
+        k === 'titles' ? h('span', { class: 'fr-vs-meta' }, '•••  ♡ ↑↓') : h('span', { class: 'fr-vs-len' }, '(5m)')));
+  return h('span', { class: 'fr-vs fr-vs-' + k, 'aria-hidden': 'true' }, ...rows);
+}
+function viewChooser() {
+  return h('section', { class: 'fr-card fr-chooser', 'aria-labelledby': 'fr-chooser-h' },
+    h('h2', { id: 'fr-chooser-h' }, 'How much should each post show?'),
+    h('div', { class: 'fr-chooser-opts' }, ...VIEWS.map(([k, label, desc]) => h('button', {
+      class: 'fr-chooser-opt' + (viewOf() === k ? ' on' : ''), 'aria-pressed': String(viewOf() === k),
+      onclick: () => { setView(k); route(); } }, viewSample(k), h('strong', {}, label), h('span', {}, desc)))),
+    h('p', { class: 'fr-sub' }, 'You can change this any time in Settings.'));
 }
 
 // Blogs: bucketed by how much you read them, alphabetical inside, plus search.
@@ -680,7 +728,8 @@ function viewChef() {
     pageHead('Muse’s Pick', 'I wonder what you’ll make of these ⋆｡°✩'),
     markAllBar(picks.map(x => x.p)),
     trained < 5 ? h('div', { class: 'fr-banner' }, 'The Muse doesn’t know you yet. Read a few posts, or vote with the ↑ / ↓ arrows next to titles, and suggestions will show up here.') : null,
-    picks.length ? h('div', { class: 'fr-grid' }, picks.map(({ p }) => h('div', { class: 'fr-card' }, postItem(p, { variant: 'lead', showBlog: true }))))
+    picks.length && isMinimal() ? h('div', { class: 'fr-card fr-list' }, picks.map(({ p }) => postItem(p, { showBlog: true })))
+      : picks.length ? h('div', { class: 'fr-grid' }, picks.map(({ p }) => h('div', { class: 'fr-card' }, postItem(p, { variant: 'lead', showBlog: true }))))
       : trained >= 5 ? h('p', { class: 'fr-empty' }, 'Nothing stands out right now. That’s fine.') : null,
   );
 }
@@ -981,13 +1030,14 @@ function viewSettings() {
   const every = h('input', { type: 'number', min: 5, max: 1440, value: p.refreshMinutes || 60 });
   every.addEventListener('change', () => patchUser(['prefs', 'refreshMinutes'], Math.max(5, +every.value || 60)));
   const nr = Object.keys(S.user.ratings).length, nread = Object.keys(S.user.reads).length;
-  const layout = h('div', { class: 'fr-seg', role: 'group', 'aria-label': 'Home layout' },
-    ...[['cards', 'Cards with summaries'], ['titles', 'Titles only']].map(([k, label]) => h('button', {
-      class: (p.layout || 'cards') === k ? 'on' : '', 'aria-pressed': String((p.layout || 'cards') === k),
-      onclick: () => { patchUser(['prefs', 'layout'], k); viewSettings(); } }, label)));
+  const layout = h('div', { class: 'fr-seg', role: 'group', 'aria-label': 'View' },
+    ...VIEWS.map(([k, label, desc]) => h('button', {
+      class: viewOf() === k ? 'on' : '', 'aria-pressed': String(viewOf() === k), title: desc,
+      onclick: () => { setView(k); viewSettings(); } }, label)));
   fill(main, 
     pageHead('Settings'),
-    h('div', { class: 'fr-field' }, h('strong', {}, 'Home layout '), layout),
+    h('div', { class: 'fr-field' }, h('strong', {}, 'View '), layout,
+      h('p', { class: 'fr-sub' }, VIEWS.find(([k]) => k === viewOf())[2])),
     h('div', { class: 'fr-field' }, h('strong', {}, 'Theme '),
       h('div', { class: 'fr-seg', role: 'group', 'aria-label': 'Theme' },
         ...[['dark', 'Dark'], ['light', 'Light'], ['system', 'Match my device']].map(([k, label]) => h('button', {

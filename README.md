@@ -97,7 +97,7 @@ Your blogs and reading history are never stored inside the program, so updating 
 
 | Page | What it shows |
 |---|---|
-| **Today** | One card per blog, newest first, each with its latest few posts. Prefer a plain list? Settings → Home layout → *Titles only*. |
+| **Today** | One card per blog, newest first, each with its latest few posts. How much each post shows is up to you: you pick a view the first time, and can change it under Settings → View (see below). |
 | **Blogs** | All your blogs, grouped by how much you actually read them. Type to search. |
 | **Muse's Pick** | At most seven recent posts you probably shouldn't miss, no more than two per blog. Deliberately short. |
 | **Everything** | Every recent post in one list, for when you do want the firehose. Your filters still apply. The search box at the top finds any stored post by title, summary, blog name or tag. |
@@ -108,6 +108,18 @@ Your blogs and reading history are never stored inside the program, so updating 
 **A blog's own page** (click its name) lists *all* its posts, including hidden ones with the reason
 they're hidden. That's also where you add filters ("hide posts with *Open Thread* in the title"),
 change the blog's level, or write your own note about it.
+
+**Three views.** The first time you open mighty_feed, Today asks *How much should each post show?*
+
+- **Cards:** each blog's newest post large, with its summary and picture.
+- **Titles:** one line per post, with its date, length and buttons.
+- **Minimal:** just *Title (5m)*. The date, read mark and buttons appear when you point at a post
+  (or reach it with the keyboard), every list is titles only, and the printer's marks are gone.
+  On a phone there's nothing to point with, so the buttons live inside the post instead.
+
+| | | |
+|---|---|---|
+| ![Choosing a view on first start](screenshots/8-pick-a-view.png) | ![Titles view](screenshots/9-view-titles.png) | ![Minimal view, pointing at one post](screenshots/10-view-minimal.png) |
 
 **On each post:**
 

@@ -744,3 +744,66 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 .fr-nav.more-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent); }
 .fr-nav.more-l.more-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
   mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
+
+/* ---------- Minimal view ----------
+   A post is "Title (5m)". Blog, date, read mark and buttons appear on hover or keyboard focus;
+   on touch screens they stay out of the list (open the post: they're all at its top and end).
+   Read posts still change colour, so nothing is lost but the clutter. No print marks. */
+.mf-minimal .fr-print, .mf-minimal .fr-printfoot { display: none !important; }
+/* The hover line lies over the right end of the row (on the row's own background), so at rest
+   titles keep the full width and rows never grow. */
+.fr-min { --min-bg: var(--surface); position: relative; display: block; padding: .18rem 0; contain-intrinsic-size: auto 1.8rem; }
+.fr-blog.min .fr-min { --min-bg: var(--paper); }
+.fr-list > .fr-min + .fr-min { border-top: 0; }
+.fr-min .fr-t { display: inline; font-size: 1.05rem; }
+.fr-len { font-family: var(--courier); font-size: .8rem; color: var(--faint); margin-left: .45rem; white-space: nowrap; }
+.fr-min .fr-meta.fr-hover { position: absolute; right: 0; top: 50%; transform: translateY(-50%); flex-wrap: nowrap; white-space: nowrap;
+  padding-left: 2.5rem; background: linear-gradient(to right, transparent, var(--min-bg) 2rem); opacity: 0; transition: opacity .12s; }
+.fr-min > .fr-meta:not(.fr-hover) { display: inline-flex; margin-left: .6rem; }
+.fr-min .fr-rate { padding-block: 0; }
+.fr-min:hover .fr-hover, .fr-min:focus-within .fr-hover { opacity: 1; }
+.fr-min .fr-rate, .fr-min .fr-rate.on { opacity: 1; }   /* the row's hover reveals them all at once */
+@media (hover: none) { .fr-min .fr-meta.fr-hover { display: none; } }
+.fr-list:has(> .fr-min) { padding: .7rem 1.25rem; }
+/* Today in Minimal: no boxes, no avatars; a blog is just its name over its titles. */
+.fr-blog.min, .fr-blog.min:hover { background: none; border: 0; box-shadow: none; padding: 0; margin-bottom: 1.5rem; }
+.fr-blog.min .fr-av, .fr-blog.min .fr-blog-sub { display: none; }
+.fr-blog.min .fr-blog-head { margin-bottom: .1rem; }
+.fr-blog.min .fr-blog-name { font-family: var(--courier); font-weight: 700; font-size: .9rem; color: var(--muted); }
+.fr-blog.min .fr-when, .fr-blog.min .fr-chip { opacity: 0; transition: opacity .12s; }
+.fr-blog.min .fr-blog-head:hover :is(.fr-when, .fr-chip), .fr-blog.min .fr-blog-head:focus-within :is(.fr-when, .fr-chip) { opacity: 1; }
+.mf-minimal .fr-grid > .fr-card.fr-list { padding: .7rem 1.25rem; }
+
+/* ---------- "How much should each post show?" (once, on Today) ---------- */
+.fr-chooser { padding: 1.1rem 1.25rem 1rem; margin-bottom: 1.4rem; }
+.fr-chooser h2 { font-family: var(--courier); font-size: 1.1rem; margin: 0 0 .8rem; }
+.fr-chooser-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .8rem; }
+.fr-chooser-opt { display: flex; flex-direction: column; gap: .3rem; text-align: left; padding: .8rem; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--ink); border-radius: var(--radius); font: inherit; cursor: pointer; }
+.fr-chooser-opt:hover, .fr-chooser-opt.on { border-color: var(--accent); }
+.fr-chooser-opt > span:last-child { color: var(--muted); font-size: .86rem; line-height: 1.35; }
+.fr-chooser .fr-sub { margin: .8rem 0 0; font-size: .85rem; }
+.fr-vs { display: flex; flex-direction: column; gap: 5px; height: 5.2rem; padding: .55rem; margin-bottom: .3rem; border-radius: 8px;
+  background: var(--paper); border: 1px solid var(--line-2); overflow: hidden; }
+.fr-vs-line { display: block; height: 4px; border-radius: 2px; background: var(--line); }
+.fr-vs-line.big { height: 6px; background: var(--muted); opacity: .7; }
+.fr-vs-img { display: block; height: 1.5rem; border-radius: 4px; background: var(--accent-soft); flex: none; }
+.fr-vs-row { display: flex; align-items: center; gap: 6px; flex: 1; }
+.fr-vs-row .fr-vs-line { flex: none; }
+.fr-vs-meta, .fr-vs-len { font-family: var(--courier); font-size: .62rem; line-height: 1; color: var(--faint); white-space: nowrap; }
+.fr-vs-meta { margin-left: auto; letter-spacing: .05em; }
+
+/* Safety net (phones): the date line and its buttons never run past the post's edge.
+   Posts paint inside their own box (content-visibility), so anything wider was cut off;
+   now the buttons wrap onto another line instead. */
+.fr-item-text > .fr-meta { max-width: 100%; }
+.fr-item-text > .fr-meta > .fr-rates { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
+.fr-rates > .fr-rate { flex: none; }
+@media (max-width: 640px) {
+  /* the three choices as compact rows: small drawing on the left, words on the right */
+  .fr-chooser-opts { grid-template-columns: 1fr; gap: .5rem; }
+  .fr-chooser-opt { display: grid; grid-template-columns: 5.5rem 1fr; column-gap: .8rem; row-gap: .1rem; padding: .6rem; }
+  .fr-chooser-opt > .fr-vs { grid-row: span 2; height: 3.6rem; margin: 0; padding: .4rem; gap: 3px; }
+  .fr-chooser-opt .fr-vs-meta, .fr-chooser-opt .fr-vs-len { font-size: .5rem; }
+  .fr-chooser-opt .fr-vs-img { height: .9rem; }
+}

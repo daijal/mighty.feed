@@ -16,9 +16,18 @@ const OUT = path.join(__dirname, '..', 'screenshots');
     if (opts.before) { await opts.before(page); await page.waitForTimeout(600); }
     await page.screenshot({ path: path.join(OUT, name), clip: opts.clip });
   };
+  // Pick a view the way a new user does: the "How much should each post show?" card on Today.
+  const pick = async (page, view) => {
+    await page.goto('about:blank'); await page.goto(DEMO + '#/settings'); await page.waitForTimeout(600);
+    await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Dark', exact: true }).click();
+    await page.getByRole('group', { name: 'View' }).getByRole('button', { name: view, exact: true }).click();
+    await page.waitForTimeout(300);
+  };
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
-  await page.goto(DEMO + '#/home'); await page.waitForTimeout(1200);
+  // first start: the view chooser, before anything is picked
+  await shot(page, '8-pick-a-view.png', '#/home', { clip: { x: 0, y: 0, width: 1280, height: 600 } });
+  await page.locator('.fr-chooser-opt', { hasText: 'Cards' }).click(); await page.waitForTimeout(600);
   // favourite two posts (heart) and mark one read, so Saved and the read tick have something to show
   const stars = page.locator('button.star'); for (const i of [0, 3]) await stars.nth(i).click();
   // mark a post in the second card read: the first card is dynomight's pinned post, which stays on top only while unread
@@ -35,9 +44,16 @@ const OUT = path.join(__dirname, '..', 'screenshots');
     await p.goto('about:blank'); await p.goto(DEMO + '#/home'); await p.waitForTimeout(1000);
     await p.evaluate(() => document.getElementById('mf-demo')?.remove());
   } });
+  await pick(page, 'Titles');
+  await shot(page, '9-view-titles.png', '#/home');
+  await pick(page, 'Minimal');
+  // Minimal hides everything but "Title (5m)": point at one post to show what appears on hover
+  await shot(page, '10-view-minimal.png', '#/home', { before: p => p.locator('.fr-min').nth(2).hover() });
   await ctx.close();
   const phone = await browser.newContext({ ...pw.devices['Pixel 7'] });
   const pp = await phone.newPage();
+  await shot(pp, '11-phone-pick-a-view.png', '#/home');
+  await pp.locator('.fr-chooser-opt', { hasText: 'Cards' }).click(); await pp.waitForTimeout(800);
   await shot(pp, '7-phone.png', '#/home');
   await browser.close();
   console.log('screenshots written to', OUT);

@@ -19,6 +19,16 @@ beside it) and the same registration target, alone and centred, at the foot of t
 printer's crop marks in the four corners of the page (`android-app/src/device.css`).
 Tabs, cards, outlines, post actions and header height are unchanged.
 
+## Three views, and Minimal (Dec 17)
+
+A reader asked for much less on each post: only "post title (5m)", everything else on hover. The old
+*Home layout* setting became **View** with three choices, Cards, Titles and Minimal, offered once on Today
+the first time (and to existing users once, after updating) and always under Settings.
+Minimal: every list is titles only; date, read mark and buttons show on hover or keyboard focus, as a line
+laid over the right end of the row so rows never grow or jump; blog avatars, card boxes and the printer's
+marks are gone. Read posts still change colour. Touch screens have no hover, so there the buttons stay out
+of lists and are used inside the post (top and end). View names are provisional (one constant, `VIEWS`, in app.js).
+
 ## The six laws → what the app does
 
 | Law (from the post) | Implementation | Trade-off I accepted |
