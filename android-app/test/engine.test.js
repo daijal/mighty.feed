@@ -4,6 +4,7 @@
 // documents; nothing here inserts them into the live page.
 import * as E from '../src/engine.js';
 import { test, eq, ok, run } from './harness.js';
+import { scanBackup, STOP } from '../src/backupstream.js';
 
 // ---------------------------------------------------------------- parsing (ported)
 test('RSS with HTML entities and content:encoded', () => {
@@ -252,3 +253,38 @@ test('private network addresses are recognised', () => {
 });
 
 run();
+
+// ---------- reading backups in pieces ----------
+async function scanAll(text, chunkBytes) {
+  const fields = {}, content = {};
+  await scanBackup(new Blob([text]), { chunkBytes, onField(k, v) { fields[k] = v; }, onContent(k, v) { content[k] = v; } });
+  return { fields, content };
+}
+test('backup reader: same result as JSON.parse, whatever the chunk size', async () => {
+  const backup = {
+    format: 'mightyfeed-backup', version: 1, exported: '2026-12-16T22:00:00Z', app: 'x',
+    state: { feeds: { aaaaaaaaaaaa: { url: 'https://a.example/feed', title: 'Café "quotes" \\ back\\slash' } },
+             posts: { '0123456789abcdef': { title: 'Emoji 🌱🎉 and ü', tags: ['a', 'b'], n: -1.5e3, x: null, y: true } }, user: { prefs: {} } },
+    content: { '0123456789abcdef': '<p>' + 'line\n\t"q" \\ 🌱 é '.repeat(500) + '</p>', '1123456789abcdef': '', '2123456789abcdef': '}{][,:"' },
+  };
+  for (const text of [JSON.stringify(backup), JSON.stringify(backup, null, 1), JSON.stringify(backup).replaceAll(',', ', ').replaceAll(':', ': ')]) {
+    for (const chunk of [1, 2, 3, 7, 64, 4096, 1 << 20]) {
+      const { fields, content } = await scanAll(text, chunk);
+      const { content: want, ...rest } = JSON.parse(text);
+      eq(JSON.stringify(fields), JSON.stringify(rest), 'fields, chunk ' + chunk);
+      eq(JSON.stringify(content), JSON.stringify(want), 'content, chunk ' + chunk);
+    }
+  }
+});
+test('backup reader: stops early when asked, and refuses broken files', async () => {
+  let seen = [];
+  await scanBackup(new Blob(['{"format":"mightyfeed-backup","state":{"feeds":{}},"content":{"a":"b"}}']), {
+    onField(k) { seen.push(k); if (k === 'state') throw STOP; }, onContent() { seen.push('content!'); } });
+  eq(seen, ['format', 'state']);
+  for (const bad of ['', '[1,2]', '{"format":"x"', '{"content":{"a":"unterminated', '{"a":1 "b":2}', '{"content":{"a":"b",}}']) {
+    let threw = false;
+    try { await scanAll(bad, 3); } catch { threw = true; }
+    ok(threw, 'refused: ' + JSON.stringify(bad));
+  }
+  eq((await scanAll('{}', 1)).fields, {});
+});

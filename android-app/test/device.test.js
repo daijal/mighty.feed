@@ -359,3 +359,33 @@ test('backups are written in pieces and match the one-piece backup', async () =>
   ok(Object.keys(streamed.content).every(k => streamed.content[k] === whole.content[k]), 'same texts');
   eq([streamed.format, streamed.version], ['mightyfeed-backup', 1]);
 });
+
+test('big backups restore in pieces: same data, extra posts removed, bad files change nothing', async () => {
+  const text = fakeNative.picked.text;            // the big backup from the test above
+  const before = JSON.parse(JSON.stringify(await api('GET', '/api/backup')));
+  const head = await B.peekBackup(new Blob([text]));
+  eq([head.format, head.blogs > 0, typeof head.exported], ['mightyfeed-backup', true, 'string']);
+
+  // Change things after the backup: one extra post that the restore must remove.
+  const fid = Object.keys(before.state.feeds)[0];
+  await api('POST', '/api/merge', { backup: { format: 'mightyfeed-backup', version: 1, kind: 'sync',
+    state: { feeds: {}, posts: { ffff000000000001: { feed: fid, title: 'After', link: 'https://a.example/after', date: 5 } }, user: { saved: { ffff000000000001: { at: 2 } }, later: {} } },
+    content: { ffff000000000001: '<p>after</p>' } } });
+
+  const r = await B.restoreFile(new Blob([text]));
+  eq(r.blogs, Object.keys(before.state.feeds).length);
+  const after = JSON.parse(JSON.stringify(await api('GET', '/api/backup')));
+  eq(JSON.stringify(after.state), JSON.stringify(before.state), 'same state as the backup');
+  eq(Object.keys(after.content).sort(), Object.keys(before.content).sort(), 'same posts, extra one gone');
+  ok(Object.keys(after.content).every(k => after.content[k] === before.content[k]), 'same texts');
+
+  // Broken, cut-off and sync files are refused and leave everything as it was.
+  for (const bad of [text.slice(0, text.length / 2), '{"format":"mightyfeed-backup","version":1}', 'not json',
+                     JSON.stringify({ ...JSON.parse(text), kind: 'sync' })]) {
+    let threw = false;
+    try { await B.restoreFile(new Blob([bad])); } catch { threw = true; }
+    ok(threw, 'refused');
+    const still = JSON.parse(JSON.stringify(await api('GET', '/api/backup')));
+    eq(JSON.stringify(still.state), JSON.stringify(before.state), 'unchanged after a refused file');
+  }
+});

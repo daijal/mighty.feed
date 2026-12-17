@@ -1087,15 +1087,21 @@ function backupBox() {
   };
   const file = h('input', { type: 'file', accept: backend.device ? null : '.json,application/json', 'aria-label': 'Backup file', onchange: async () => {
     const f = file.files[0]; if (!f) return;
-    let data;
-    try { data = JSON.parse(await f.text()); } catch { toast('That file isn’t a mighty_feed backup.'); file.value = ''; return; }
-    if (data?.format !== 'mightyfeed-backup') { toast('That file isn’t a mighty_feed backup.'); file.value = ''; return; }
-    const n = Object.keys(data.state?.feeds || {}).length;
-    if (!confirm(`Replace everything here with this backup from ${String(data.exported || '').slice(0, 10) || 'an unknown date'} (${n} blog${n === 1 ? '' : 's'})? What is here now will be lost.`)) { file.value = ''; return; }
+    // The phone reads big backups in pieces (device.js restoreFile); the computer
+    // version gets the whole file in one request.
+    let data = null, head;
+    try {
+      if (backend.restoreFile) head = await backend.peekBackup(f);
+      else { data = JSON.parse(await f.text()); head = { format: data?.format, exported: data?.exported, blogs: Object.keys(data?.state?.feeds || {}).length }; }
+    } catch { head = null; }
+    if (head?.format !== 'mightyfeed-backup') { toast('That file isn’t a mighty_feed backup.'); file.value = ''; return; }
+    const n = head.blogs || 0;
+    if (!confirm(`Replace everything here with this backup from ${String(head.exported || '').slice(0, 10) || 'an unknown date'} (${n} blog${n === 1 ? '' : 's'})? What is here now will be lost.`)) { file.value = ''; return; }
     status.textContent = 'Restoring…';
     try {
       pendingOps = []; clearTimeout(opTimer);   // unsaved clicks would land on top of the backup
-      await api('POST', '/api/restore', { backup: data });
+      if (backend.restoreFile) await backend.restoreFile(f);
+      else await api('POST', '/api/restore', { backup: data });
       contentCache.clear();
       await load();
       toast('Restored.');

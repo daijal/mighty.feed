@@ -4,6 +4,7 @@
 // Capacitor's native HTTP (no browser CORS limits), and everything is stored in
 // IndexedDB inside the app. Loaded before app.js, which picks up window.MF_BACKEND.
 import * as E from './engine.js';
+import { scanBackup, STOP } from './backupstream.js';
 import { VERSION } from './build-info.js';
 
 const KEEP_PER_FEED = 300;
@@ -511,6 +512,69 @@ async function restore(data) {
   return Object.keys(feeds).length;
 }
 
+// Restore from a file without holding it all in memory: the file is read in
+// pieces (backupstream.js), each stored post is sanitised and written as soon as
+// it has been read, and only the much smaller blog/post list is kept whole.
+// Until the very end, nothing that is already on the phone is lost: articles are
+// written next to the existing ones, and old ones are removed only after the
+// new list has been saved. If the app is closed halfway, the old state is intact.
+async function peekBackup(blob) {
+  const head = {};
+  await scanBackup(blob, { onField(k, v) {
+    if (k === 'state') {
+      head.blogs = Object.keys(v?.feeds || {}).length;
+      throw STOP;
+    }
+    if (['format', 'version', 'kind', 'exported', 'app'].includes(k)) head[k] = v;
+  } });
+  if (head.format !== 'mightyfeed-backup') throw new Error('that file isn’t a mighty_feed backup');
+  return head;
+}
+async function restoreFile(blob) {
+  const fields = {};
+  let checkedState = null, written = 0;
+  const early = [];                 // content listed before the state (not written by any mighty_feed, but allowed)
+  let batch = [];
+  const writeBatch = async () => {
+    if (!batch.length) return;
+    const b = batch; batch = [];
+    await tx('content', 'readwrite', s => { for (const [pid, html] of b) s.put(html, pid); });
+  };
+  const keep = async (pid, html) => {
+    if (typeof html !== 'string' || !Object.hasOwn(checkedState.posts, pid)) return;
+    batch.push([pid, E.sanitize(html, checkedState.posts[pid].link || '').html]);
+    written++;
+    if (batch.length >= 25) await writeBatch();
+  };
+  const ensureState = () => {
+    if (checkedState) return;
+    if (fields.kind === 'sync') throw new Error('that’s a sync file: use “Add from another device” instead');
+    checkedState = checked({ ...fields, content: {} });
+  };
+  await scanBackup(blob, {
+    onField(k, v) { if (k !== 'content') fields[k] = v; if (k === 'state') ensureState(); },
+    async onContent(pid, html) {
+      if (!checkedState) { early.push([pid, html]); return; }
+      await keep(pid, html);
+    },
+  });
+  ensureState();
+  if (fields.kind === 'sync') throw new Error('that’s a sync file: use “Add from another device” instead');
+  for (const [pid, html] of early) await keep(pid, html);
+  await writeBatch();
+  const { feeds, posts, user } = checkedState;
+  D.feeds = feeds; D.posts = posts; D.user = user;
+  save('feeds', 'posts', 'user');
+  await flush();
+  // Only now drop articles that belong to posts no longer in the list.
+  const stale = (await tx('content', 'readonly', s => req(s.getAllKeys()))).filter(k => !Object.hasOwn(posts, k));
+  for (let i = 0; i < stale.length; i += 200) {
+    const part = stale.slice(i, i + 200);
+    await tx('content', 'readwrite', s => { for (const k of part) s.delete(k); });
+  }
+  return { blogs: Object.keys(feeds).length, posts: written };
+}
+
 // ---------------------------------------------------------------- the /api/* answers
 function applyOps(ops) {
   for (const { path, value } of ops || []) {
@@ -800,6 +864,8 @@ window.MF_BACKEND = {
   beacon(path, body) { handle('POST', path, body).then(flush).catch(() => {}); return true; },
   settingsExtras,
   saveBackup,
+  peekBackup,
+  restoreFile,
 };
 
 ready = (async () => {
