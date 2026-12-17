@@ -94,7 +94,7 @@ const ACCENTS = { purple: '#c58af9', green: '#a5e181', blue: '#668ae0', pink: '#
 const LIGHT_ACCENTS = { purple: '#805db4', green: '#507938', blue: '#4f6cb3', pink: '#a8457f', yellow: '#876a2d', grey: '#726c7c' };
 // Light mode's filled shapes (selected tab, main buttons) are soft pale tones with black text on them;
 // the darker, muted LIGHT_ACCENTS are for accent text and the read circle, so those stay readable (4.6:1).
-const LIGHT_DOTS = { purple: '#9139df', green: '#7ec554', blue: '#4f73c9', pink: '#df39a2', yellow: '#d49f2b', grey: '#8a8494' };   // the logo's dot in light mode: a little more saturated
+const LIGHT_DOTS = { grey: '#8a8494' };   // the logo in light mode with the grey accent
 const LIGHT_FILLS = { purple: '#c8b0de', green: '#c3d6b7', blue: '#b6c0d8', pink: '#deb0cd', yellow: '#dccfb2', grey: '#c6c2cc' };
 // Theme: dark (default), light, or whatever the system uses.
 const systemLight = matchMedia('(prefers-color-scheme: light)');
@@ -157,10 +157,10 @@ function applyAccent() {
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', light ? '#f6f4ef' : '#07060a');
   const name = ACCENTS[S?.user?.prefs?.accent] ? S.user.prefs.accent : 'purple', st = root.style;
   const c = (light ? LIGHT_ACCENTS : ACCENTS)[name];
-  // The logo: in dark mode the » carries the accent colour and the dot stays white; in light mode
-  // the » is a quiet grey and the dot carries a slightly more saturated accent.
-  st.setProperty('--logo-dot', light ? LIGHT_DOTS[name] : 'currentColor');
-  st.setProperty('--logo-chev', light ? '#9a94a3' : c);
+  // The logo's dot and » stay brand purple whatever the accent, except grey (for people who want no colour).
+  const logo = name === 'grey' ? (light ? LIGHT_DOTS.grey : ACCENTS.grey) : '#c58afa';
+  st.setProperty('--logo-dot', logo);
+  st.setProperty('--logo-chev', logo);
   st.setProperty('--accent-ink', light ? '#1b1820' : '#0d0714');
   st.setProperty('--accent-fill', light ? LIGHT_FILLS[name] : c);
   st.setProperty('--accent', c);
