@@ -296,7 +296,8 @@ function retryImport() {
 // Errors that say "couldn't reach the internet / that site", not "no feed there".
 // Android's own wording for a blocked or missing network is "Unable to resolve host".
 const NETWORK_ERROR = /unable to resolve host|no address associated|failed to connect|timed? ?out|timeout|network|connection (reset|refused|abort|closed)|unreachable|socket|ssl|handshake|ECONN|ENOTFOUND|EAI_AGAIN/i;
-const isNetworkError = msg => NETWORK_ERROR.test(String(msg || ''));
+// (A refused private address mentions a "network" too, but it's a decision, not an outage.)
+const isNetworkError = msg => !/^refused:/.test(String(msg || '')) && NETWORK_ERROR.test(String(msg || ''));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // Android cuts an app's network when it goes to the background or the screen turns
 // off. Wait for the app to be in front again rather than failing every blog.
@@ -475,12 +476,15 @@ function checked(data) {
   const st = data.state, obj = v => v && typeof v === 'object' && !Array.isArray(v);
   if (!obj(st) || !['feeds', 'posts', 'user'].every(k => obj(st[k]))) throw new Error('the backup is incomplete');
   const feeds = {}, posts = {};
+  // Lists of words (tags, categories) must be lists of text: the app lowercases them.
+  const strings = v => (Array.isArray(v) ? v : []).filter(t => typeof t === 'string').slice(0, 50);
   for (const [fid, f] of Object.entries(st.feeds)) {
     if (!/^[0-9a-f]{12}$/.test(fid) || !obj(f) || !isHttp(f.url)) continue;
     f.id = fid;
     f.level = LEVELS.includes(f.level) ? f.level : 'normal';
     f.title = String(f.title || f.url);
     for (const k of ['site', 'icon']) if (f[k] && !isHttp(f[k])) f[k] = '';
+    if (f.categories != null) f.categories = strings(f.categories);
     feeds[fid] = f;
   }
   for (const [pid, p] of Object.entries(st.posts)) {
@@ -490,10 +494,15 @@ function checked(data) {
     if (p.link && !isHttp(p.link)) p.link = '';
     if (p.image && !isHttp(p.image)) p.image = null;
     if (typeof p.date !== 'number') p.date = now();
+    if (p.tags != null) p.tags = strings(p.tags);
     posts[pid] = p;
   }
   const user = Object.fromEntries(Object.entries(st.user).filter(([k]) => USER_KEYS.has(k)));
-  for (const [k, v] of Object.entries(DEFAULT_USER)) if (!obj(user[k]) && !(Array.isArray(v) && Array.isArray(user[k]))) user[k] = clone(v);
+  // Each part must have the same shape as the default (a list stays a list):
+  // a malformed part would otherwise stop the app from opening.
+  for (const [k, v] of Object.entries(DEFAULT_USER)) if (Array.isArray(v) ? !Array.isArray(user[k]) : !obj(user[k])) user[k] = clone(v);
+  user.rules = user.rules.filter(r => obj(r) && typeof r.kind === 'string' && typeof r.feed === 'string'
+    && ['string', 'number'].includes(typeof r.value));
   for (const [k, v] of Object.entries(DEFAULT_USER.prefs)) if (!(k in user.prefs)) user.prefs[k] = v;
   const content = obj(data.content) ? data.content : {};
   return { feeds, posts, user, content };

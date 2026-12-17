@@ -262,6 +262,13 @@ class PrivateNetwork(unittest.TestCase):
                 reader.fetch(url)
 
 
+class OutageOrRefusal(unittest.TestCase):
+    def test_refused_private_address_is_not_an_outage(self):
+        self.assertFalse(reader.is_network_error(urllib.error.URLError(reader.PRIVATE_REFUSED)))
+        self.assertTrue(reader.is_network_error(urllib.error.URLError(socket.gaierror(-2, "Name or service not known"))))
+        self.assertTrue(reader.is_network_error(TimeoutError()))
+
+
 class BackupRestore(unittest.TestCase):
     def test_round_trip_and_hostile_backup(self):
         with tempfile.TemporaryDirectory() as d1, tempfile.TemporaryDirectory() as d2:
@@ -297,6 +304,17 @@ class BackupRestore(unittest.TestCase):
             self.assertNotIn("onerror", html)
             self.assertNotIn("script", html)
             self.assertEqual(sorted(os.listdir(os.path.join(d2, "content"))), ["0123456789abcdef.html"])
+            # Malformed filters or settings would stop the page from opening.
+            b.restore({"format": "mightyfeed-backup", "version": 1, "state": {"feeds": {}, "posts": {}, "user": {
+                "rules": [None, 3, "x", {"kind": "title"}, {"kind": "title", "feed": "*", "value": {}},
+                          {"id": "ok", "kind": "title", "feed": "*", "value": "Open thread"}],
+                "prefs": [], "saved": "x"}}})
+            self.assertEqual([r["id"] for r in b.d["user"]["rules"]], ["ok"])
+            self.assertEqual((b.d["user"]["prefs"]["perBlog"], b.d["user"]["saved"]), (3, {}))
+            b.restore({"format": "mightyfeed-backup", "version": 1, "state": {
+                "feeds": {"abcdef012345": {"url": "https://x/", "categories": [1, "Art", None]}},
+                "posts": {"0123456789abcdef": {"feed": "abcdef012345", "date": 1, "tags": 7}}, "user": {}}})
+            self.assertEqual((b.d["feeds"]["abcdef012345"]["categories"], b.d["posts"]["0123456789abcdef"]["tags"]), (["Art"], []))
             with self.assertRaises(ValueError):
                 b.restore({"format": "something else"})
 
