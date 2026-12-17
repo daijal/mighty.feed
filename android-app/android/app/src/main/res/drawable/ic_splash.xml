@@ -1,18 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- mighty_feed icon (branding/app-icon-*.svg). Greater-than and underscore are Cascadia Mono Bold outlines. -->
+<!-- mighty_feed icon (branding/app-icon.svg). Launch screen: the icon on its lilac circle, inside the 2/3 circle Android shows. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
-    android:viewportWidth="1024" android:viewportHeight="1024">
-    <!-- 90% size, centred, so the round and squircle masks never clip it -->
-    <group android:pivotX="512" android:pivotY="512" android:scaleX="0.9" android:scaleY="0.9">
-        <group android:translateX="165.66" android:translateY="656.46" android:scaleX="0.18" android:scaleY="-0.18">
-            <path android:fillColor="#F2EFF6" android:pathData="M113,197V467L863,700V718L113,951V1221L1137,843V575Z"/>
-        </group>
-        <group android:translateX="640" android:translateY="576" android:scaleX="0.18" android:scaleY="-0.18">
-            <path android:fillColor="#F2EFF6" android:pathData="M100,-250V0H1100V-250Z"/>
-        </group>
-        <path android:strokeColor="#F2EFF6" android:strokeWidth="40" android:strokeLineCap="butt"
-            android:pathData="M405,423A198,198 0,0 1,603 621M405,507A114,114 0,0 1,519 621"/>
-        <path android:fillColor="#C49AF0" android:pathData="M405,592a29,29 0,1 0,58 0a29,29 0,1 0,-58 0Z"/>
+    android:viewportWidth="312" android:viewportHeight="312">
+    <path android:fillColor="#D1ABFF" android:pathData="M52,156a104,104 0,1 0,208 0a104,104 0,1 0,-208 0Z"/>
+    <group android:pivotX="156" android:pivotY="156" android:scaleX="0.72" android:scaleY="0.72">
+        <path android:fillColor="#FFFFFF" android:pathData="M47.5,163a20,20 0,1 0,40 0a20,20 0,1 0,-40 0Z"/>
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="32" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M101.5,104L168.5,161L101.5,218M187.5,104L254.5,161L187.5,218"/>
+        <path android:fillColor="#5D00B5" android:pathData="M45,154a20,20 0,1 0,40 0a20,20 0,1 0,-40 0Z"/>
+        <path android:strokeColor="#09080D" android:strokeWidth="32" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M99,95L166,152L99,209M185,95L252,152L185,209"/>
     </group>
 </vector>
