@@ -554,16 +554,22 @@ function viewHome() {
   setNav('home');
   const n = S.user.prefs.perBlog || 3, now = Date.now();
   const cards = (S.user.prefs.layout || 'cards') === 'cards';
-  const rows = [];
-  for (const [fid, posts] of byFeed) {
-    const lvl = levelOf(fid);
-    if (lvl === 'bookmark') continue;
-    const vis = posts.filter(visible).slice(0, n);
-    if (!vis.length) continue;
-    const pinnedTop = lvl === 'pin' && vis.some(p => unfinished(p) && now - p.date * 1000 < 60 * DAY);
-    rows.push({ fid, vis, key: vis[0].date, pinnedTop });
+  let rows = keepSteady && steady?.view === 'home'
+    ? steady.rows.filter(r => S.feeds[r.fid]).map(r => ({ ...r, vis: r.ids.map(id => S.posts[id]).filter(Boolean) })).filter(r => r.vis.length)
+    : null;
+  if (!rows) {
+    rows = [];
+    for (const [fid, posts] of byFeed) {
+      const lvl = levelOf(fid);
+      if (lvl === 'bookmark') continue;
+      const vis = posts.filter(visible).slice(0, n);
+      if (!vis.length) continue;
+      const pinnedTop = lvl === 'pin' && vis.some(p => unfinished(p) && now - p.date * 1000 < 60 * DAY);
+      rows.push({ fid, vis, key: vis[0].date, pinnedTop });
+    }
+    rows.sort((a, b) => (b.pinnedTop - a.pinnedTop) || (b.key - a.key));
   }
-  rows.sort((a, b) => (b.pinnedTop - a.pinnedTop) || (b.key - a.key));
+  steady = { view: 'home', rows: rows.map(({ fid, vis, key, pinnedTop }) => ({ fid, key, pinnedTop, ids: vis.map(p => p.id) })) };
   const checked = Math.max(0, ...Object.values(S.feeds).map(f => f.lastFetch || 0));
   const isOld = (p) => levelOf(p.feed) !== 'pin' && now - p.date * 1000 > 14 * DAY;
   fill(main, 
@@ -649,8 +655,13 @@ function viewChef() {
     && now - p.date * 1000 < 21 * DAY && visible(p))
     .map(p => ({ p, s: score(p) })).filter(x => x.s && x.s.p >= 0.55)
     .sort((a, b) => b.s.p - a.s.p);
-  const perFeed = {}, picks = [];
-  for (const x of cands) { if ((perFeed[x.p.feed] = (perFeed[x.p.feed] || 0) + 1) <= 2) picks.push(x); if (picks.length >= 7) break; }
+  let picks = keepSteady && steady?.view === 'chef' ? steady.ids.map(id => S.posts[id]).filter(Boolean).map(p => ({ p })) : null;
+  if (!picks) {
+    const perFeed = {};
+    picks = [];
+    for (const x of cands) { if ((perFeed[x.p.feed] = (perFeed[x.p.feed] || 0) + 1) <= 2) picks.push(x); if (picks.length >= 7) break; }
+  }
+  steady = { view: 'chef', ids: picks.map(x => x.p.id) };
   fill(main, 
     pageHead('Muse’s Pick', 'I wonder what you’ll make of these ⋆｡°✩'),
     markAllBar(picks.map(x => x.p)),
@@ -1375,6 +1386,10 @@ let lastRoute = '', lastFull = '';
 // The list a post was opened from, and how far down it was scrolled, so that
 // going back from the post returns to the same spot.
 let listMemo = null;
+// Today and Muse's Pick keep showing the same posts while you read one and come
+// back, or while new posts arrive in the background: things never move or
+// vanish under you. They update when you open them again from the menu.
+let steady = null, keepSteady = false;
 function route() {
   if (reading) { saveProgress(true); reading = null; }
   pop.hidden = true;
@@ -1393,6 +1408,7 @@ function route() {
   if (path.startsWith('/post/') && !fromPost && lastFull) listMemo = { full: lastFull, y: scrollY, id: arg, top: arg ? postLink(arg)?.getBoundingClientRect().top : null };
   const memo = fromPost && listMemo?.full === full && !window.MF_TOP ? listMemo : null;
   const restoreY = memo ? memo.y : null;
+  keepSteady = !window.MF_TOP && (fromPost || path === lastRoute);
   window.MF_TOP = false;
   if (path !== lastRoute && !path.startsWith('/post/')) scrollTo(0, 0);
   lastRoute = path; lastFull = full;

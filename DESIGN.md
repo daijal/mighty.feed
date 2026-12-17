@@ -166,3 +166,8 @@ you mostly save things to read *later*, it slightly over-weights them.
 - A failed backup is shown in Settings and retried a day later. Restoring uses the normal "Restore from a backup".
 - v1.0.3 crashed the app right after choosing a folder: the whole backup (tens of MB with 100+ blogs) was built as one string and passed to Android in one go, and Android killed the page for using too much memory. Since 1.0.4 backups (automatic and by hand) are written in pieces of at most 256K characters, and the attempt is saved before it starts, so a backup can never crash the app on every start.
 - Not chosen: Android's Google Drive backup (sends reading data to Google; opt-in switch possible later), and reminder nags.
+
+## Today stays put while you read (Dec 17)
+
+- The problem: Today shows the newest few posts per blog, and Muse's Pick leaves out posts you've read. If new posts arrived while you were reading (the app checks in the background), going back showed a different Today, and the post you were reading could be gone.
+- The fix: Today and Muse's Pick keep showing the same posts, in the same order, when you come back from a post or when new posts arrive in the background. They update when you open them again from the menu, or when the Android back button takes you to the top of Today.
