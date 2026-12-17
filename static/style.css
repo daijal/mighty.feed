@@ -76,6 +76,9 @@ a.fr-blog-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------- posts ---------- */
 .fr-item { display: flex; gap: 1.1rem; align-items: flex-start; }
+/* Long lists: the browser skips laying out posts far off screen until they
+   come near (about 2x faster to open Today/Everything with hundreds of posts). */
+.fr-item { content-visibility: auto; contain-intrinsic-size: auto 9rem; }
 .fr-item-text { flex: 1; min-width: 0; }
 .fr-t { font-family: var(--display); font-weight: 600; text-decoration: none; color: var(--ink); letter-spacing: -.005em;
   display: block; line-height: 1.25; }
@@ -663,7 +666,3 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 @media (pointer: coarse) { .fr-readstate > .fr-rate.read { width: auto; min-width: 36px; justify-content: flex-start; padding: 0; } }
 .fr-searchbar { margin: 0 0 1rem; }
 .fr-toast-count { margin-left: .55rem; font-family: var(--mono); color: var(--muted); min-width: 1.2em; text-align: right; font-variant-numeric: tabular-nums; }
-
-/* Long lists: the browser skips laying out posts far off screen until they
-   come near (about 2x faster to open Today/Everything with hundreds of posts). */
-.fr-item { content-visibility: auto; contain-intrinsic-size: auto 9rem; }
