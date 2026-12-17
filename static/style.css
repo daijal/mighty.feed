@@ -865,11 +865,10 @@ button.fr-len:hover, .fr-item.open button.fr-len { color: var(--accent); backgro
 .mf-mono :is(.fr-rate.star, .fr-rate.later, .fr-rate.read, .fr-rate.up, .fr-rate.down):hover { color: var(--ink); }
 .mf-mono .fr-blog.min .fr-blog-name { color: var(--muted); }
 .mf-mono .fr-t:hover { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
-/* Phones: date, length, read circle and the four buttons fit one line (buttons keep a 38 x 44px tap area). */
+/* Phones: date, length, read circle and the four buttons fit one line, with full 44px tap areas. */
 @media (max-width: 640px) {
   .fr-meta { column-gap: .35rem; }
   .fr-meta > span:not(.fr-rates):not(.fr-why) + span:not(.fr-rates):not(.fr-why)::before { margin-right: .35rem; }
-  .fr-meta .fr-rates .fr-rate { width: 38px; }
   .fr-meta .fr-rates .fr-vsep { margin: 0; }
 }
 @media (max-width: 640px) and (pointer: coarse) { .fr-readstate > .fr-rate.read { min-width: 32px; } }
@@ -878,3 +877,17 @@ button.fr-len:hover, .fr-item.open button.fr-len { color: var(--accent); backgro
   .fr-item.meta-below > .fr-item-text { flex: 1 1 0; }
   .fr-item.meta-below > .fr-meta-below { flex: 0 0 100%; order: 3; }
 }
+
+/* Settings sections that open on click */
+.fr-fold { border-top: 1px solid var(--line-2); }
+.fr-fold:last-of-type { border-bottom: 1px solid var(--line-2); }
+.fr-fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .6rem; padding: .8rem 0; }
+.fr-fold > summary::-webkit-details-marker { display: none; }
+.fr-fold > summary::before { content: "›"; font-family: var(--courier); color: var(--accent); width: .8em; transition: transform .15s; }
+.fr-fold[open] > summary::before { transform: rotate(90deg); }
+.fr-fold > summary h2 { margin: 0; font-size: .9rem; color: var(--ink-2); }
+.fr-fold > summary:hover h2 { color: var(--ink); }
+.fr-fold-body { padding: 0 0 1rem 1.4rem; }
+/* Buttons on the date line sit on its centre line with the date and read circle
+   (the lift below a lead picture doesn't apply there). */
+.fr-meta > .fr-rates { margin-top: 0 !important; align-self: center; }

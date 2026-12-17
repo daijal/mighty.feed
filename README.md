@@ -54,7 +54,7 @@ The app asks only for internet access. It doesn't need Google Play.
    signed with a paid certificate: click **More info**, then **Run anyway**. Your browser may also
    warn about an uncommon download; choose **Keep**.
 3. mighty_feed opens in your browser. It keeps running quietly in the background (no window),
-   also when you close the tab, and keeps fetching new posts. To stop it: **Settings → Quit mighty_feed**.
+   also when you close the tab, and keeps fetching new posts. To stop it: **Settings → App info and updates → Quit mighty_feed**.
    Double-clicking it again just opens the page.
 
 **If Windows blocks it and there's no "Run anyway"** (also not after *Properties → Unblock* or

@@ -781,8 +781,7 @@ function settingsExtras(h) {
   const box = h('input', { type: 'checkbox' });
   box.checked = p.updateCheck !== false;
   box.addEventListener('change', () => { D.user.prefs.updateCheck = box.checked; save('user'); showUpdate(); });
-  return [
-    h('h2', {}, 'App'),
+  return [   // shown under Settings → "App info and updates" (app.js gives the heading)
     h('p', { class: 'fr-sub' }, `mighty_feed for Android, version ${VERSION}. Official copies come only from `,
       h('a', { href: `https://github.com/${REPO}/releases`, target: '_blank', rel: 'noopener noreferrer' }, `github.com/${REPO}`), '.'),
     h('label', { class: 'fr-field' }, box, ' Tell me when a new version is available ',

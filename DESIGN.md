@@ -39,6 +39,13 @@ from one of the three presets and switches pieces on or off: date, reading time,
 votes, blog logos, pictures, preview cards, coloured symbols, "Last updated", lines of summary, printer's marks.
 *Mark all as read* and the refresh interval moved there; whoever had Mark all on sees Advanced turned on.
 
+**Less text on post lines**: ages read "3d" (full date in the tooltip) and reading time "7m"; the post page keeps
+"7 min read". On phones date, length, read circle and the four buttons share one line at full 44px tap size,
+also beside pictures (the date line moves under a small picture, at full width).
+
+**Settings** keeps everyday choices open; *Shortcut keys*, *Your data*, *Create backups* (with Restore),
+*Sync with another device* and *App info and updates* are titles that open on click.
+
 **Read circle** (replaces the tick and the words "Read" / "Resume · 40%", which crowded the buttons off phone
 screens): an empty ring, a slice for how far you got, capped at 85% so "almost" never looks like "done", and a
 full disc once the post counts as read (end reached, 90%, or marked). The 85% cap is the user's; the 90% read

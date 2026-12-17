@@ -182,7 +182,8 @@ function agoEl(ts, attrs = {}) {
   return h('span', { ...attrs, title: full || null }, ago(ts).replace(/ ago$/, ''));
 }
 const minutes = w => w < 120 ? 'short' : Math.max(1, Math.round(w / 230)) + ' min';
-const minutesShort = w => '(' + (w < 120 ? '<1m' : Math.max(1, Math.round(w / 230)) + 'm') + ')';
+const mins = w => w < 120 ? '<1m' : Math.max(1, Math.round(w / 230)) + 'm';   // "7m": the short form on post lines
+const minutesShort = w => '(' + mins(w) + ')';
 const feedTitle = (fid, pid) => S.feeds[fid]?.title || (pid && S.user.saved?.[pid]?.feedTitle) || '(blog no longer followed)';
 // What a blog is about, best source first: your own note, then how the site
 // describes itself, then the feed's tagline.
@@ -555,7 +556,7 @@ function postItem(p, opts = {}) {
   const underImg = img && rates && !narrowScreen.matches && (variant === 'mini' || variant === 'row' || variant === 'lead');
   const meta = h('div', { class: 'fr-meta' },
     showBlog && variant !== 'lead' && !minimal ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null,
-    L.date ? agoEl(p.date) : null, L.length && !minimal ? h('span', {}, minutes(p.words)) : null,
+    L.date ? agoEl(p.date) : null, L.length && !minimal ? h('span', { title: minutes(p.words) + (p.words >= 120 ? ' read' : '') }, mins(p.words)) : null,
     L.read ? h('span', { class: 'fr-readstate' }, readButton(p, rerender)) : null,
     why ? h('span', { class: 'fr-why' }, why) : null,
     underImg ? null : rates);
@@ -601,7 +602,7 @@ function peekCard(p, row) {
   const draw = () => fill(card,
     h('div', { class: 'fr-meta' },
       h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)),
-      agoEl(p.date), h('span', {}, minutes(p.words)),
+      agoEl(p.date), h('span', {}, mins(p.words)),
       h('span', { class: 'fr-readstate' }, readButton(p, refresh))),
     sumEl.textContent ? sumEl : null,
     h('div', { class: 'fr-rates fr-peek-actions' }, saveButton(p, refresh), laterButton(p, refresh),
@@ -1171,21 +1172,34 @@ function viewSettings() {
     h('h2', {}, 'Global filters'),
     h('p', { class: 'fr-sub' }, 'Filters for a single blog live on that blog’s page. These apply everywhere:'),
     globalRules(),
-    backend.device ? null : h('h2', {}, 'Keys'),
-    backend.device ? null : h('p', { class: 'fr-sub' }, h('kbd', {}, '/'), ' search blogs · ', h('kbd', {}, 'g'), ' then ', h('kbd', {}, 'h'), '/', h('kbd', {}, 'b'), '/', h('kbd', {}, 'c'), ' go to Home/Blogs/Muse’s Pick · ',
-      h('kbd', {}, 'Esc'), ' back · in a post: ', h('kbd', {}, '+'), ' vote up, ', h('kbd', {}, '-'), ' vote down, ', h('kbd', {}, 's'), ' favourite, ', h('kbd', {}, 'l'), ' read later, ', h('kbd', {}, 'm'), ' read / unread, ', h('kbd', {}, 'o'), ' open original'),
-    h('h2', {}, 'Your data'),
-    backend.device
-      ? h('p', { class: 'fr-sub' }, 'Everything is stored inside the app, on this phone only. Uninstalling the app deletes it, so keep a backup somewhere safe: let the app save one every week, or make a backup file yourself. Backups hold your blogs, settings, votes, read marks, favourites and a link to every post, but not the articles’ texts: after a restore those are fetched again from the blogs, and older posts open on the blog itself. That keeps backups small.')
-      : h('p', { class: 'fr-sub' }, 'Everything is in one folder' + (S.dataDir ? ': ' : '.'), S.dataDir ? h('code', {}, S.dataDir) : null, '. It holds state.json (subscriptions, ratings, reading positions, filters) and one HTML file per post. Copy that folder to move or back it up with the texts included. Backup files hold everything but the articles’ texts, which are fetched again from the blogs after a restore.'),
-    backend.dataExtras ? backend.dataExtras(h) : null,
-    backupBox(),
-    h('h2', {}, 'Sync with another device'),
-    h('p', { class: 'fr-sub' }, 'Moves your blogs, favourites and read-later list between your phone and computer, by hand: make a sync file here, move it to the other device (email it to yourself, a cloud folder, a USB cable), and add it there. It only adds what is missing: nothing on the other device is changed or removed. Votes, read marks, filters and settings stay where they are.'),
-    syncBox(),
-    backend.settingsExtras ? backend.settingsExtras(h) : null,
-    S.canQuit ? quitBox() : null,
+    backend.device ? null : foldSection('Shortcut keys', h('p', { class: 'fr-sub' }, h('kbd', {}, '/'), ' search blogs · ', h('kbd', {}, 'g'), ' then ', h('kbd', {}, 'h'), '/', h('kbd', {}, 'b'), '/', h('kbd', {}, 'c'), ' go to Home/Blogs/Muse’s Pick · ',
+      h('kbd', {}, 'Esc'), ' back · in a post: ', h('kbd', {}, '+'), ' vote up, ', h('kbd', {}, '-'), ' vote down, ', h('kbd', {}, 's'), ' favourite, ', h('kbd', {}, 'l'), ' read later, ', h('kbd', {}, 'm'), ' read / unread, ', h('kbd', {}, 'o'), ' open original')),
+    foldSection('Your data',
+      backend.device
+        ? h('p', { class: 'fr-sub' }, 'Everything is stored inside the app, on this phone only. Uninstalling the app deletes it, so keep a backup somewhere safe: let the app save one every week, or make a backup file yourself. Backups hold your blogs, settings, votes, read marks, favourites and a link to every post, but not the articles’ texts: after a restore those are fetched again from the blogs, and older posts open on the blog itself. That keeps backups small.')
+        : h('p', { class: 'fr-sub' }, 'Everything is in one folder' + (S.dataDir ? ': ' : '.'), S.dataDir ? h('code', {}, S.dataDir) : null, '. It holds state.json (subscriptions, ratings, reading positions, filters) and one HTML file per post. Copy that folder to move or back it up with the texts included. Backup files hold everything but the articles’ texts, which are fetched again from the blogs after a restore.')),
+    foldSection('Create backups',
+      backend.dataExtras ? backend.dataExtras(h) : null,
+      backupBox()),
+    foldSection('Sync with another device',
+      h('p', { class: 'fr-sub' }, 'Moves your blogs, favourites and read-later list between your phone and computer, by hand: make a sync file here, move it to the other device (email it to yourself, a cloud folder, a USB cable), and add it there. It only adds what is missing: nothing on the other device is changed or removed. Votes, read marks, filters and settings stay where they are.'),
+      syncBox()),
+    foldSection('App info and updates',
+      backend.settingsExtras ? backend.settingsExtras(h)
+        : h('p', { class: 'fr-sub' }, `mighty_feed${S.version ? ', version ' + S.version : ''}. New versions are on `,
+          h('a', { href: 'https://github.com/daijal/mighty_feed/releases', target: '_blank', rel: 'noopener noreferrer' }, 'the Releases page'),
+          ': download the new copy and use it instead of this one. Your blogs and reading history stay where they are.'),
+      S.canQuit ? quitBox() : null),
   );
+}
+// A Settings section that opens when you click its title. Which ones are open is remembered
+// while the app is open, since Settings redraws itself after every change.
+const foldsOpen = new Set();
+function foldSection(title, ...kids) {
+  const d = h('details', { class: 'fr-fold', open: foldsOpen.has(title) ? true : null },
+    h('summary', {}, h('h2', {}, title)), h('div', { class: 'fr-fold-body' }, ...kids));
+  d.addEventListener('toggle', () => { if (d.open) foldsOpen.add(title); else foldsOpen.delete(title); });
+  return d;
 }
 // "Mark all as read" is off by default: it pulls toward treating the reader
 // as an inbox to empty (see DESIGN.md). Turning it on asks first.
@@ -1262,7 +1276,7 @@ function quitBox() {
       h('p', { class: 'fr-sub' }, 'To read again, start mighty_feed the way you usually do.')));
   };
   return h('div', {},
-    h('h2', {}, 'Stop mighty_feed'),
+    h('h3', {}, 'Stop mighty_feed'),
     h('p', { class: 'fr-sub' }, `mighty_feed ${S.version || ''} runs in the background on this computer, also when this tab is closed, and keeps fetching new posts. Stop it here; starting it again opens this page.`),
     h('button', { class: 'fr-btn', onclick: quit }, 'Quit mighty_feed'));
 }
