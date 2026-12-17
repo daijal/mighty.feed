@@ -591,10 +591,10 @@ function postItem(p, opts = {}) {
   return el;
 }
 
-// The preview: a small card under a title with the blog, date, length, the opening of the post
-// and every button, but no picture. It floats over the list (nothing moves) and appears after a
-// short pause, so running the pointer down a list doesn't flash cards. On touch screens there's
-// no pointing: tapping the (5m) opens it in place instead, and tapping it again closes it.
+// The preview: the post opens downwards under its title, with the blog, date, length, the opening
+// of the post and every button, but no picture; the posts below move down. On a computer it opens
+// after a short pause on the title, so running the pointer down a list doesn't open everything; on
+// touch screens tapping the (5m) opens it, and tapping it again closes it.
 // It's built on first use, and lives inside the post's row so Tab reaches its buttons in order.
 function peekCard(p, row) {
   const card = h('div', { class: 'fr-peek', role: 'group', 'aria-label': 'About this post' });
@@ -619,8 +619,6 @@ function attachPeek(row, p, toggle) {
   let card = null;
   const ensure = () => {
     if (!card) { card = peekCard(p, row); row.append(card); }
-    // near the bottom of the window, open upwards instead
-    row.classList.toggle('peek-up', row.getBoundingClientRect().bottom > innerHeight - 240);
   };
   row.classList.add('has-peek');
   // Shown after a short pause, hidden a moment after the pointer leaves (row and card both count).

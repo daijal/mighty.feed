@@ -114,9 +114,9 @@ change the blog's level, or write your own note about it.
 - **Magazine:** each blog's newest post large, with its summary and picture.
 - **List:** one line per post, with its date, length, read circle and buttons.
 - **dynomight mode** (named after dynomight, whose request it was): just *Title (5m)*, without colours.
-  Point at a title for a moment and a preview card floats up with the blog, date, opening lines and
-  every button (no picture). On a phone, tap the *(5m)*: the preview opens right under the title, and
-  tapping again closes it. Every list is titles only, and the printer's marks are gone.
+  Point at a title for a moment and the post opens downwards in place, pushing the ones below down: the
+  blog, date, opening lines and every button (no picture). On a phone, tap the *(5m)* to open it the
+  same way, and tap again to close it. Every list is titles only, and the printer's marks are gone.
 
 **The read circle** shows how far you got: empty when you haven't started, a slice while you're
 partway (at most 85% full), and full only at 100%: you reached the end of the post, or marked it read. Click it to mark a post read or unread.
@@ -129,7 +129,7 @@ live there too. Your custom view is saved with your other settings, so it's in y
 
 | | | |
 |---|---|---|
-| ![Choosing a view on first start](screenshots/8-pick-a-view.png) | ![List view](screenshots/9-view-titles.png) | ![dynomight mode with a preview card](screenshots/10-view-minimal.png) |
+| ![Choosing a view on first start](screenshots/8-pick-a-view.png) | ![List view](screenshots/9-view-titles.png) | ![dynomight mode with one post opened](screenshots/10-view-minimal.png) |
 | ![dynomight mode on a phone: tap (5m) for the preview](screenshots/12-phone-preview.png) | ![Advanced settings: a custom view](screenshots/13-advanced-settings.png) | ![Choosing a view on a phone](screenshots/11-phone-pick-a-view.png) |
 
 **On each post:**

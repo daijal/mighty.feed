@@ -27,11 +27,11 @@ dynomight, whose request it was; the stored keys stay `cards`, `titles`, `minima
 the first time (and to existing users once, after updating) and always under Settings.
 dynomight mode: no colours on symbols; every list is titles only; blog avatars, card boxes and the printer's marks are gone; read posts still
 change colour. The rest of a post is in a **preview card** (blog, date, length, opening lines, all buttons, no
-picture). On a computer it floats under the title after a 350ms pause, so running the pointer down a list
-doesn't flash cards, and it overlays the list rather than pushing it, so nothing moves under the pointer. It
-opens upwards near the bottom of the window. On touch screens there's no hover: tapping the *(5m)* opens the
-card *in place* (pushing the list down, which is fine without a pointer), and the title still opens the post,
-so reading costs no extra tap. The card lives inside its row, so Tab reaches its buttons in order.
+picture). It opens *in place*, downwards, pushing the posts below down (the user's choice over a floating
+box). On a computer it opens after a 350ms pause on the title, so running the pointer down a list doesn't open
+everything. Trade-off: moving down out of an opened post closes it and the list shifts back up, so the pointer
+can land a few titles further on. On touch screens tapping the *(5m)* opens it, and the title still opens
+the post, so reading costs no extra tap. The card lives inside its row, so Tab reaches its buttons in order.
 
 **Advanced settings** keep the three views as the whole story for most people. Turned on, they add a fourth
 view, Custom: a profile in `prefs.custom` (so it's in backups and sync files like every setting) that starts
