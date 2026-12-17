@@ -226,4 +226,4 @@ you mostly save things to read *later*, it slightly over-weights them.
 - The problem: Today shows the newest few posts per blog, and Muse's Pick leaves out posts you've read. If new posts arrived while you were reading (the app checks in the background), going back showed a different Today, and the post you were reading could be gone.
 - The fix: Today and Muse's Pick keep showing the same posts, in the same order, when you come back from a post or when new posts arrive in the background. They update when you open them again from the menu, or when the Android back button takes you to the top of Today.
 
-The logo's dot and » are brand purple with every accent except grey, where both turn grey. In light mode the colour picker shows each colour as light mode uses it (the pale tone).
+The logo keeps its purple whatever the accent: in dark mode a white dot and purple », in light mode a purple dot and grey ». With the grey accent the » turns grey, and in light mode the dot takes the wordmark's ink. In light mode the colour picker shows each colour as light mode uses it (the pale tone).
