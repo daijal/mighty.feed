@@ -108,7 +108,7 @@ systemLight.addEventListener('change', () => applyAccent());
 const VIEWS = [
   ['cards', 'Magazine', 'Each blog’s newest post large, with summary and picture.'],
   ['titles', 'List', 'One line per post, with date, length and buttons.'],
-  ['minimal', 'dynomight', 'Just the titles and reading time, no colours. Point at a post, or tap it, for a short preview.'],
+  ['minimal', 'dynomight', 'One line per post: title, age and reading time, no colours. Its buttons show when you point at it (on a phone, tap its date).'],
 ];
 const CUSTOM_VIEW = ['custom', 'Custom', 'Your own mix, set under Advanced settings at the bottom of this page.'];
 // What each view shows. A custom profile starts from one of these and is kept in prefs.custom,
@@ -427,7 +427,7 @@ function toggleSave(p) {
 function saveButton(p, onchange) {
   const on = isSaved(p), label = 'Favourite';
   return h('button', { class: 'fr-rate star' + (on ? ' on' : ''), title: label, 'aria-label': label, 'aria-pressed': String(on),
-    onclick: (ev) => { ev.preventDefault(); toggleSave(p); toast(isSaved(p) ? 'Saved. Find it under Saved.' : 'Removed from Saved.'); onchange?.(); } }, heartIcon());
+    onclick: (ev) => { ev.preventDefault(); toggleSave(p); toast(isSaved(p) ? 'Added to Favourites. Find it under Saved.' : 'Removed from Favourites.'); onchange?.(); } }, heartIcon());
 }
 function rateButtons(p, onchange) {
   const cur = S.user.ratings[p.id];
@@ -571,7 +571,7 @@ function postItem(p, opts = {}) {
   const rerender = () => el.replaceWith(postItem(p, opts));
   const title = h('a', { class: 'fr-t', href: '#/post/' + p.id, onmouseenter: () => prefetch(p.id), onfocus: () => prefetch(p.id) }, p.title);
   const blogLine = showBlog ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null;
-  const buttons = [L.heart ? saveButton(p, rerender) : null, L.later ? laterButton(p, rerender) : null];
+  const buttons = [L.later ? laterButton(p, rerender) : null, L.heart ? saveButton(p, rerender) : null];
   const rates = buttons.some(Boolean) || L.votes ? h('span', { class: 'fr-rates' }, ...buttons,
     buttons.some(Boolean) && L.votes ? h('i', { class: 'fr-vsep', 'aria-hidden': 'true' }) : null, L.votes ? rateButtons(p, rerender) : null) : null;
   // Computers put the buttons under the picture; phones keep them on the date line, one row for everything.
@@ -585,6 +585,7 @@ function postItem(p, opts = {}) {
     why ? h('span', { class: 'fr-why' }, why) : null,
     underImg ? null : rates);
   const hasMeta = meta.childElementCount > 0;
+  if (viewOf() === 'minimal') return dynoLine(el, p, title, rerender);
   if (minimal) {
     el.classList.add('fr-min');
     const len = L.length ? '(' + Math.max(1, Math.round(p.words / 230)) + ' min)' : '⋯';   // dynomight: "(7 min)" on its own line
@@ -614,6 +615,32 @@ function postItem(p, opts = {}) {
   return el;
 }
 
+// dynomight: one line per post, the same on every page. The title on the left; at the right
+// "5d ago (26 min)", and before it the read circle, bookmark, heart and votes, which show while
+// the pointer is on the line. Touch screens have no pointer: tapping "5d ago (26 min)" shows them.
+// The title opens the post; on a computer, resting on it a moment still pops up the preview.
+let openActsId = null;   // the post whose buttons a tap showed (phones), kept across redraws
+function dynoLine(el, p, title, rerender) {
+  el.classList.add('fr-min', 'fr-dyno');
+  const len = p.words ? ' (' + Math.max(1, Math.round(p.words / 230)) + ' min)' : '';
+  const when = h('button', { class: 'fr-len fr-dyno-when', type: 'button', 'aria-expanded': String(openActsId === p.id),
+    title: (p.date ? new Date(p.date * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : '') + (p.words ? ' · ' + minutes(p.words) : ''),
+    'aria-label': `${ago(p.date)}${p.words ? ', ' + minutes(p.words) : ''}. Show buttons`,
+    onclick: (ev) => {
+      ev.preventDefault();
+      const on = !el.classList.contains('acts-on');
+      for (const o of document.querySelectorAll('.fr-dyno.acts-on')) if (o !== el) { o.classList.remove('acts-on'); o.querySelector('.fr-dyno-when')?.setAttribute('aria-expanded', 'false'); }
+      el.classList.toggle('acts-on', on); when.setAttribute('aria-expanded', String(on));
+      openActsId = on ? p.id : null;
+    } }, ago(p.date) + len);
+  const acts = h('span', { class: 'fr-rates fr-dyno-acts' }, readButton(p, rerender), laterButton(p, rerender), saveButton(p, rerender),
+    h('i', { class: 'fr-vsep', 'aria-hidden': 'true' }), ...rateButtons(p, rerender));
+  if (openActsId === p.id) el.classList.add('acts-on');
+  el.append(title, acts, when);
+  attachPeek(el, p, null, { tapTitle: false });
+  return el;
+}
+
 // The preview: the post opens downwards under its title, with the blog, date, length, the opening
 // of the post and every button, but no picture; the posts below move down. On a computer it opens
 // after a short pause on the title, so running the pointer down a list doesn't open everything; on
@@ -633,7 +660,7 @@ function peekCard(p, row) {
       h('span', {}, '(' + Math.max(1, Math.round(p.words / 230)) + ' min)'),
       h('span', { class: 'fr-readstate' }, readButton(p, refresh))),
     sumEl.textContent ? sumEl : null,
-    h('div', { class: 'fr-rates fr-peek-actions' }, h('a', { class: 'fr-peek-open', href: '#/post/' + p.id }, 'Open →'), saveButton(p, refresh), laterButton(p, refresh),
+    h('div', { class: 'fr-rates fr-peek-actions' }, h('a', { class: 'fr-peek-open', href: '#/post/' + p.id }, 'Open →'), laterButton(p, refresh), saveButton(p, refresh),
       h('i', { class: 'fr-vsep', 'aria-hidden': 'true' }), ...rateButtons(p, refresh)));
   draw();
   prefetch(p.id).then(html => {
@@ -642,7 +669,7 @@ function peekCard(p, row) {
   });
   return card;
 }
-function attachPeek(row, p, toggle) {
+function attachPeek(row, p, toggle, { tapTitle = true } = {}) {
   let card = null, timer = 0;
   const title = row.querySelector('.fr-t');
   const ensure = () => {
@@ -685,7 +712,7 @@ function attachPeek(row, p, toggle) {
   toggle?.addEventListener('click', flip);
   // Phones: tapping the title opens and closes the preview; the post opens from the preview's text.
   // (With a mouse or keyboard the title still opens the post straight away.)
-  row.querySelector('.fr-t')?.addEventListener('click', (ev) => { if (noHover.matches) flip(ev); });
+  if (tapTitle) row.querySelector('.fr-t')?.addEventListener('click', (ev) => { if (noHover.matches) flip(ev); });
   // A vote or heart redraws the list: keep the preview that was open open.
   if (openPeekId === p.id) { ensure(); row.classList.add('open'); toggle?.setAttribute('aria-expanded', 'true'); }
 }
@@ -700,6 +727,9 @@ function closePeek(row) {
 document.addEventListener('click', (ev) => {
   if (!ev.target.isConnected) return;   // a button inside the preview redrew itself (a vote, a heart): not "elsewhere"
   for (const o of document.querySelectorAll('.fr-item.open')) if (!o.contains(ev.target)) closePeek(o);
+  for (const o of document.querySelectorAll('.fr-dyno.acts-on')) if (!o.contains(ev.target)) {
+    o.classList.remove('acts-on'); o.querySelector('.fr-dyno-when')?.setAttribute('aria-expanded', 'false'); openActsId = null;
+  }
 });
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape') for (const o of document.querySelectorAll('.fr-item.open')) { closePeek(o); o.querySelector('.fr-len')?.focus(); }
@@ -1511,8 +1541,8 @@ async function viewPost(pid) {
   // A vote, heart or read mark redraws only the two button rows (top and bottom), never the page:
   // redrawing the page would empty the article for a moment and make it jump.
   const redraw = () => { fill(actions, ...actionButtons()); fill(endRate, ...endButtons()); };
-  const actionButtons = () => [readButton(p, redraw), saveButton(p, redraw), laterButton(p, redraw), ...rateButtons(p, redraw)];
-  const endButtons = () => ['More like this, or less?', ...rateButtons(p, redraw), h('span', { class: 'fr-end-sep' }), saveButton(p, redraw), laterButton(p, redraw)];
+  const actionButtons = () => [readButton(p, redraw), laterButton(p, redraw), saveButton(p, redraw), ...rateButtons(p, redraw)];
+  const endButtons = () => ['More like this, or less?', ...rateButtons(p, redraw), h('span', { class: 'fr-end-sep' }), laterButton(p, redraw), saveButton(p, redraw)];
   const actions = h('span', {}, ...actionButtons());
   const endRate = h('div', { class: 'fr-end-rate' }, ...endButtons());
   fill(main, 
