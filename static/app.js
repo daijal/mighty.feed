@@ -120,7 +120,10 @@ const PRESETS = {
 };
 // "Mark all as read" moved under Advanced: whoever had it on keeps seeing Advanced.
 const advancedOn = () => S?.user?.prefs?.advanced ?? !!S?.user?.prefs?.markAll;
-const viewsNow = () => advancedOn() ? [...VIEWS, CUSTOM_VIEW] : VIEWS;
+// Settings → View offers Magazine and dynomight; List joins them under Advanced settings
+// (or while it is the current view, so nobody is left without their choice shown).
+const viewsNow = () => advancedOn() ? [...VIEWS, CUSTOM_VIEW]
+  : VIEWS.filter(([k]) => k !== 'titles' || S?.user?.prefs?.layout === 'titles');
 const viewOf = () => viewsNow().some(([k]) => k === S?.user?.prefs?.layout) ? S.user.prefs.layout : 'cards';
 const customLook = () => {
   const c = S?.user?.prefs?.custom || {};

@@ -110,7 +110,7 @@ they're hidden. That's also where you add filters ("hide posts with *Open Thread
 change the blog's level, or write your own note about it.
 
 **Three views.** The first time you open mighty_feed, Today offers two: **Magazine** or **dynomight mode**.
-The third, **List**, is under Settings → View.
+The third, **List**, is under Settings → Advanced settings, which also adds it to Settings → View.
 
 - **Magazine:** each blog's newest post large, with its summary and picture.
 - **List:** one line per post, everywhere (Today, Everything, Saved): the title, then *6d ago (7 min) ●*

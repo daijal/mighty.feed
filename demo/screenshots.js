@@ -20,7 +20,10 @@ const OUT = path.join(__dirname, '..', 'screenshots');
   const pick = async (page, view) => {
     await page.goto('about:blank'); await page.goto(DEMO + '#/settings'); await page.waitForTimeout(600);
     await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Dark', exact: true }).click();
+    const adv = page.locator('.fr-adv-toggle input');   // List is only offered with Advanced settings on
+    if (view === 'List' && !(await adv.isChecked())) await adv.check();
     await page.getByRole('group', { name: 'View' }).getByRole('button', { name: view, exact: true }).click();
+    if (view === 'List') await adv.uncheck();
     await page.waitForTimeout(300);
   };
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2 });
