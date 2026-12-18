@@ -991,3 +991,7 @@ a.fr-peek-sum:hover { color: var(--ink); }
   background: none; border: 0; border-radius: 0; box-shadow: none;
   margin-left: .15rem; padding: 0 0 0 1rem; border-left: 1px solid color-mix(in srgb, var(--line-2) 80%, transparent); }
 .mf-list .fr-item .fr-meta > .fr-meta-blog { flex-basis: 100%; font-size: .78rem; margin-bottom: -.2rem; }   /* Everything, Saved: the blog on its own line above the date */
+/* Advanced settings: the last thing in Settings, small and quiet. */
+.fr-adv-toggle { margin-top: 2.5rem; font-size: .8rem; color: var(--faint); display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.fr-adv-toggle input { width: .9rem; height: .9rem; margin: 0; }
+.fr-adv-toggle .fr-sub { font: inherit; color: inherit; margin: 0; letter-spacing: normal; }

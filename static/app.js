@@ -110,7 +110,7 @@ const VIEWS = [
   ['titles', 'List', 'One line per post, with date, length and buttons.'],
   ['minimal', 'dynomight', 'Just the titles and reading time, no colours. Point at a post, or tap it, for a short preview.'],
 ];
-const CUSTOM_VIEW = ['custom', 'Custom', 'Your own mix, set under Advanced settings below.'];
+const CUSTOM_VIEW = ['custom', 'Custom', 'Your own mix, set under Advanced settings at the bottom of this page.'];
 // What each view shows. A custom profile starts from one of these and is kept in prefs.custom,
 // so it travels with backups and sync files like every other setting.
 const PRESETS = {
@@ -1219,7 +1219,6 @@ function viewSettings() {
     h('p', { class: 'fr-sub' }, `The reader has learned from ${nread} post${nread === 1 ? '' : 's'} you opened and ${nr} vote${nr === 1 ? '' : 's'}.`,
       nr ? h('button', { class: 'fr-btn link', onclick: () => { if (confirm('Forget all your up/down votes?')) { for (const k of Object.keys(S.user.ratings)) patchUser(['ratings', k], null); model = train(); viewSettings(); } } }, ' Forget votes') : null),
     h('label', { class: 'fr-field' }, h('strong', {}, 'Posts per blog on Home '), per),
-    advancedSettings(),
     h('h2', {}, 'Global filters'),
     h('p', { class: 'fr-sub' }, 'Filters for a single blog live on that blog’s page. These apply everywhere:'),
     globalRules(),
@@ -1241,6 +1240,7 @@ function viewSettings() {
           h('a', { href: 'https://github.com/daijal/mighty_feed/releases', target: '_blank', rel: 'noopener noreferrer' }, 'the Releases page'),
           ': download the new copy and use it instead of this one. Your blogs and reading history stay where they are.'),
       S.canQuit ? quitBox() : null),
+    advancedSettings(),   // last, small: for people with strong preferences
   );
 }
 // A Settings section that opens when you click its title. Which ones are open is remembered
@@ -1265,7 +1265,7 @@ function advancedSettings() {
     if (!sw.checked && p.layout === 'custom') patchUser(['prefs', 'layout'], customLook().base, { now: true });
     applyAccent(); viewSettings();
   });
-  const head = h('label', { class: 'fr-field' }, sw, h('strong', {}, ' Advanced settings'),
+  const head = h('label', { class: 'fr-field fr-adv-toggle' }, sw, h('span', {}, ' Advanced settings'),
     h('span', { class: 'fr-sub small' }, ' for users with strong preferences ;)'));
   if (!on) return head;
   const c = customLook();
