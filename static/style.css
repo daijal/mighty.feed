@@ -728,6 +728,7 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 .fr-crop-tr { top: 4px; right: 4px; transform: scaleX(-1); }
 .fr-crop-bl { bottom: 4px; left: 4px; transform: scaleY(-1); }
 .fr-crop-br { bottom: 4px; right: 4px; transform: rotate(180deg); }
+@media (max-width: 640px) { .fr-crop.fr-crop-tl { display: none; } }   /* phones: no mark in the top-left corner, beside the logo */
 
 /* Tabs that don't fit: right-aligned with an auto margin instead of justify-content: flex-end,
    so the overflow goes to the right and stays scrollable (flex-end pushed the first tab

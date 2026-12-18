@@ -315,30 +315,39 @@ function whenVisible() {
   });
 }
 
+const IMPORT_WORKERS = 6;   // blogs fetched at the same time during an import
 function runImport(entries) {
   Object.assign(IMPORT, { running: true, paused: false, stopped: false, total: entries.length, done: 0, added: [], failed: [] });
-  (async () => {
-    let netStreak = 0;
-    for (const [i, e] of entries.entries()) {
-      if (netStreak >= 4) {   // the network itself is down: stop, and offer a retry
-        IMPORT.stopped = true;
-        for (const rest of entries.slice(i)) IMPORT.failed.push(failure(rest, 'not tried: the network stopped answering', 'network'));
-        IMPORT.done = entries.length;
-        break;
-      }
-      let err = null;
-      for (let attempt = 0; attempt < 3; attempt++) {
-        await whenVisible();
-        err = null;
-        for (const url of [...new Set([e.url, e.site].filter(Boolean))]) {  // feed address, then the blog's page
-          try {
-            await subscribe(url, { title: e.title, note: e.note, categories: e.categories, level: e.level });
-            err = null; break;
-          } catch (ex) { err = String(ex.message || ex).slice(0, 200); }
+  const todo = [...entries];
+  let netStreak = 0;   // network failures in a row, across all workers
+  const stopped = () => netStreak >= 4;   // the network itself is down: stop, and offer a retry
+  const one = async e => {
+    let err = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await whenVisible();
+      if (stopped()) return 'not tried: the network stopped answering';
+      err = null;
+      let downHost = null;
+      for (const url of [...new Set([e.url, e.site].filter(Boolean))]) {  // feed address, then the blog's page
+        const host = hostOf(/^https?:\/\//i.test(url) ? url : 'https://' + url);
+        if (host && host === downHost) continue;   // the same site didn't answer a moment ago
+        try {
+          await subscribe(url, { title: e.title, note: e.note, categories: e.categories, level: e.level });
+          err = null; break;
+        } catch (ex) {
+          err = String(ex.message || ex).slice(0, 200);
+          if (isNetworkError(err)) downHost = host;
         }
-        if (!err || !isNetworkError(err)) break;
-        await sleep((window.MF_IMPORT_WAITS || [2000, 6000])[attempt] || 0);   // a network hiccup: wait, then try again
       }
+      if (!err || !isNetworkError(err)) break;
+      await sleep((window.MF_IMPORT_WAITS || [2000, 6000])[attempt] || 0);   // a network hiccup: wait, then try again
+    }
+    return err;
+  };
+  const worker = async () => {
+    while (todo.length && !stopped()) {
+      const e = todo.shift();
+      const err = await one(e);
       const kind = err ? (isNetworkError(err) ? 'network' : 'feed') : null;
       netStreak = kind === 'network' ? netStreak + 1 : 0;
       IMPORT.done++;
@@ -346,6 +355,12 @@ function runImport(entries) {
       else IMPORT.added.push({ title: e.title || e.url, url: e.site || e.url });
       if (IMPORT.done % 10 === 0) { await flush(); updated(); }   // new blogs show up as it goes
     }
+  };
+  (async () => {
+    await Promise.all(Array.from({ length: Math.min(IMPORT_WORKERS, entries.length) || 1 }, worker));
+    if (todo.length || stopped()) IMPORT.stopped = true;
+    for (const rest of todo.splice(0)) IMPORT.failed.push(failure(rest, 'not tried: the network stopped answering', 'network'));
+    IMPORT.done = entries.length;
     IMPORT.running = false; IMPORT.paused = false;
     await flush();
     updated();
