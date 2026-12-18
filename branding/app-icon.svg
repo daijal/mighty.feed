@@ -3,12 +3,13 @@
 <g clip-path="url(#frame0)">
 <rect width="312" height="312" fill="#D1ABFF"/>
 
-<g transform="translate(-172 -210)">
-<circle cx="237" cy="364" r="20" fill="#FFFFFF" transform="translate(2.5 9)"/>
+<!-- Same proportions as the Android icons (ic_launcher_foreground/monochrome): symbol at 102%, offset (6.5, 17). -->
+<g transform="translate(156 156) scale(1.02) translate(-156 -156)"><g transform="translate(-172 -210)">
+<circle cx="237" cy="364" r="20" fill="#FFFFFF" transform="translate(6.5 17)"/>
 <circle cx="237" cy="364" r="20" fill="#5D00B5"/>
 <g fill="none" stroke-width="32" stroke-linecap="round" stroke-linejoin="round">
-<path transform="translate(2.5 9)" d="M271 305L338 362L271 419 M357 305L424 362L357 419" stroke="#fff"/>
+<path transform="translate(6.5 17)" d="M271 305L338 362L271 419 M357 305L424 362L357 419" stroke="#fff"/>
 <path d="M271 305L338 362L271 419" stroke="#09080D"/>
 <path d="M357 305L424 362L357 419" stroke="#09080D"/>
-</g></g></g>
+</g></g></g></g>
 </svg>
