@@ -115,7 +115,7 @@ change the blog's level, or write your own note about it.
 - **List:** one line per post, with its date, length, read circle and buttons.
 - **dynomight mode** (named after dynomight, whose request it was): just *Title (5m)*, without colours.
   Point at a title for a moment and a small card fades in under it, over the list (nothing moves): the
-  blog, date, opening lines and every button (no picture). It stays while the pointer is on the title or
+  blog, date, reading time and opening lines (no picture, no buttons: the heart, bookmark and votes are on the post itself). It stays while the pointer is on the title or
   the card. On a phone, tap a title (or its *(5m)*) to open it under the title, pushing the list down, and
   tap again to close it; tap the opening lines or *Open →* to read the post. Every list is titles only, and the printer's marks are gone. Muse's Pick is called **Chef's Choice** here ("Fresh today. I'd start with these.").
 

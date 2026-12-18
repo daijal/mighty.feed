@@ -966,3 +966,6 @@ a.fr-peek-sum:hover { color: var(--ink); }
    only the chosen vote stands out bright. */
 .mf-mono .fr-peek :is(.fr-rate.star.on, .fr-rate.later.on, .fr-rate.read.on, .fr-rate.read.part) { color: color-mix(in srgb, var(--muted) 60%, var(--faint)); }
 .fr-peek .fr-rates .fr-vsep { background: color-mix(in srgb, var(--faint) 55%, transparent); }
+/* dynomight: the opened post is just date, length, read circle, opening lines and "Open →".
+   The heart, bookmark and votes wait on the post's own page. */
+.mf-minimal .fr-peek .fr-peek-actions > :is(.fr-rate, .fr-vsep) { display: none; }
