@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- mighty_feed icon (branding/app-icon.svg). Drawn at 80%, centred, so the round and squircle masks never clip it. -->
+<!-- mighty_feed icon (branding/app-icon.svg). Drawn at 68%, centred, the same size as the themed icon. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="312" android:viewportHeight="312">
-    <group android:pivotX="156" android:pivotY="156" android:scaleX="0.8" android:scaleY="0.8">
+    <group android:pivotX="156" android:pivotY="156" android:scaleX="0.68" android:scaleY="0.68">
         <path android:fillColor="#FFFFFF" android:pathData="M47.5,163a20,20 0,1 0,40 0a20,20 0,1 0,-40 0Z"/>
         <path android:strokeColor="#FFFFFF" android:strokeWidth="32" android:strokeLineCap="round" android:strokeLineJoin="round"
             android:pathData="M101.5,104L168.5,161L101.5,218M187.5,104L254.5,161L187.5,218"/>
