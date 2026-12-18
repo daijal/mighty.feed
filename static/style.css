@@ -933,3 +933,8 @@ a.fr-peek-sum:hover { color: var(--ink); }
 .fr-peek .fr-meta > span::before { content: none !important; }
 .fr-peek .fr-meta { column-gap: .75rem; }
 .fr-peek .fr-meta .fr-rate.read { font-size: .8rem; }
+/* While a post is opened its "(5m)" moves into the box, so the title line drops it. */
+.fr-item.fr-min.open > .fr-min-line > .fr-len, .fr-item.fr-min.peek-on > .fr-min-line > .fr-len { display: none; }
+/* The read circle centres on the digits of the date beside it, not on the line box
+   (which includes room below the text), so it doesn't hang low. */
+.fr-meta .fr-rate.read svg.fr-pie { transform: translateY(-.12em); }

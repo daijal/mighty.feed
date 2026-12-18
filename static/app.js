@@ -621,7 +621,9 @@ function peekCard(p, row) {
   const draw = () => fill(card,
     h('div', { class: 'fr-meta' },
       h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)),
-      agoEl(p.date), h('span', {}, minutesShort(p.words)),   // "(5m)", the same as beside the title
+      // In the opened post there's room for the words: "2d ago" and "(9 min)".
+      h('span', { title: p.date ? new Date(p.date * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : null }, ago(p.date)),
+      h('span', {}, '(' + (p.words < 120 ? '<1 min' : minutes(p.words)) + ')'),
       h('span', { class: 'fr-readstate' }, readButton(p, refresh))),
     sumEl.textContent ? sumEl : null,
     h('div', { class: 'fr-rates fr-peek-actions' }, h('a', { class: 'fr-peek-open', href: '#/post/' + p.id }, 'Open →'), saveButton(p, refresh), laterButton(p, refresh),
