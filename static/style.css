@@ -939,3 +939,7 @@ a.fr-peek-sum:hover { color: var(--ink); }
 /* The read circle centres on the digits of the date beside it, not on the line box
    (which includes room below the text), so it doesn't hang low. */
 .fr-meta .fr-rate.read svg.fr-pie { transform: translateY(-.12em); }
+/* The opened post's buttons, sized against the text as in the phone reference:
+   icons about half a line of the opening text tall. Tap areas stay the same. */
+.fr-peek .fr-rates .fr-rate { font-size: .8rem; }
+.fr-peek .fr-rates .fr-vsep { height: .8rem; }
