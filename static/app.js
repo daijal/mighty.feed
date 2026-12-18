@@ -510,7 +510,7 @@ function readButton(p, onchange) {
   const label = on ? 'Read. Click to mark unread' : share >= 0.03 ? `${pct}% read, reopens where you stopped. Click to mark read` : 'Not read yet. Click to mark read';
   return h('button', { class: 'fr-rate read' + (on ? ' on' : share >= 0.03 ? ' part' : ''), title: label,
     'aria-label': label, 'aria-pressed': String(on),
-    onclick: (ev) => { ev.preventDefault(); toggleRead(p); onchange?.(); } }, readIcon(share));
+    onclick: (ev) => { ev.preventDefault(); toggleRead(p); toast(isRead(p) ? 'Marked as read.' : 'Marked as unread.'); onchange?.(); } }, readIcon(share));
 }
 // "Mark all as read" for a list, with a few seconds to undo. Bulk marks are
 // remembered as manual, so they say nothing to the Muse about your taste.
@@ -1784,5 +1784,33 @@ addEventListener('mf-updated', async () => {
   const busy = document.activeElement?.closest?.('input, textarea, select');
   if (!busy && scrollY < 80 && !location.hash.startsWith('#/post/') && !location.hash.startsWith('#/subs')) route();
 });
+
+// Today refreshes itself when you scroll back up to the very top (or pull down while at the top on a
+// phone): it checks the blogs for new posts and redraws. At most once every two minutes, so going up
+// and down the page doesn't keep fetching.
+const onToday = () => ['', '#', '#/', '#/home'].includes(location.hash);
+let topRefreshAt = 0, wentDown = false, topBusy = false;
+async function refreshFromTop() {
+  if (topBusy || !onToday() || Date.now() - topRefreshAt < 120000) return;
+  topBusy = true; topRefreshAt = Date.now();
+  toast('Checking for new posts…');
+  try {
+    const r = await api('POST', '/api/refresh', {});
+    await load();
+    if (onToday()) route();
+    toast(r?.new ? `${r.new} new post${r.new > 1 ? 's' : ''}.` : 'Nothing new.');
+  } catch { try { await load(); if (onToday()) route(); } catch { /* keep what we have */ } }
+  topBusy = false;
+}
+addEventListener('scroll', () => {
+  if (!onToday()) { wentDown = false; return; }
+  if (scrollY > 400) wentDown = true;
+  else if (scrollY <= 0 && wentDown) { wentDown = false; refreshFromTop(); }
+}, { passive: true });
+let pullFrom = null;
+addEventListener('touchstart', (e) => { pullFrom = scrollY <= 0 && onToday() ? e.touches[0].clientY : null; }, { passive: true });
+addEventListener('touchmove', (e) => {
+  if (pullFrom != null && scrollY <= 0 && e.touches[0].clientY - pullFrom > 90) { pullFrom = null; refreshFromTop(); }
+}, { passive: true });
 
 load().then(route).catch(e => fill(main, h('p', { class: 'fr-err' }, 'Could not reach mighty_feed (is it still running? Start it again, then reload this page): ' + e.message)));
