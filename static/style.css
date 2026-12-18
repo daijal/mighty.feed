@@ -488,7 +488,7 @@ main { max-width: 56rem; margin: 0 auto; padding: 1.8rem 1.5rem 6rem; }
 .fr-rate.down.on { background: none; color: var(--down); }
 .fr-rate.star.on { background: none; border: 0; color: var(--heart); }
 .fr-rate.on svg { fill: currentColor; stroke: currentColor; }
-.fr-vsep { height: .9rem; margin: 0 .25rem; background: var(--line-2); }
+.fr-vsep { height: .9rem; margin: 0 .25rem; background: var(--faint); }
 .fr-actions .fr-rate, .fr-end-rate .fr-rate { width: 32px; height: 32px; font-size: 1.1rem; }
 /* colour swatches */
 .fr-swatches { display: inline-flex; gap: .5rem; vertical-align: middle; flex-wrap: wrap; }
@@ -576,12 +576,12 @@ main:focus-visible { outline: none; }
 
 /* ---------- light theme ---------- */
 [data-theme=light] {
-  --paper: #f6f4ef; --surface: #ffffff; --surface-2: #f0ede6; --ink: #1b1820; --ink-2: #3d3845;
+  --paper: #f6f4ef; --surface: #ffffff; --surface-2: #f0ede6; --ink: #2e2b35; --ink-2: #4a4552;
   --muted: #5f5868; --faint: #7a7383; --line: #ddd8ce; --line-2: #ebe7df; --hover-line: #c9c3b8;
   --heart: #c8578f; --down: #b0526a; --up: #3f7d58; --warn: #a3401c;   /* calmer than dark mode's: they sit on a pale page */
   color-scheme: light;
 }
-[data-theme=light] .fr-av { color: #1b1820; }
+[data-theme=light] .fr-av { color: #2e2b35; }
 [data-theme=light] .fr-thumb { border-color: var(--line); }
 [data-theme=light] ::selection { background: var(--accent-soft); }
 [data-theme=light] #fr-toast { background: var(--ink); color: var(--paper); border-color: var(--ink); }
@@ -879,6 +879,10 @@ a.fr-peek-sum:hover { color: var(--ink); }
 .mf-mono :is(.fr-rate.on, .fr-rate.star.on, .fr-rate.up.on, .fr-rate.down.on, .fr-rate.later.on, .fr-rate.read.on, .fr-rate.read.part) {
   color: var(--ink-2); background: none; border-color: transparent; }
 .mf-mono :is(.fr-rate.star, .fr-rate.later, .fr-rate.read, .fr-rate.up, .fr-rate.down):hover { color: var(--ink); }
+/* A chosen vote has no filled shape to show it: it turns full brightness, and the other
+   vote beside it dims, so the choice reads at a glance without any highlight shape. */
+.mf-mono :is(.fr-rate.up.on, .fr-rate.down.on) { color: var(--ink); background: none; }
+.mf-mono *:has(> .fr-rate.up.on, > .fr-rate.down.on) > :is(.fr-rate.up, .fr-rate.down):not(.on) { color: var(--faint); opacity: .7; }
 .mf-mono .fr-blog.min .fr-blog-name { color: var(--muted); }
 .mf-mono .fr-t:hover { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 /* Phones: date, length, read circle and the four buttons fit one line, with full 44px tap areas. */
@@ -910,3 +914,99 @@ a.fr-peek-sum:hover { color: var(--ink); }
 
 /* On Today the blog's name is already the heading above: don't repeat it in an opened post. */
 .fr-blog .fr-peek .fr-meta-blog { display: none; }
+
+/* Post page buttons: one row, every button the same size, centred on one line, even gaps. */
+.fr-actions > span { display: inline-flex; align-items: center; gap: .15rem; }
+.fr-actions .fr-rate.fr-rate { width: 40px; height: 40px; padding: 0; margin: 0; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; }
+.fr-actions .fr-rate svg { display: block; }
+@media (pointer: coarse) { .fr-actions .fr-rate.fr-rate { width: 44px; height: 44px; } .fr-actions > span { gap: 0; } }
+
+/* Read titles: still a step quieter than unread ones, but crisp and easy to read. They used to be
+   dimmed twice (muted colour, then 78% opacity for older posts), which looked smudged on dark. */
+.fr-item.old { opacity: 1; }
+.fr-item.seen .fr-t { color: color-mix(in srgb, var(--ink) 74%, var(--paper)); font-weight: 400; }
+[data-theme=light] .fr-item.seen .fr-t { color: color-mix(in srgb, var(--ink) 70%, var(--paper)); }
+.mf-mono :is(.fr-rate.up.on, .fr-rate.down.on) svg.fr-ic { stroke-width: 1.75; }   /* same line weight as unchosen: only brightness changes */
+
+/* The opened post (dynomight): no "·" between date, length and read circle, just space;
+   the read circle a size down so a filled one doesn't outweigh the date. */
+.fr-peek .fr-meta > span::before { content: none !important; }
+.fr-peek .fr-meta { column-gap: 1rem; }
+.fr-peek .fr-readstate > .fr-rate.read:first-child { margin-left: 0; }   /* same gap before the circle as between date and length */
+.fr-peek .fr-meta .fr-rate.read { font-size: .8rem; }
+/* While a post is opened its "(5m)" moves into the box, so the title line drops it. */
+.fr-item.fr-min.open > .fr-min-line > .fr-len, .fr-item.fr-min.peek-on > .fr-min-line > .fr-len { display: none; }
+/* The read circle centres on the digits of the date beside it, not on the line box
+   (which includes room below the text), so it doesn't hang low. */
+.fr-meta .fr-rate.read svg.fr-pie { transform: translateY(-.12em); }
+/* The opened post's buttons, sized against the text as in the phone reference:
+   icons about half a line of the opening text tall. Tap areas stay the same. */
+.fr-peek .fr-rates .fr-rate { font-size: .8rem; }
+.fr-peek .fr-rates .fr-vsep { height: .8rem; }
+
+/* dynomight: each blog's posts hang from a faint vertical line, every title with its reading
+   time on the line under it, tight, and blogs separated by space rather than rules. */
+.mf-minimal .fr-blog.min, .mf-minimal .fr-blog.min:hover { border-top: 0; padding-top: .7rem; margin-bottom: 1rem; }
+.mf-minimal .fr-blog.min .fr-blog-head { margin-bottom: .2rem; }
+.mf-minimal .fr-blog.min .fr-compact-list { margin: 0 0 0 .15rem; padding: 0 0 0 1rem;
+  border-left: 1px solid color-mix(in srgb, var(--line-2) 80%, transparent); }
+.mf-minimal .fr-min { padding: .12rem 0; }
+.mf-minimal .fr-min .fr-t { line-height: 1.22; }
+.mf-minimal .fr-min-line > .fr-len { display: block; margin: .05rem 0 0; line-height: 1.2; }
+.mf-minimal .fr-min-line > button.fr-len { display: block; text-align: left; }
+.mf-minimal .fr-item.fr-min.open > .fr-min-line > .fr-len, .mf-minimal .fr-item.fr-min.peek-on > .fr-min-line > .fr-len { display: none; }
+/* Opened post, matched to the approved mockup: a smaller date line. */
+.fr-peek .fr-meta { font-size: .72rem; column-gap: .8rem; }
+.fr-peek .fr-meta .fr-rate.read { font-size: .68rem; }
+
+
+@media (pointer: coarse) { .fr-peek .fr-meta .fr-rate.read { margin-block: -.65rem; } }   /* big tap area, but it doesn't make the date line tall */
+@media (pointer: coarse) { .fr-peek { padding-top: 1.1rem; } .fr-peek .fr-peek-sum { margin-top: .7rem; } }
+/* dynomight, opened post: a saved heart, bookmark or read circle is a quiet grey fill;
+   only the chosen vote stands out bright. */
+.mf-mono .fr-peek :is(.fr-rate.star.on, .fr-rate.later.on, .fr-rate.read.on, .fr-rate.read.part) { color: color-mix(in srgb, var(--muted) 60%, var(--faint)); }
+.fr-peek .fr-rates .fr-vsep { background: color-mix(in srgb, var(--faint) 55%, transparent); }
+/* dynomight: the opened post is just date, length, read circle, opening lines and "Open →".
+   The heart, bookmark and votes wait on the post's own page. */
+.mf-minimal .fr-peek .fr-peek-actions > :is(.fr-rate, .fr-vsep) { display: none; }
+
+/* List view: the date line looks like dynomight's opened post ("6d ago  (7 min)  ●", small, no dots),
+   and the heart, bookmark and votes sit at the right end, drawn as they were in that box:
+   a saved heart, bookmark or read circle is a quiet grey fill, only the chosen vote is bright. */
+.mf-list .fr-item .fr-meta { font-size: .72rem; column-gap: .8rem; }
+.mf-list .fr-item .fr-meta > span::before { content: none !important; }
+.mf-list .fr-item .fr-meta .fr-rate.read { font-size: .68rem; }
+.mf-list .fr-item .fr-meta > .fr-rates, .mf-list .fr-item .fr-media .fr-rates { margin-left: auto; }
+.mf-list .fr-item .fr-rates .fr-rate { font-size: .8rem; }
+.mf-list .fr-item .fr-rates .fr-vsep { height: .8rem; background: color-mix(in srgb, var(--faint) 55%, transparent); }
+/* With the grey colour scheme List goes colourless like dynomight: saved icons a quiet grey fill,
+   the chosen vote bright, the other dimmed. Otherwise it keeps the pink heart and green up-vote. */
+.mf-list.mf-grey .fr-item :is(.fr-rate.star.on, .fr-rate.later.on, .fr-rate.read.on, .fr-rate.read.part) { color: color-mix(in srgb, var(--muted) 60%, var(--faint)); background: none; }
+.mf-list.mf-grey .fr-item :is(.fr-rate.up.on, .fr-rate.down.on) { color: var(--ink); background: none; }
+.mf-list.mf-grey .fr-item *:has(> .fr-rate.up.on, > .fr-rate.down.on) > :is(.fr-rate.up, .fr-rate.down):not(.on) { color: var(--faint); opacity: .7; }
+.mf-list .fr-item :is(.fr-rate.up.on, .fr-rate.down.on) svg.fr-ic { stroke-width: 1.75; }
+@media (pointer: coarse) { .mf-list .fr-item .fr-meta .fr-rate.read { margin-block: -.65rem; } }
+.mf-list .fr-item .fr-meta > .fr-rates { margin-right: -.55rem; }   /* the last icon lines up with the right edge of the text */
+/* dynomight: every other list of posts (Everything, Saved, a blog's page, Chef's Choice) looks like
+   Today's: no box, the titles hanging from the same faint vertical line. */
+.mf-minimal .fr-card.fr-list:has(> .fr-min), .mf-minimal .fr-card.fr-list:has(> .fr-min):hover {
+  background: none; border: 0; border-radius: 0; box-shadow: none;
+  margin-left: .15rem; padding: 0 0 0 1rem; border-left: 1px solid color-mix(in srgb, var(--line-2) 80%, transparent); }
+.mf-list .fr-item .fr-meta > .fr-meta-blog { flex-basis: 100%; font-size: .78rem; margin-bottom: -.2rem; }   /* Everything, Saved: the blog on its own line above the date */
+/* Advanced settings: the last thing in Settings, small and quiet. */
+.fr-adv-toggle { margin-top: 2.5rem; font-size: .8rem; color: var(--faint); display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.fr-adv-toggle input { width: .9rem; height: .9rem; margin: 0; }
+.fr-adv-toggle .fr-sub { font: inherit; color: inherit; margin: 0; letter-spacing: normal; }
+/* Pull to refresh: a reload symbol that comes down with your finger, turns as you pull, and spins while checking. */
+.fr-ptr { position: fixed; left: 50%; top: 0; z-index: 60; width: 38px; height: 38px; margin-left: -19px; border-radius: 50%;
+  display: grid; place-items: center; color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--line);
+  box-shadow: 0 4px 14px rgba(0,0,0,.3); opacity: 0; pointer-events: none;
+  transform: translateY(calc(var(--pull, 0px) - 30px)); transition: opacity .15s; }
+.fr-ptr.on { opacity: 1; }
+.fr-ptr svg { transform: rotate(var(--turn, 0deg)); opacity: .55; transition: opacity .1s; }
+.fr-ptr.ready svg { opacity: 1; }
+.fr-ptr.spin svg { opacity: 1; animation: fr-spin .8s linear infinite; }
+.fr-ptr:not(.on) { transition: opacity .15s, transform .2s ease; }
+@keyframes fr-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .fr-ptr.spin svg { animation-duration: 2.4s; } }
+html { overscroll-behavior-y: contain; }   /* our own pull-to-refresh replaces the browser's */

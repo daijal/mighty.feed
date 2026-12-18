@@ -109,18 +109,27 @@ Your blogs and reading history are never stored inside the program, so updating 
 they're hidden. That's also where you add filters ("hide posts with *Open Thread* in the title"),
 change the blog's level, or write your own note about it.
 
-**Three views.** The first time you open mighty_feed, Today asks *How much should each post show?*
+**Three views.** The first time you open mighty_feed, Today offers two: **Magazine** or **dynomight mode**.
+The third, **List**, is under Settings → View.
 
 - **Magazine:** each blog's newest post large, with its summary and picture.
-- **List:** one line per post, with its date, length, read circle and buttons.
-- **dynomight mode** (named after dynomight, whose request it was): just *Title (5m)*, without colours.
-  Point at a title for a moment and a small card fades in under it, over the list (nothing moves): the
-  blog, date, opening lines and every button (no picture). It stays while the pointer is on the title or
-  the card. On a phone, tap a title (or its *(5m)*) to open it under the title, pushing the list down, and
-  tap again to close it; tap the opening lines or *Open →* to read the post. Every list is titles only, and the printer's marks are gone. Muse's Pick is called **Chef's Choice** here ("Fresh today. I'd start with these.").
+- **List:** one line per post, everywhere (Today, Everything, Saved): the title, then *6d ago (7 min) ●*
+  and, at the right end, the heart, bookmark and votes (in colour, unless you picked the grey colour
+  scheme).
+- **dynomight mode** (named after dynomight, whose request it was): titles only, each with *(7 min)* under
+  it, a blog's posts hanging from a faint vertical line, no colours. Point at a title for a moment and a
+  small card fades in under it, over the list (nothing moves): date, reading time, read circle and opening
+  lines; no picture and no buttons (the heart, bookmark and votes are on the post itself). On a phone, tap
+  a title to open it under the title, pushing the list down, and tap again to close it; tap the opening
+  lines or *Open →* to read the post. The printer's marks are gone, and Muse's Pick is called
+  **Chef's Choice** ("Fresh today. I'd start with these.").
+
+**Pull to refresh:** on Today, at the top of the page, pull down further and let go (or, on a computer,
+keep scrolling up past the top). A reload symbol spins while your blogs are checked, then the page
+shows what's new.
 
 **The read circle** shows how far you got: empty when you haven't started, a slice while you're
-partway (at most 85% full), and full only at 100%: you reached the end of the post, or marked it read. Click it to mark a post read or unread.
+partway (at most 85% full), and full only at 100%: you reached the end of the post, or marked it read. Click it to mark a post read or unread; a short message confirms which.
 
 **Advanced settings** (off by default, at the bottom of Settings) add a fourth view, **Custom**: start
 from any of the three, then choose what each post shows (date, reading time, read circle, heart, read

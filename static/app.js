@@ -108,9 +108,9 @@ systemLight.addEventListener('change', () => applyAccent());
 const VIEWS = [
   ['cards', 'Magazine', 'Each blog’s newest post large, with summary and picture.'],
   ['titles', 'List', 'One line per post, with date, length and buttons.'],
-  ['minimal', 'dynomight', 'Just “Title (5m)”, no colours. Point at a post, or tap its (5m), for a preview with the buttons.'],
+  ['minimal', 'dynomight', 'Just the titles and reading time, no colours. Point at a post, or tap it, for a short preview.'],
 ];
-const CUSTOM_VIEW = ['custom', 'Custom', 'Your own mix, set under Advanced settings below.'];
+const CUSTOM_VIEW = ['custom', 'Custom', 'Your own mix, set under Advanced settings at the bottom of this page.'];
 // What each view shows. A custom profile starts from one of these and is kept in prefs.custom,
 // so it travels with backups and sync files like every other setting.
 const PRESETS = {
@@ -136,6 +136,7 @@ function setView(k) {
 function applyLook() {
   const L = look(), root = document.documentElement, custom = viewOf() === 'custom';
   root.classList.toggle('mf-minimal', L.base === 'minimal');
+  root.classList.toggle('mf-list', L.base === 'titles');
   root.classList.toggle('mf-noprint', !L.print);
   root.classList.toggle('mf-lines', custom && L.lines != null);
   root.classList.toggle('mf-nosum', L.lines === 0);
@@ -159,9 +160,10 @@ function applyAccent() {
   // The logo keeps its purple whatever the accent, except grey (for people who want no colour).
   // Dark: white dot, purple ». Light: purple dot, grey ».
   const grey = name === 'grey';
+  root.classList.toggle('mf-grey', grey);   // List view drops its colours with the grey scheme
   st.setProperty('--logo-dot', light && !grey ? '#9139df' : 'currentColor');   // grey + light: the dot is the wordmark's ink
   st.setProperty('--logo-chev', light ? '#9a94a3' : (grey ? ACCENTS.grey : '#c58afa'));
-  st.setProperty('--accent-ink', light ? '#1b1820' : '#0d0714');
+  st.setProperty('--accent-ink', light ? '#2e2b35' : '#0d0714');
   st.setProperty('--accent-fill', light ? LIGHT_FILLS[name] : c);
   st.setProperty('--accent', c);
   st.setProperty('--accent-2', `color-mix(in srgb, ${c} 80%, black)`);
@@ -198,8 +200,7 @@ function agoEl(ts, attrs = {}) {
   return h('span', { ...attrs, title: full || null }, ago(ts).replace(/ ago$/, ''));
 }
 const minutes = w => w < 120 ? 'short' : Math.max(1, Math.round(w / 230)) + ' min';
-const mins = w => w < 120 ? '<1m' : Math.max(1, Math.round(w / 230)) + 'm';   // "7m": the short form on post lines
-const minutesShort = w => '(' + mins(w) + ')';
+const mins = w => Math.max(1, Math.round(w / 230)) + 'm';   // "7m": the short form on post lines; a very short post reads "1m"
 const feedTitle = (fid, pid) => S.feeds[fid]?.title || (pid && S.user.saved?.[pid]?.feedTitle) || '(blog no longer followed)';
 // What a blog is about, best source first: your own note, then how the site
 // describes itself, then the feed's tagline.
@@ -509,7 +510,7 @@ function readButton(p, onchange) {
   const label = on ? 'Read. Click to mark unread' : share >= 0.03 ? `${pct}% read, reopens where you stopped. Click to mark read` : 'Not read yet. Click to mark read';
   return h('button', { class: 'fr-rate read' + (on ? ' on' : share >= 0.03 ? ' part' : ''), title: label,
     'aria-label': label, 'aria-pressed': String(on),
-    onclick: (ev) => { ev.preventDefault(); toggleRead(p); onchange?.(); } }, readIcon(share));
+    onclick: (ev) => { ev.preventDefault(); toggleRead(p); toast(isRead(p) ? 'Marked as read.' : 'Marked as unread.'); onchange?.(); } }, readIcon(share));
 }
 // "Mark all as read" for a list, with a few seconds to undo. Bulk marks are
 // remembered as manual, so they say nothing to the Muse about your taste.
@@ -552,7 +553,8 @@ narrowScreen.addEventListener('change', () => { if (!location.hash.startsWith('#
 function postItem(p, opts = {}) {
   const { showBlog = false, fade = false, explain = false } = opts;
   const L = look(), minimal = L.base === 'minimal';
-  const variant = minimal ? 'compact' : (opts.variant || 'row');
+  // List view is one line per post everywhere, Everything and Saved included; dynomight is titles only.
+  const variant = minimal || (L.base === 'titles' && ['row', 'mini'].includes(opts.variant || 'row')) ? 'compact' : (opts.variant || 'row');
   const why = explain ? hiddenWhy(p, { ignoreLevel: true }) : null;
   const r = S.user.reads[p.id];
   const cls = ['fr-item', 'fr-' + variant];
@@ -573,14 +575,16 @@ function postItem(p, opts = {}) {
   const underImg = img && rates && !narrowScreen.matches && (variant === 'mini' || variant === 'row' || variant === 'lead');
   const meta = h('div', { class: 'fr-meta' },
     showBlog && variant !== 'lead' && !minimal ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null,
-    L.date ? agoEl(p.date) : null, L.length && !minimal ? h('span', { title: minutes(p.words) + (p.words >= 120 ? ' read' : '') }, mins(p.words)) : null,
+    // List view writes it out like dynomight's preview: "6d ago  (7 min)  ●"; Magazine keeps the short "6d · 7m".
+    L.date ? (L.base === 'titles' ? h('span', { title: new Date(p.date * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) }, ago(p.date)) : agoEl(p.date)) : null,
+    L.length && !minimal ? h('span', { title: minutes(p.words) + (p.words >= 120 ? ' read' : '') }, L.base === 'titles' ? '(' + Math.max(1, Math.round(p.words / 230)) + ' min)' : mins(p.words)) : null,
     L.read ? h('span', { class: 'fr-readstate' }, readButton(p, rerender)) : null,
     why ? h('span', { class: 'fr-why' }, why) : null,
     underImg ? null : rates);
   const hasMeta = meta.childElementCount > 0;
   if (minimal) {
     el.classList.add('fr-min');
-    const len = L.length ? minutesShort(p.words) : '⋯';
+    const len = L.length ? '(' + Math.max(1, Math.round(p.words / 230)) + ' min)' : '⋯';   // dynomight: "(7 min)" on its own line
     const toggle = L.peek ? h('button', { class: 'fr-len', type: 'button', 'aria-expanded': 'false',
       'aria-label': `${minutes(p.words)}${p.words >= 120 ? ' read' : ''}. Show details`, title: 'Details' }, len)
       : L.length ? h('span', { class: 'fr-len', title: minutes(p.words) + (p.words >= 120 ? ' read' : '') }, len) : null;
@@ -621,7 +625,9 @@ function peekCard(p, row) {
   const draw = () => fill(card,
     h('div', { class: 'fr-meta' },
       h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)),
-      agoEl(p.date), h('span', {}, minutesShort(p.words)),   // "(5m)", the same as beside the title
+      // In the opened post there's room for the words: "2d ago" and "(9 min)".
+      h('span', { title: p.date ? new Date(p.date * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : null }, ago(p.date)),
+      h('span', {}, '(' + Math.max(1, Math.round(p.words / 230)) + ' min)'),
       h('span', { class: 'fr-readstate' }, readButton(p, refresh))),
     sumEl.textContent ? sumEl : null,
     h('div', { class: 'fr-rates fr-peek-actions' }, h('a', { class: 'fr-peek-open', href: '#/post/' + p.id }, 'Open →'), saveButton(p, refresh), laterButton(p, refresh),
@@ -671,19 +677,25 @@ function attachPeek(row, p, toggle) {
     for (const o of document.querySelectorAll('.fr-item.open')) if (o !== row) closePeek(o);
     row.classList.toggle('open', open);
     toggle?.setAttribute('aria-expanded', String(open));
+    openPeekId = open ? p.id : null;
   };
   toggle?.addEventListener('click', flip);
   // Phones: tapping the title opens and closes the preview; the post opens from the preview's text.
   // (With a mouse or keyboard the title still opens the post straight away.)
   row.querySelector('.fr-t')?.addEventListener('click', (ev) => { if (noHover.matches) flip(ev); });
+  // A vote or heart redraws the list: keep the preview that was open open.
+  if (openPeekId === p.id) { ensure(); row.classList.add('open'); toggle?.setAttribute('aria-expanded', 'true'); }
 }
+let openPeekId = null;   // the post whose preview is open (phones), kept across redraws of the list
 const noHover = matchMedia('(hover: none)'), hoverable = matchMedia('(hover: hover)');
 function closePeek(row) {
+  if (row.classList.contains('open')) openPeekId = null;
   row.classList.remove('open');
   row.querySelector('.fr-len')?.setAttribute('aria-expanded', 'false');
 }
 // A tap or click anywhere else, or Esc, closes an opened preview.
 document.addEventListener('click', (ev) => {
+  if (!ev.target.isConnected) return;   // a button inside the preview redrew itself (a vote, a heart): not "elsewhere"
   for (const o of document.querySelectorAll('.fr-item.open')) if (!o.contains(ev.target)) closePeek(o);
 });
 document.addEventListener('keydown', (ev) => {
@@ -807,7 +819,7 @@ function viewSample(k) {
 function viewChooser() {
   return h('section', { class: 'fr-card fr-chooser', 'aria-labelledby': 'fr-chooser-h' },
     h('h2', { id: 'fr-chooser-h' }, 'How much should each post show?'),
-    h('div', { class: 'fr-chooser-opts' }, ...VIEWS.map(([k, label, desc]) => h('button', {
+    h('div', { class: 'fr-chooser-opts' }, ...VIEWS.filter(([k]) => k !== 'titles').map(([k, label, desc]) => h('button', {   // first run: two clear choices; List is in Settings
       class: 'fr-chooser-opt' + (viewOf() === k ? ' on' : ''), 'aria-pressed': String(viewOf() === k),
       onclick: () => { setView(k); route(); } }, viewSample(k), h('strong', {}, label), h('span', {}, desc)))),
     h('p', { class: 'fr-sub' }, 'You can change this any time in Settings.'));
@@ -1207,7 +1219,6 @@ function viewSettings() {
     h('p', { class: 'fr-sub' }, `The reader has learned from ${nread} post${nread === 1 ? '' : 's'} you opened and ${nr} vote${nr === 1 ? '' : 's'}.`,
       nr ? h('button', { class: 'fr-btn link', onclick: () => { if (confirm('Forget all your up/down votes?')) { for (const k of Object.keys(S.user.ratings)) patchUser(['ratings', k], null); model = train(); viewSettings(); } } }, ' Forget votes') : null),
     h('label', { class: 'fr-field' }, h('strong', {}, 'Posts per blog on Home '), per),
-    advancedSettings(),
     h('h2', {}, 'Global filters'),
     h('p', { class: 'fr-sub' }, 'Filters for a single blog live on that blog’s page. These apply everywhere:'),
     globalRules(),
@@ -1229,6 +1240,7 @@ function viewSettings() {
           h('a', { href: 'https://github.com/daijal/mighty_feed/releases', target: '_blank', rel: 'noopener noreferrer' }, 'the Releases page'),
           ': download the new copy and use it instead of this one. Your blogs and reading history stay where they are.'),
       S.canQuit ? quitBox() : null),
+    advancedSettings(),   // last, small: for people with strong preferences
   );
 }
 // A Settings section that opens when you click its title. Which ones are open is remembered
@@ -1253,7 +1265,7 @@ function advancedSettings() {
     if (!sw.checked && p.layout === 'custom') patchUser(['prefs', 'layout'], customLook().base, { now: true });
     applyAccent(); viewSettings();
   });
-  const head = h('label', { class: 'fr-field' }, sw, h('strong', {}, ' Advanced settings'),
+  const head = h('label', { class: 'fr-field fr-adv-toggle' }, sw, h('span', {}, ' Advanced settings'),
     h('span', { class: 'fr-sub small' }, ' for users with strong preferences ;)'));
   if (!on) return head;
   const c = customLook();
@@ -1683,6 +1695,7 @@ let steady = null, keepSteady = false;
 function route() {
   if (reading) { saveProgress(true); reading = null; }
   pop.hidden = true;
+  openPeekId = null;
   const [path, query] = (location.hash.slice(1) || '/home').split('?');
   const params = new URLSearchParams(query || '');
   const [, view, rawArg] = path.split('/');
@@ -1771,5 +1784,48 @@ addEventListener('mf-updated', async () => {
   const busy = document.activeElement?.closest?.('input, textarea, select');
   if (!busy && scrollY < 80 && !location.hash.startsWith('#/post/') && !location.hash.startsWith('#/subs')) route();
 });
+
+// Pull to refresh on Today, as in phone apps: at the top of the page, pull further down and let go,
+// and a reload symbol spins while the blogs are checked; then the page redraws. No message.
+// On a computer, scrolling up past the top with the wheel or touchpad does the same.
+const onToday = () => ['', '#', '#/', '#/home'].includes(location.hash);
+const PULL_AT = 70;
+const ptr = h('div', { class: 'fr-ptr', 'aria-hidden': 'true' });
+ptr.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg>';
+document.body.append(ptr);
+let ptrBusy = false;
+const ptrShow = (d) => { ptr.style.setProperty('--pull', Math.min(d, PULL_AT * 1.3) + 'px'); ptr.style.setProperty('--turn', (d / PULL_AT * 270) + 'deg'); ptr.classList.toggle('ready', d >= PULL_AT); ptr.classList.toggle('on', d > 4); };
+const ptrHide = () => { ptr.classList.remove('on', 'ready', 'spin'); ptr.style.setProperty('--pull', '0px'); };
+async function refreshFromTop() {
+  if (ptrBusy || !onToday()) { ptrHide(); return; }
+  ptrBusy = true;
+  ptr.classList.add('on', 'spin'); ptr.style.setProperty('--pull', PULL_AT + 'px');
+  const started = Date.now();
+  try { await api('POST', '/api/refresh', {}); } catch { /* offline or not supported: still reload what we have */ }
+  try { await load(); } catch { /* keep what we have */ }
+  await new Promise(r => setTimeout(r, Math.max(0, 600 - (Date.now() - started))));   // spin long enough to be seen
+  if (onToday()) route();
+  ptrHide(); ptrBusy = false;
+}
+let pullFrom = null, pullDist = 0;
+addEventListener('touchstart', (e) => { pullFrom = scrollY <= 0 && onToday() && !ptrBusy ? e.touches[0].clientY : null; pullDist = 0; }, { passive: true });
+addEventListener('touchmove', (e) => {
+  if (pullFrom == null) return;
+  if (scrollY > 0) { pullFrom = null; ptrHide(); return; }
+  pullDist = Math.max(0, (e.touches[0].clientY - pullFrom) * .5);   // resistance, like the apps
+  ptrShow(pullDist);
+}, { passive: true });
+addEventListener('touchend', () => {
+  if (pullFrom == null) return;
+  pullFrom = null;
+  if (pullDist >= PULL_AT) refreshFromTop(); else ptrHide();
+}, { passive: true });
+let wheelPull = 0, wheelTimer = 0;
+addEventListener('wheel', (e) => {
+  if (!onToday() || ptrBusy || scrollY > 0 || e.deltaY >= 0) { wheelPull = 0; return; }
+  wheelPull += -e.deltaY * .25; ptrShow(wheelPull);
+  clearTimeout(wheelTimer);
+  wheelTimer = setTimeout(() => { if (wheelPull >= PULL_AT) refreshFromTop(); else ptrHide(); wheelPull = 0; }, 180);   // "let go": the wheel stops
+}, { passive: true });
 
 load().then(route).catch(e => fill(main, h('p', { class: 'fr-err' }, 'Could not reach mighty_feed (is it still running? Start it again, then reload this page): ' + e.message)));
