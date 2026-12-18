@@ -943,3 +943,15 @@ a.fr-peek-sum:hover { color: var(--ink); }
    icons about half a line of the opening text tall. Tap areas stay the same. */
 .fr-peek .fr-rates .fr-rate { font-size: .8rem; }
 .fr-peek .fr-rates .fr-vsep { height: .8rem; }
+
+/* dynomight: each blog's posts hang from a faint vertical line, every title with its reading
+   time on the line under it, tight, and blogs separated by space rather than rules. */
+.mf-minimal .fr-blog.min, .mf-minimal .fr-blog.min:hover { border-top: 0; padding-top: .7rem; margin-bottom: 1rem; }
+.mf-minimal .fr-blog.min .fr-blog-head { margin-bottom: .2rem; }
+.mf-minimal .fr-blog.min .fr-compact-list { margin: 0 0 0 .15rem; padding: 0 0 0 1rem;
+  border-left: 1px solid color-mix(in srgb, var(--line-2) 80%, transparent); }
+.mf-minimal .fr-min { padding: .12rem 0; }
+.mf-minimal .fr-min .fr-t { line-height: 1.22; }
+.mf-minimal .fr-min-line > .fr-len { display: block; margin: .05rem 0 0; line-height: 1.2; }
+.mf-minimal .fr-min-line > button.fr-len { display: block; text-align: left; }
+.mf-minimal .fr-item.fr-min.open > .fr-min-line > .fr-len, .mf-minimal .fr-item.fr-min.peek-on > .fr-min-line > .fr-len { display: none; }

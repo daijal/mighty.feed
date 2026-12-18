@@ -580,7 +580,7 @@ function postItem(p, opts = {}) {
   const hasMeta = meta.childElementCount > 0;
   if (minimal) {
     el.classList.add('fr-min');
-    const len = L.length ? minutesShort(p.words) : '⋯';
+    const len = L.length ? '(' + Math.max(1, Math.round(p.words / 230)) + ' min)' : '⋯';   // dynomight: "(7 min)" on its own line
     const toggle = L.peek ? h('button', { class: 'fr-len', type: 'button', 'aria-expanded': 'false',
       'aria-label': `${minutes(p.words)}${p.words >= 120 ? ' read' : ''}. Show details`, title: 'Details' }, len)
       : L.length ? h('span', { class: 'fr-len', title: minutes(p.words) + (p.words >= 120 ? ' read' : '') }, len) : null;
