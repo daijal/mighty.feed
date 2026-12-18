@@ -198,7 +198,7 @@ function agoEl(ts, attrs = {}) {
   return h('span', { ...attrs, title: full || null }, ago(ts).replace(/ ago$/, ''));
 }
 const minutes = w => w < 120 ? 'short' : Math.max(1, Math.round(w / 230)) + ' min';
-const mins = w => w < 120 ? '<1m' : Math.max(1, Math.round(w / 230)) + 'm';   // "7m": the short form on post lines
+const mins = w => Math.max(1, Math.round(w / 230)) + 'm';   // "7m": the short form on post lines; a very short post reads "1m"
 const minutesShort = w => '(' + mins(w) + ')';
 const feedTitle = (fid, pid) => S.feeds[fid]?.title || (pid && S.user.saved?.[pid]?.feedTitle) || '(blog no longer followed)';
 // What a blog is about, best source first: your own note, then how the site
@@ -623,7 +623,7 @@ function peekCard(p, row) {
       h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)),
       // In the opened post there's room for the words: "2d ago" and "(9 min)".
       h('span', { title: p.date ? new Date(p.date * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : null }, ago(p.date)),
-      h('span', {}, '(' + (p.words < 120 ? '<1 min' : minutes(p.words)) + ')'),
+      h('span', {}, '(' + Math.max(1, Math.round(p.words / 230)) + ' min)'),
       h('span', { class: 'fr-readstate' }, readButton(p, refresh))),
     sumEl.textContent ? sumEl : null,
     h('div', { class: 'fr-rates fr-peek-actions' }, h('a', { class: 'fr-peek-open', href: '#/post/' + p.id }, 'Open →'), saveButton(p, refresh), laterButton(p, refresh),
