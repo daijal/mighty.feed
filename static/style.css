@@ -879,10 +879,9 @@ a.fr-peek-sum:hover { color: var(--ink); }
 .mf-mono :is(.fr-rate.on, .fr-rate.star.on, .fr-rate.up.on, .fr-rate.down.on, .fr-rate.later.on, .fr-rate.read.on, .fr-rate.read.part) {
   color: var(--ink-2); background: none; border-color: transparent; }
 .mf-mono :is(.fr-rate.star, .fr-rate.later, .fr-rate.read, .fr-rate.up, .fr-rate.down):hover { color: var(--ink); }
-/* A chosen vote has no filled shape to show it: it turns full brightness and bolder, and the other
+/* A chosen vote has no filled shape to show it: it turns full brightness, and the other
    vote beside it dims, so the choice reads at a glance without any highlight shape. */
 .mf-mono :is(.fr-rate.up.on, .fr-rate.down.on) { color: var(--ink); background: none; }
-.mf-mono :is(.fr-rate.up.on, .fr-rate.down.on) svg.fr-ic { stroke-width: 2.8; }
 .mf-mono *:has(> .fr-rate.up.on, > .fr-rate.down.on) > :is(.fr-rate.up, .fr-rate.down):not(.on) { color: var(--faint); opacity: .7; }
 .mf-mono .fr-blog.min .fr-blog-name { color: var(--muted); }
 .mf-mono .fr-t:hover { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
@@ -927,3 +926,4 @@ a.fr-peek-sum:hover { color: var(--ink); }
 .fr-item.old { opacity: 1; }
 .fr-item.seen .fr-t { color: color-mix(in srgb, var(--ink) 74%, var(--paper)); font-weight: 500; }
 [data-theme=light] .fr-item.seen .fr-t { color: color-mix(in srgb, var(--ink) 70%, var(--paper)); }
+.mf-mono :is(.fr-rate.up.on, .fr-rate.down.on) svg.fr-ic { stroke-width: 1.75; }   /* same line weight as unchosen: only brightness changes */
