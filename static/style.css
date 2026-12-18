@@ -969,3 +969,25 @@ a.fr-peek-sum:hover { color: var(--ink); }
 /* dynomight: the opened post is just date, length, read circle, opening lines and "Open →".
    The heart, bookmark and votes wait on the post's own page. */
 .mf-minimal .fr-peek .fr-peek-actions > :is(.fr-rate, .fr-vsep) { display: none; }
+
+/* List view: the date line looks like dynomight's opened post ("6d ago  (7 min)  ●", small, no dots),
+   and the heart, bookmark and votes sit at the right end, drawn as they were in that box:
+   a saved heart, bookmark or read circle is a quiet grey fill, only the chosen vote is bright. */
+.mf-list .fr-item .fr-meta { font-size: .72rem; column-gap: .8rem; }
+.mf-list .fr-item .fr-meta > span::before { content: none !important; }
+.mf-list .fr-item .fr-meta .fr-rate.read { font-size: .68rem; }
+.mf-list .fr-item .fr-meta > .fr-rates, .mf-list .fr-item .fr-media .fr-rates { margin-left: auto; }
+.mf-list .fr-item .fr-rates .fr-rate { font-size: .8rem; }
+.mf-list .fr-item .fr-rates .fr-vsep { height: .8rem; background: color-mix(in srgb, var(--faint) 55%, transparent); }
+.mf-list .fr-item :is(.fr-rate.star.on, .fr-rate.later.on, .fr-rate.read.on, .fr-rate.read.part) { color: color-mix(in srgb, var(--muted) 60%, var(--faint)); background: none; }
+.mf-list .fr-item :is(.fr-rate.up.on, .fr-rate.down.on) { color: var(--ink); background: none; }
+.mf-list .fr-item :is(.fr-rate.up.on, .fr-rate.down.on) svg.fr-ic { stroke-width: 1.75; }
+.mf-list .fr-item *:has(> .fr-rate.up.on, > .fr-rate.down.on) > :is(.fr-rate.up, .fr-rate.down):not(.on) { color: var(--faint); opacity: .7; }
+@media (pointer: coarse) { .mf-list .fr-item .fr-meta .fr-rate.read { margin-block: -.65rem; } }
+.mf-list .fr-item .fr-meta > .fr-rates { margin-right: -.55rem; }   /* the last icon lines up with the right edge of the text */
+/* dynomight: every other list of posts (Everything, Saved, a blog's page, Chef's Choice) looks like
+   Today's: no box, the titles hanging from the same faint vertical line. */
+.mf-minimal .fr-card.fr-list:has(> .fr-min), .mf-minimal .fr-card.fr-list:has(> .fr-min):hover {
+  background: none; border: 0; border-radius: 0; box-shadow: none;
+  margin-left: .15rem; padding: 0 0 0 1rem; border-left: 1px solid color-mix(in srgb, var(--line-2) 80%, transparent); }
+.mf-list .fr-item .fr-meta > .fr-meta-blog { flex-basis: 100%; font-size: .78rem; margin-bottom: -.2rem; }   /* Everything, Saved: the blog on its own line above the date */

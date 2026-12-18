@@ -108,7 +108,7 @@ systemLight.addEventListener('change', () => applyAccent());
 const VIEWS = [
   ['cards', 'Magazine', 'Each blog’s newest post large, with summary and picture.'],
   ['titles', 'List', 'One line per post, with date, length and buttons.'],
-  ['minimal', 'dynomight', 'Just “Title (5m)”, no colours. Point at a post, or tap its (5m), for a preview with the buttons.'],
+  ['minimal', 'dynomight', 'Just the titles and reading time, no colours. Point at a post, or tap it, for a short preview.'],
 ];
 const CUSTOM_VIEW = ['custom', 'Custom', 'Your own mix, set under Advanced settings below.'];
 // What each view shows. A custom profile starts from one of these and is kept in prefs.custom,
@@ -136,6 +136,7 @@ function setView(k) {
 function applyLook() {
   const L = look(), root = document.documentElement, custom = viewOf() === 'custom';
   root.classList.toggle('mf-minimal', L.base === 'minimal');
+  root.classList.toggle('mf-list', L.base === 'titles');
   root.classList.toggle('mf-noprint', !L.print);
   root.classList.toggle('mf-lines', custom && L.lines != null);
   root.classList.toggle('mf-nosum', L.lines === 0);
@@ -552,7 +553,8 @@ narrowScreen.addEventListener('change', () => { if (!location.hash.startsWith('#
 function postItem(p, opts = {}) {
   const { showBlog = false, fade = false, explain = false } = opts;
   const L = look(), minimal = L.base === 'minimal';
-  const variant = minimal ? 'compact' : (opts.variant || 'row');
+  // List view is one line per post everywhere, Everything and Saved included; dynomight is titles only.
+  const variant = minimal || (L.base === 'titles' && ['row', 'mini'].includes(opts.variant || 'row')) ? 'compact' : (opts.variant || 'row');
   const why = explain ? hiddenWhy(p, { ignoreLevel: true }) : null;
   const r = S.user.reads[p.id];
   const cls = ['fr-item', 'fr-' + variant];
@@ -573,7 +575,9 @@ function postItem(p, opts = {}) {
   const underImg = img && rates && !narrowScreen.matches && (variant === 'mini' || variant === 'row' || variant === 'lead');
   const meta = h('div', { class: 'fr-meta' },
     showBlog && variant !== 'lead' && !minimal ? h('a', { class: 'fr-meta-blog', href: '#/feed/' + p.feed }, avatar(p.feed, 'xs'), feedTitle(p.feed, p.id)) : null,
-    L.date ? agoEl(p.date) : null, L.length && !minimal ? h('span', { title: minutes(p.words) + (p.words >= 120 ? ' read' : '') }, mins(p.words)) : null,
+    // List view writes it out like dynomight's preview: "6d ago  (7 min)  ●"; Magazine keeps the short "6d · 7m".
+    L.date ? (L.base === 'titles' ? h('span', { title: new Date(p.date * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) }, ago(p.date)) : agoEl(p.date)) : null,
+    L.length && !minimal ? h('span', { title: minutes(p.words) + (p.words >= 120 ? ' read' : '') }, L.base === 'titles' ? '(' + Math.max(1, Math.round(p.words / 230)) + ' min)' : mins(p.words)) : null,
     L.read ? h('span', { class: 'fr-readstate' }, readButton(p, rerender)) : null,
     why ? h('span', { class: 'fr-why' }, why) : null,
     underImg ? null : rates);
@@ -815,7 +819,7 @@ function viewSample(k) {
 function viewChooser() {
   return h('section', { class: 'fr-card fr-chooser', 'aria-labelledby': 'fr-chooser-h' },
     h('h2', { id: 'fr-chooser-h' }, 'How much should each post show?'),
-    h('div', { class: 'fr-chooser-opts' }, ...VIEWS.map(([k, label, desc]) => h('button', {
+    h('div', { class: 'fr-chooser-opts' }, ...VIEWS.filter(([k]) => k !== 'titles').map(([k, label, desc]) => h('button', {   // first run: two clear choices; List is in Settings
       class: 'fr-chooser-opt' + (viewOf() === k ? ' on' : ''), 'aria-pressed': String(viewOf() === k),
       onclick: () => { setView(k); route(); } }, viewSample(k), h('strong', {}, label), h('span', {}, desc)))),
     h('p', { class: 'fr-sub' }, 'You can change this any time in Settings.'));
