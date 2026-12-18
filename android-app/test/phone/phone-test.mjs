@@ -95,9 +95,15 @@ const clickText = (sel, text) => run((sel, text) => {
 }, sel, text);
 
 // ---- Android's own screens (the "save as" and "open" pickers) -------------
+// While Android swaps windows (the app → a picker) uiautomator can briefly find no
+// screen at all ("null root node") and write no file: that reads as "nothing yet", and
+// tapText below simply looks again a second later.
 function uiDump() {
-  adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml');
-  return adb('shell', 'cat', '/sdcard/ui.xml');
+  try {
+    adb('shell', 'rm', '-f', '/sdcard/ui.xml');
+    adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml');
+    return adb('shell', 'cat', '/sdcard/ui.xml');
+  } catch { return ''; }
 }
 /** Taps the first on-screen element whose text matches, waiting for it to appear. */
 async function tapText(re, what, timeout = 30000) {
@@ -228,6 +234,8 @@ try {
       const t = document.querySelector('#fr-toast');
       new MutationObserver(() => { if (t.textContent) window.__toasts.push(t.textContent); }).observe(t, { childList: true, subtree: true, characterData: true });
     });
+    // The button sits in the folded "Create backups" section: open it first, as a person would.
+    await run(() => { for (const d of document.querySelectorAll('details.fr-fold')) if (d.textContent.includes('Make a backup file')) d.open = true; });
     await clickText('button', 'Make a backup file');
     await tapText(/^(SAVE|Save)$/, 'the Save button');
     // Wait for the app's own "Saved." (or a failure), not just for "Saving…" to go away.
@@ -249,6 +257,7 @@ try {
   await step('Restore that backup file through Android’s open screen', async () => {
     await run(() => { window.confirm = () => true; location.hash = '#/settings'; });   // "Replace everything here…?" → yes
     await waitFor(() => document.querySelector('input[aria-label="Backup file"]'), 15000, 'the restore button');
+    await run(() => { for (const d of document.querySelectorAll('details.fr-fold')) d.open = true; });   // Settings sections are folded
     await run(() => { document.querySelector('input[aria-label="Backup file"]').click(); });   // Android's own picker opens
     await tapText(/^mightyfeed-backup-.*\.json$/, 'the backup file in the picker', 45000);
     await waitFor(() => document.body.textContent.includes('Restored.'), 300000, 'the restore to finish');
@@ -276,6 +285,7 @@ try {
     await sleep(500);
     await run(() => { location.hash = '#/settings'; });
     await waitFor(() => document.querySelector('input[aria-label="Backup file"]'), 15000, 'the restore button');
+    await run(() => { for (const d of document.querySelectorAll('details.fr-fold')) d.open = true; });   // Settings sections are folded
     await run(() => { const t = document.getElementById('fr-toast'); if (t) t.textContent = ''; document.querySelector('input[aria-label="Backup file"]').click(); });
     await tapText(/^mightyfeed-old-backup-big\.json$/, 'the old backup in the picker', 45000);
     await waitFor(() => /^(Restored|Restore failed)/.test(document.getElementById('fr-toast')?.textContent || ''), 300000, 'the restore to finish');
