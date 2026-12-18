@@ -955,3 +955,14 @@ a.fr-peek-sum:hover { color: var(--ink); }
 .mf-minimal .fr-min-line > .fr-len { display: block; margin: .05rem 0 0; line-height: 1.2; }
 .mf-minimal .fr-min-line > button.fr-len { display: block; text-align: left; }
 .mf-minimal .fr-item.fr-min.open > .fr-min-line > .fr-len, .mf-minimal .fr-item.fr-min.peek-on > .fr-min-line > .fr-len { display: none; }
+/* Opened post, matched to the approved mockup: a smaller date line. */
+.fr-peek .fr-meta { font-size: .72rem; column-gap: .8rem; }
+.fr-peek .fr-meta .fr-rate.read { font-size: .68rem; }
+
+
+@media (pointer: coarse) { .fr-peek .fr-meta .fr-rate.read { margin-block: -.65rem; } }   /* big tap area, but it doesn't make the date line tall */
+@media (pointer: coarse) { .fr-peek { padding-top: 1.1rem; } .fr-peek .fr-peek-sum { margin-top: .7rem; } }
+/* dynomight, opened post: a saved heart, bookmark or read circle is a quiet grey fill;
+   only the chosen vote stands out bright. */
+.mf-mono .fr-peek :is(.fr-rate.star.on, .fr-rate.later.on, .fr-rate.read.on, .fr-rate.read.part) { color: color-mix(in srgb, var(--muted) 60%, var(--faint)); }
+.fr-peek .fr-rates .fr-vsep { background: color-mix(in srgb, var(--faint) 55%, transparent); }
