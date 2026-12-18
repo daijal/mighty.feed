@@ -927,3 +927,12 @@ a.fr-peek-sum:hover { color: var(--ink); }
 .fr-item.seen .fr-t { color: color-mix(in srgb, var(--ink) 74%, var(--paper)); font-weight: 500; }
 [data-theme=light] .fr-item.seen .fr-t { color: color-mix(in srgb, var(--ink) 70%, var(--paper)); }
 .mf-mono :is(.fr-rate.up.on, .fr-rate.down.on) svg.fr-ic { stroke-width: 1.75; }   /* same line weight as unchosen: only brightness changes */
+
+/* The opened post (dynomight): no "·" between date, length and read circle, just space;
+   the action icons a size up so they hold their own next to the serif text,
+   and the read circle a size down so a filled one doesn't outweigh the date. */
+.fr-peek .fr-meta > span::before { content: none !important; }
+.fr-peek .fr-meta { column-gap: .75rem; }
+.fr-peek .fr-rates .fr-rate { font-size: 1.25rem; }
+.fr-peek .fr-meta .fr-rate.read { font-size: .8rem; }
+.fr-peek .fr-rates .fr-vsep { height: 1.15rem; }
