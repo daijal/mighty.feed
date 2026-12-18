@@ -160,6 +160,7 @@ function applyAccent() {
   // The logo keeps its purple whatever the accent, except grey (for people who want no colour).
   // Dark: white dot, purple ». Light: purple dot, grey ».
   const grey = name === 'grey';
+  root.classList.toggle('mf-grey', grey);   // List view drops its colours with the grey scheme
   st.setProperty('--logo-dot', light && !grey ? '#9139df' : 'currentColor');   // grey + light: the dot is the wordmark's ink
   st.setProperty('--logo-chev', light ? '#9a94a3' : (grey ? ACCENTS.grey : '#c58afa'));
   st.setProperty('--accent-ink', light ? '#1b1820' : '#0d0714');
@@ -1785,32 +1786,47 @@ addEventListener('mf-updated', async () => {
   if (!busy && scrollY < 80 && !location.hash.startsWith('#/post/') && !location.hash.startsWith('#/subs')) route();
 });
 
-// Today refreshes itself when you scroll back up to the very top (or pull down while at the top on a
-// phone): it checks the blogs for new posts and redraws. At most once every two minutes, so going up
-// and down the page doesn't keep fetching.
+// Pull to refresh on Today, as in phone apps: at the top of the page, pull further down and let go,
+// and a reload symbol spins while the blogs are checked; then the page redraws. No message.
+// On a computer, scrolling up past the top with the wheel or touchpad does the same.
 const onToday = () => ['', '#', '#/', '#/home'].includes(location.hash);
-let topRefreshAt = 0, wentDown = false, topBusy = false;
+const PULL_AT = 70;
+const ptr = h('div', { class: 'fr-ptr', 'aria-hidden': 'true' });
+ptr.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg>';
+document.body.append(ptr);
+let ptrBusy = false;
+const ptrShow = (d) => { ptr.style.setProperty('--pull', Math.min(d, PULL_AT * 1.3) + 'px'); ptr.style.setProperty('--turn', (d / PULL_AT * 270) + 'deg'); ptr.classList.toggle('ready', d >= PULL_AT); ptr.classList.toggle('on', d > 4); };
+const ptrHide = () => { ptr.classList.remove('on', 'ready', 'spin'); ptr.style.setProperty('--pull', '0px'); };
 async function refreshFromTop() {
-  if (topBusy || !onToday() || Date.now() - topRefreshAt < 120000) return;
-  topBusy = true; topRefreshAt = Date.now();
-  toast('Checking for new posts…');
-  try {
-    const r = await api('POST', '/api/refresh', {});
-    await load();
-    if (onToday()) route();
-    toast(r?.new ? `${r.new} new post${r.new > 1 ? 's' : ''}.` : 'Nothing new.');
-  } catch { try { await load(); if (onToday()) route(); } catch { /* keep what we have */ } }
-  topBusy = false;
+  if (ptrBusy || !onToday()) { ptrHide(); return; }
+  ptrBusy = true;
+  ptr.classList.add('on', 'spin'); ptr.style.setProperty('--pull', PULL_AT + 'px');
+  const started = Date.now();
+  try { await api('POST', '/api/refresh', {}); } catch { /* offline or not supported: still reload what we have */ }
+  try { await load(); } catch { /* keep what we have */ }
+  await new Promise(r => setTimeout(r, Math.max(0, 600 - (Date.now() - started))));   // spin long enough to be seen
+  if (onToday()) route();
+  ptrHide(); ptrBusy = false;
 }
-addEventListener('scroll', () => {
-  if (!onToday()) { wentDown = false; return; }
-  if (scrollY > 400) wentDown = true;
-  else if (scrollY <= 0 && wentDown) { wentDown = false; refreshFromTop(); }
-}, { passive: true });
-let pullFrom = null;
-addEventListener('touchstart', (e) => { pullFrom = scrollY <= 0 && onToday() ? e.touches[0].clientY : null; }, { passive: true });
+let pullFrom = null, pullDist = 0;
+addEventListener('touchstart', (e) => { pullFrom = scrollY <= 0 && onToday() && !ptrBusy ? e.touches[0].clientY : null; pullDist = 0; }, { passive: true });
 addEventListener('touchmove', (e) => {
-  if (pullFrom != null && scrollY <= 0 && e.touches[0].clientY - pullFrom > 90) { pullFrom = null; refreshFromTop(); }
+  if (pullFrom == null) return;
+  if (scrollY > 0) { pullFrom = null; ptrHide(); return; }
+  pullDist = Math.max(0, (e.touches[0].clientY - pullFrom) * .5);   // resistance, like the apps
+  ptrShow(pullDist);
+}, { passive: true });
+addEventListener('touchend', () => {
+  if (pullFrom == null) return;
+  pullFrom = null;
+  if (pullDist >= PULL_AT) refreshFromTop(); else ptrHide();
+}, { passive: true });
+let wheelPull = 0, wheelTimer = 0;
+addEventListener('wheel', (e) => {
+  if (!onToday() || ptrBusy || scrollY > 0 || e.deltaY >= 0) { wheelPull = 0; return; }
+  wheelPull += -e.deltaY * .25; ptrShow(wheelPull);
+  clearTimeout(wheelTimer);
+  wheelTimer = setTimeout(() => { if (wheelPull >= PULL_AT) refreshFromTop(); else ptrHide(); wheelPull = 0; }, 180);   // "let go": the wheel stops
 }, { passive: true });
 
 load().then(route).catch(e => fill(main, h('p', { class: 'fr-err' }, 'Could not reach mighty_feed (is it still running? Start it again, then reload this page): ' + e.message)));

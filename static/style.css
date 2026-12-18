@@ -924,7 +924,7 @@ a.fr-peek-sum:hover { color: var(--ink); }
 /* Read titles: still a step quieter than unread ones, but crisp and easy to read. They used to be
    dimmed twice (muted colour, then 78% opacity for older posts), which looked smudged on dark. */
 .fr-item.old { opacity: 1; }
-.fr-item.seen .fr-t { color: color-mix(in srgb, var(--ink) 74%, var(--paper)); font-weight: 500; }
+.fr-item.seen .fr-t { color: color-mix(in srgb, var(--ink) 74%, var(--paper)); font-weight: 400; }
 [data-theme=light] .fr-item.seen .fr-t { color: color-mix(in srgb, var(--ink) 70%, var(--paper)); }
 .mf-mono :is(.fr-rate.up.on, .fr-rate.down.on) svg.fr-ic { stroke-width: 1.75; }   /* same line weight as unchosen: only brightness changes */
 
@@ -979,10 +979,12 @@ a.fr-peek-sum:hover { color: var(--ink); }
 .mf-list .fr-item .fr-meta > .fr-rates, .mf-list .fr-item .fr-media .fr-rates { margin-left: auto; }
 .mf-list .fr-item .fr-rates .fr-rate { font-size: .8rem; }
 .mf-list .fr-item .fr-rates .fr-vsep { height: .8rem; background: color-mix(in srgb, var(--faint) 55%, transparent); }
-.mf-list .fr-item :is(.fr-rate.star.on, .fr-rate.later.on, .fr-rate.read.on, .fr-rate.read.part) { color: color-mix(in srgb, var(--muted) 60%, var(--faint)); background: none; }
-.mf-list .fr-item :is(.fr-rate.up.on, .fr-rate.down.on) { color: var(--ink); background: none; }
+/* With the grey colour scheme List goes colourless like dynomight: saved icons a quiet grey fill,
+   the chosen vote bright, the other dimmed. Otherwise it keeps the pink heart and green up-vote. */
+.mf-list.mf-grey .fr-item :is(.fr-rate.star.on, .fr-rate.later.on, .fr-rate.read.on, .fr-rate.read.part) { color: color-mix(in srgb, var(--muted) 60%, var(--faint)); background: none; }
+.mf-list.mf-grey .fr-item :is(.fr-rate.up.on, .fr-rate.down.on) { color: var(--ink); background: none; }
+.mf-list.mf-grey .fr-item *:has(> .fr-rate.up.on, > .fr-rate.down.on) > :is(.fr-rate.up, .fr-rate.down):not(.on) { color: var(--faint); opacity: .7; }
 .mf-list .fr-item :is(.fr-rate.up.on, .fr-rate.down.on) svg.fr-ic { stroke-width: 1.75; }
-.mf-list .fr-item *:has(> .fr-rate.up.on, > .fr-rate.down.on) > :is(.fr-rate.up, .fr-rate.down):not(.on) { color: var(--faint); opacity: .7; }
 @media (pointer: coarse) { .mf-list .fr-item .fr-meta .fr-rate.read { margin-block: -.65rem; } }
 .mf-list .fr-item .fr-meta > .fr-rates { margin-right: -.55rem; }   /* the last icon lines up with the right edge of the text */
 /* dynomight: every other list of posts (Everything, Saved, a blog's page, Chef's Choice) looks like
@@ -995,3 +997,16 @@ a.fr-peek-sum:hover { color: var(--ink); }
 .fr-adv-toggle { margin-top: 2.5rem; font-size: .8rem; color: var(--faint); display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
 .fr-adv-toggle input { width: .9rem; height: .9rem; margin: 0; }
 .fr-adv-toggle .fr-sub { font: inherit; color: inherit; margin: 0; letter-spacing: normal; }
+/* Pull to refresh: a reload symbol that comes down with your finger, turns as you pull, and spins while checking. */
+.fr-ptr { position: fixed; left: 50%; top: 0; z-index: 60; width: 38px; height: 38px; margin-left: -19px; border-radius: 50%;
+  display: grid; place-items: center; color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--line);
+  box-shadow: 0 4px 14px rgba(0,0,0,.3); opacity: 0; pointer-events: none;
+  transform: translateY(calc(var(--pull, 0px) - 30px)); transition: opacity .15s; }
+.fr-ptr.on { opacity: 1; }
+.fr-ptr svg { transform: rotate(var(--turn, 0deg)); opacity: .55; transition: opacity .1s; }
+.fr-ptr.ready svg { opacity: 1; }
+.fr-ptr.spin svg { opacity: 1; animation: fr-spin .8s linear infinite; }
+.fr-ptr:not(.on) { transition: opacity .15s, transform .2s ease; }
+@keyframes fr-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .fr-ptr.spin svg { animation-duration: 2.4s; } }
+html { overscroll-behavior-y: contain; }   /* our own pull-to-refresh replaces the browser's */

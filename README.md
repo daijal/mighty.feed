@@ -114,7 +114,8 @@ The third, **List**, is under Settings → View.
 
 - **Magazine:** each blog's newest post large, with its summary and picture.
 - **List:** one line per post, everywhere (Today, Everything, Saved): the title, then *6d ago (7 min) ●*
-  and, at the right end, the heart, bookmark and votes.
+  and, at the right end, the heart, bookmark and votes (in colour, unless you picked the grey colour
+  scheme).
 - **dynomight mode** (named after dynomight, whose request it was): titles only, each with *(7 min)* under
   it, a blog's posts hanging from a faint vertical line, no colours. Point at a title for a moment and a
   small card fades in under it, over the list (nothing moves): date, reading time, read circle and opening
@@ -123,8 +124,9 @@ The third, **List**, is under Settings → View.
   lines or *Open →* to read the post. The printer's marks are gone, and Muse's Pick is called
   **Chef's Choice** ("Fresh today. I'd start with these.").
 
-**Fresh on the way up:** on Today, scrolling back up to the very top (or pulling down at the top on a
-phone) checks your blogs for new posts, at most once every two minutes.
+**Pull to refresh:** on Today, at the top of the page, pull down further and let go (or, on a computer,
+keep scrolling up past the top). A reload symbol spins while your blogs are checked, then the page
+shows what's new.
 
 **The read circle** shows how far you got: empty when you haven't started, a slice while you're
 partway (at most 85% full), and full only at 100%: you reached the end of the post, or marked it read. Click it to mark a post read or unread; a short message confirms which.
