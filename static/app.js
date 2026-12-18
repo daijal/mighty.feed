@@ -201,7 +201,6 @@ function agoEl(ts, attrs = {}) {
 }
 const minutes = w => w < 120 ? 'short' : Math.max(1, Math.round(w / 230)) + ' min';
 const mins = w => Math.max(1, Math.round(w / 230)) + 'm';   // "7m": the short form on post lines; a very short post reads "1m"
-const minutesShort = w => '(' + mins(w) + ')';
 const feedTitle = (fid, pid) => S.feeds[fid]?.title || (pid && S.user.saved?.[pid]?.feedTitle) || '(blog no longer followed)';
 // What a blog is about, best source first: your own note, then how the site
 // describes itself, then the feed's tagline.
