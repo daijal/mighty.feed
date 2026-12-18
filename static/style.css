@@ -931,7 +931,8 @@ a.fr-peek-sum:hover { color: var(--ink); }
 /* The opened post (dynomight): no "·" between date, length and read circle, just space;
    the read circle a size down so a filled one doesn't outweigh the date. */
 .fr-peek .fr-meta > span::before { content: none !important; }
-.fr-peek .fr-meta { column-gap: .75rem; }
+.fr-peek .fr-meta { column-gap: 1rem; }
+.fr-peek .fr-readstate > .fr-rate.read:first-child { margin-left: 0; }   /* same gap before the circle as between date and length */
 .fr-peek .fr-meta .fr-rate.read { font-size: .8rem; }
 /* While a post is opened its "(5m)" moves into the box, so the title line drops it. */
 .fr-item.fr-min.open > .fr-min-line > .fr-len, .fr-item.fr-min.peek-on > .fr-min-line > .fr-len { display: none; }
