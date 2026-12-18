@@ -1505,8 +1505,13 @@ async function viewPost(pid) {
   patchUser(['reads', pid], { ...prev, opened: prev.opened || Date.now(), last: Date.now(), max: prev.max || 0, pos: prev.pos || 0 });
   const article = h('article', { class: 'fr-article' });
   const dek = p.summary ? h('p', { class: 'fr-dek' }, p.summary) : null;
-  const actionButtons = () => [readButton(p, () => fill(actions, ...actionButtons())), saveButton(p, () => fill(actions, ...actionButtons())), laterButton(p, () => fill(actions, ...actionButtons())), ...rateButtons(p, () => fill(actions, ...actionButtons()))];
+  // A vote, heart or read mark redraws only the two button rows (top and bottom), never the page:
+  // redrawing the page would empty the article for a moment and make it jump.
+  const redraw = () => { fill(actions, ...actionButtons()); fill(endRate, ...endButtons()); };
+  const actionButtons = () => [readButton(p, redraw), saveButton(p, redraw), laterButton(p, redraw), ...rateButtons(p, redraw)];
+  const endButtons = () => ['More like this, or less?', ...rateButtons(p, redraw), h('span', { class: 'fr-end-sep' }), saveButton(p, redraw), laterButton(p, redraw)];
   const actions = h('span', {}, ...actionButtons());
+  const endRate = h('div', { class: 'fr-end-rate' }, ...endButtons());
   fill(main, 
     h('div', { id: 'fr-progress', 'aria-hidden': 'true' }),
     h('header', { class: 'fr-reader-head' },
@@ -1519,8 +1524,7 @@ async function viewPost(pid) {
           p.link ? h('a', { class: 'fr-btn', href: p.link, target: '_blank', rel: 'noopener noreferrer', id: 'fr-orig' }, 'Original ↗') : null))),
     article,
     h('footer', { class: 'fr-end' },
-      h('div', { class: 'fr-end-rate' }, 'More like this, or less?', ...rateButtons(p, () => viewPost(pid)),
-        h('span', { class: 'fr-end-sep' }), saveButton(p, () => viewPost(pid)), laterButton(p, () => viewPost(pid))),
+      endRate,
       h('a', { class: 'fr-end-blog', href: '#/feed/' + p.feed }, avatar(p.feed), h('span', {}, 'More from ', h('strong', {}, feedTitle(p.feed)))),
       h('a', { class: 'fr-btn', href: '#/home' }, '← Home')),
   );
@@ -1763,12 +1767,11 @@ addEventListener('keydown', e => {
   if (e.key === '/') { e.preventDefault(); location.hash = '#/blogs'; }
   else if (e.key === 'Escape') { if (!pop.hidden) pop.hidden = true; else if (inPost) history.back(); }
   else if (inPost && (e.key === '+' || e.key === '=' || e.key === '-')) {
-    const p = S.posts[location.hash.slice(7)]; if (!p) return;
-    const y = e.key === '-' ? -1 : 1; rate(p, S.user.ratings[p.id] === y ? 0 : y); route();
+    qs('.fr-actions .fr-rate.' + (e.key === '-' ? 'down' : 'up'))?.click();   // redraws the buttons only, the page stays put
   } else if (inPost && e.key === 'o') qs('#fr-orig')?.click();
-  else if (inPost && e.key === 'm') { const b = qs('.fr-actions .fr-rate.read'); if (b) { b.click(); toast(b.getAttribute('aria-pressed') === 'true' ? 'Marked as unread.' : 'Marked as read.'); } }
-  else if (inPost && e.key === 'l') { const p = S.posts[location.hash.slice(7)]; if (p) { toggleLater(p); route(); } }
-  else if (inPost && e.key === 's') { const p = S.posts[location.hash.slice(7)]; if (p) { toggleSave(p); route(); } }
+  else if (inPost && e.key === 'm') qs('.fr-actions .fr-rate.read')?.click();
+  else if (inPost && e.key === 'l') qs('.fr-actions .fr-rate.later')?.click();
+  else if (inPost && e.key === 's') qs('.fr-actions .fr-rate.star')?.click();
 });
 
 // Refresh what's shown when you come back to the tab (no reload needed).
