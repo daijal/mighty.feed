@@ -488,7 +488,7 @@ main { max-width: 56rem; margin: 0 auto; padding: 1.8rem 1.5rem 6rem; }
 .fr-rate.down.on { background: none; color: var(--down); }
 .fr-rate.star.on { background: none; border: 0; color: var(--heart); }
 .fr-rate.on svg { fill: currentColor; stroke: currentColor; }
-.fr-vsep { height: .9rem; margin: 0 .25rem; background: var(--line-2); }
+.fr-vsep { height: .9rem; margin: 0 .25rem; background: var(--faint); }
 .fr-actions .fr-rate, .fr-end-rate .fr-rate { width: 32px; height: 32px; font-size: 1.1rem; }
 /* colour swatches */
 .fr-swatches { display: inline-flex; gap: .5rem; vertical-align: middle; flex-wrap: wrap; }
@@ -879,6 +879,8 @@ a.fr-peek-sum:hover { color: var(--ink); }
 .mf-mono :is(.fr-rate.on, .fr-rate.star.on, .fr-rate.up.on, .fr-rate.down.on, .fr-rate.later.on, .fr-rate.read.on, .fr-rate.read.part) {
   color: var(--ink-2); background: none; border-color: transparent; }
 .mf-mono :is(.fr-rate.star, .fr-rate.later, .fr-rate.read, .fr-rate.up, .fr-rate.down):hover { color: var(--ink); }
+/* A chosen vote has no filled shape to show it, so it gets full ink and a soft disc behind it. */
+.mf-mono :is(.fr-rate.up.on, .fr-rate.down.on) { color: var(--ink); background: color-mix(in srgb, var(--ink) 15%, transparent); border-radius: 50%; }
 .mf-mono .fr-blog.min .fr-blog-name { color: var(--muted); }
 .mf-mono .fr-t:hover { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 /* Phones: date, length, read circle and the four buttons fit one line, with full 44px tap areas. */
@@ -910,3 +912,15 @@ a.fr-peek-sum:hover { color: var(--ink); }
 
 /* On Today the blog's name is already the heading above: don't repeat it in an opened post. */
 .fr-blog .fr-peek .fr-meta-blog { display: none; }
+
+/* Post page buttons: one row, every button the same size, centred on one line, even gaps. */
+.fr-actions > span { display: inline-flex; align-items: center; gap: .15rem; }
+.fr-actions .fr-rate.fr-rate { width: 40px; height: 40px; padding: 0; margin: 0; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; }
+.fr-actions .fr-rate svg { display: block; }
+@media (pointer: coarse) { .fr-actions .fr-rate.fr-rate { width: 44px; height: 44px; } .fr-actions > span { gap: 0; } }
+
+/* Read titles: still a step quieter than unread ones, but crisp and easy to read. They used to be
+   dimmed twice (muted colour, then 78% opacity for older posts), which looked smudged on dark. */
+.fr-item.old { opacity: 1; }
+.fr-item.seen .fr-t { color: color-mix(in srgb, var(--ink) 74%, var(--paper)); font-weight: 500; }
+[data-theme=light] .fr-item.seen .fr-t { color: color-mix(in srgb, var(--ink) 70%, var(--paper)); }

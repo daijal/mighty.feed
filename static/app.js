@@ -671,19 +671,25 @@ function attachPeek(row, p, toggle) {
     for (const o of document.querySelectorAll('.fr-item.open')) if (o !== row) closePeek(o);
     row.classList.toggle('open', open);
     toggle?.setAttribute('aria-expanded', String(open));
+    openPeekId = open ? p.id : null;
   };
   toggle?.addEventListener('click', flip);
   // Phones: tapping the title opens and closes the preview; the post opens from the preview's text.
   // (With a mouse or keyboard the title still opens the post straight away.)
   row.querySelector('.fr-t')?.addEventListener('click', (ev) => { if (noHover.matches) flip(ev); });
+  // A vote or heart redraws the list: keep the preview that was open open.
+  if (openPeekId === p.id) { ensure(); row.classList.add('open'); toggle?.setAttribute('aria-expanded', 'true'); }
 }
+let openPeekId = null;   // the post whose preview is open (phones), kept across redraws of the list
 const noHover = matchMedia('(hover: none)'), hoverable = matchMedia('(hover: hover)');
 function closePeek(row) {
+  if (row.classList.contains('open')) openPeekId = null;
   row.classList.remove('open');
   row.querySelector('.fr-len')?.setAttribute('aria-expanded', 'false');
 }
 // A tap or click anywhere else, or Esc, closes an opened preview.
 document.addEventListener('click', (ev) => {
+  if (!ev.target.isConnected) return;   // a button inside the preview redrew itself (a vote, a heart): not "elsewhere"
   for (const o of document.querySelectorAll('.fr-item.open')) if (!o.contains(ev.target)) closePeek(o);
 });
 document.addEventListener('keydown', (ev) => {
@@ -1683,6 +1689,7 @@ let steady = null, keepSteady = false;
 function route() {
   if (reading) { saveProgress(true); reading = null; }
   pop.hidden = true;
+  openPeekId = null;
   const [path, query] = (location.hash.slice(1) || '/home').split('?');
   const params = new URLSearchParams(query || '');
   const [, view, rawArg] = path.split('/');
