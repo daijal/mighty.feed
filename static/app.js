@@ -760,6 +760,17 @@ function slogan() {
   return SLOGANS[sloganNow];
 }
 addEventListener('hashchange', () => { if (!/^#\/?(home)?$/.test(location.hash)) sloganNow = null; });
+// Today's pile: blogs you've scrolled past (blog id → its newest post then), and how far down
+// Today you've scrolled since it was last laid out.
+const todayPile = new Map();
+let todayDepth = 0;
+addEventListener('scroll', () => { if (onToday()) todayDepth = Math.max(todayDepth, scrollY); }, { passive: true });
+function pileSeenBlogs() {
+  const seenTo = todayDepth + innerHeight - 80;   // a blog counts as seen once its top was well on screen
+  for (const s of main.querySelectorAll('section.fr-blog[data-fid]')) {
+    if (s.getBoundingClientRect().top + scrollY < seenTo) todayPile.set(s.dataset.fid, s.dataset.top);
+  }
+}
 function viewHome() {
   setNav('home');
   const n = S.user.prefs.perBlog || 3, now = Date.now();
@@ -778,6 +789,17 @@ function viewHome() {
       rows.push({ fid, vis, key: vis[0].date, pinnedTop });
     }
     rows.sort((a, b) => (b.pinnedTop - a.pinnedTop) || (b.key - a.key));
+    // Blogs you scrolled past before a pull-to-refresh go to the bottom, so the top shows ones you
+    // haven't seen yet. A blog leaves the pile when it has a new post; once only pinned blogs (or
+    // none) are left above the pile, the pile is cleared and Today starts over in its usual order.
+    if (todayPile.size) {
+      const piled = r => !r.pinnedTop && todayPile.get(r.fid) === r.vis[0].id;
+      for (const r of rows) if (todayPile.has(r.fid) && !piled(r)) todayPile.delete(r.fid);
+      const fresh = rows.filter(r => !piled(r));
+      if (fresh.every(r => r.pinnedTop)) todayPile.clear();
+      else rows = [...fresh, ...rows.filter(piled)];
+    }
+    todayDepth = 0;
   }
   steady = { view: 'home', rows: rows.map(({ fid, vis, key, pinnedTop }) => ({ fid, key, pinnedTop, ids: vis.map(p => p.id) })) };
   const checked = Math.max(0, ...Object.values(S.feeds).map(f => f.lastFetch || 0));
@@ -792,7 +814,7 @@ function viewHome() {
     rows.length ? markAllBar(rows.flatMap(r => r.vis)) : emptyState(),
     ...rows.map(({ fid, vis, pinnedTop }) => {
       const f = S.feeds[fid];
-      return h('section', { class: 'fr-card fr-blog' + (cards ? '' : ' slim') + (view === 'minimal' ? ' min' : '') },
+      return h('section', { class: 'fr-card fr-blog' + (cards ? '' : ' slim') + (view === 'minimal' ? ' min' : ''), 'data-fid': fid, 'data-top': vis[0].id },
         h('header', { class: 'fr-blog-head' },
           avatar(fid),
           h('div', { class: 'fr-blog-id' },
@@ -1810,7 +1832,7 @@ async function refreshFromTop() {
   try { await api('POST', '/api/refresh', {}); } catch { /* offline or not supported: still reload what we have */ }
   try { await load(); } catch { /* keep what we have */ }
   await new Promise(r => setTimeout(r, Math.max(0, 600 - (Date.now() - started))));   // spin long enough to be seen
-  if (onToday()) route();
+  if (onToday()) { pileSeenBlogs(); window.MF_TOP = true; route(); }   // a fresh Today, not the steady one
   ptrHide(); ptrBusy = false;
 }
 let pullFrom = null, pullDist = 0;
