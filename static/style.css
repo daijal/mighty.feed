@@ -576,12 +576,12 @@ main:focus-visible { outline: none; }
 
 /* ---------- light theme ---------- */
 [data-theme=light] {
-  --paper: #f6f4ef; --surface: #ffffff; --surface-2: #f0ede6; --ink: #1b1820; --ink-2: #3d3845;
+  --paper: #f6f4ef; --surface: #ffffff; --surface-2: #f0ede6; --ink: #2e2b35; --ink-2: #4a4552;
   --muted: #5f5868; --faint: #7a7383; --line: #ddd8ce; --line-2: #ebe7df; --hover-line: #c9c3b8;
   --heart: #c8578f; --down: #b0526a; --up: #3f7d58; --warn: #a3401c;   /* calmer than dark mode's: they sit on a pale page */
   color-scheme: light;
 }
-[data-theme=light] .fr-av { color: #1b1820; }
+[data-theme=light] .fr-av { color: #2e2b35; }
 [data-theme=light] .fr-thumb { border-color: var(--line); }
 [data-theme=light] ::selection { background: var(--accent-soft); }
 [data-theme=light] #fr-toast { background: var(--ink); color: var(--paper); border-color: var(--ink); }

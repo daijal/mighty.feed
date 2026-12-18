@@ -163,7 +163,7 @@ function applyAccent() {
   root.classList.toggle('mf-grey', grey);   // List view drops its colours with the grey scheme
   st.setProperty('--logo-dot', light && !grey ? '#9139df' : 'currentColor');   // grey + light: the dot is the wordmark's ink
   st.setProperty('--logo-chev', light ? '#9a94a3' : (grey ? ACCENTS.grey : '#c58afa'));
-  st.setProperty('--accent-ink', light ? '#1b1820' : '#0d0714');
+  st.setProperty('--accent-ink', light ? '#2e2b35' : '#0d0714');
   st.setProperty('--accent-fill', light ? LIGHT_FILLS[name] : c);
   st.setProperty('--accent', c);
   st.setProperty('--accent-2', `color-mix(in srgb, ${c} 80%, black)`);
