@@ -618,7 +618,7 @@ function postItem(p, opts = {}) {
 // dynomight: one line per post, the same on every page. The title on the left; at the right
 // "5d ago (26 min)", and before it the read circle, bookmark, heart and votes, which show while
 // the pointer is on the line. Touch screens have no pointer: tapping "5d ago (26 min)" shows them.
-// The title opens the post; on a computer, resting on it a moment still pops up the preview.
+// The title opens the post; there's no preview pop-up.
 let openActsId = null;   // the post whose buttons a tap showed (phones), kept across redraws
 function dynoLine(el, p, title, rerender) {
   el.classList.add('fr-min', 'fr-dyno');
@@ -637,7 +637,6 @@ function dynoLine(el, p, title, rerender) {
     h('i', { class: 'fr-vsep', 'aria-hidden': 'true' }), ...rateButtons(p, rerender));
   if (openActsId === p.id) el.classList.add('acts-on');
   el.append(title, acts, when);
-  attachPeek(el, p, null, { tapTitle: false });
   return el;
 }
 
@@ -669,7 +668,7 @@ function peekCard(p, row) {
   });
   return card;
 }
-function attachPeek(row, p, toggle, { tapTitle = true } = {}) {
+function attachPeek(row, p, toggle) {
   let card = null, timer = 0;
   const title = row.querySelector('.fr-t');
   const ensure = () => {
@@ -712,7 +711,7 @@ function attachPeek(row, p, toggle, { tapTitle = true } = {}) {
   toggle?.addEventListener('click', flip);
   // Phones: tapping the title opens and closes the preview; the post opens from the preview's text.
   // (With a mouse or keyboard the title still opens the post straight away.)
-  if (tapTitle) row.querySelector('.fr-t')?.addEventListener('click', (ev) => { if (noHover.matches) flip(ev); });
+  row.querySelector('.fr-t')?.addEventListener('click', (ev) => { if (noHover.matches) flip(ev); });
   // A vote or heart redraws the list: keep the preview that was open open.
   if (openPeekId === p.id) { ensure(); row.classList.add('open'); toggle?.setAttribute('aria-expanded', 'true'); }
 }
