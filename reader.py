@@ -1008,7 +1008,7 @@ class Store:
 STORE = None
 
 
-def subscribe(url, title=None, note=None, categories=None, level=None):
+def subscribe(url, title=None, note=None, categories=None, level=None, save=True):
     feed_url, parsed, r, about = discover(url)
     if about is None:  # we were given the feed itself: ask the blog's home page how it describes itself
         about = site_description(parsed.get("site"), feed_url)
@@ -1027,7 +1027,8 @@ def subscribe(url, title=None, note=None, categories=None, level=None):
         if categories and not f.get("categories"):
             f["categories"] = categories
         STORE.merge(fid, parsed)
-        STORE.save()
+        if save:  # an import saves once every few blogs instead: rewriting the whole store each time is slow
+            STORE.save()
         return f, existed
 
 
@@ -1168,43 +1169,76 @@ def _failure(e, error, kind):
     return {"title": e["title"] or e["url"], "url": e["site"] or e["url"], "error": error, "kind": kind, "entry": e}
 
 
+IMPORT_WORKERS = 6  # blogs fetched at the same time during an import
+
+
 def run_import(entries, waits=(2, 6)):
     with STORE.lock:
         if IMPORT["running"]:
             raise ValueError("an import is already running; wait for it to finish")
         IMPORT.update({"running": True, "paused": False, "stopped": False, "total": len(entries), "done": 0,
                        "added": [], "failed": []})
+    todo = list(enumerate(entries))
+    state = {"streak": 0}  # network failures in a row, across all workers
 
-    def work():
-        net_streak = 0
-        for i, e in enumerate(entries):
-            if net_streak >= 4:  # the network itself is down: stop, and offer a retry
-                with STORE.lock:
-                    IMPORT["stopped"] = True
-                    IMPORT["failed"] += [_failure(r, "not tried: the network stopped answering", "network") for r in entries[i:]]
-                    IMPORT["done"] = len(entries)
-                break
-            err, net = None, False
-            for attempt in range(3):
-                err, net = None, False
-                for url in dict.fromkeys(u for u in (e["url"], e["site"]) if u):  # feed address, then the blog's page
-                    try:
-                        subscribe(url, e["title"], e["note"], e["categories"], e["level"])
-                        err = None
-                        break
-                    except Exception as ex:  # noqa: BLE001
-                        err, net = str(getattr(ex, "reason", None) or ex)[:200], is_network_error(ex)
-                if not err or not net or attempt >= len(waits):
+    def stopped():
+        return state["streak"] >= 4  # the network itself is down: stop, and offer a retry
+
+    def one(e):
+        err, net = None, False
+        for attempt in range(3):
+            if stopped():
+                return "not tried: the network stopped answering", True
+            err, net, down_host = None, False, None
+            for url in dict.fromkeys(u for u in (e["url"], e["site"]) if u):  # feed address, then the blog's page
+                host = _host(url if "://" in url else "https://" + url)
+                if host and host == down_host:
+                    continue  # the same site didn't answer a moment ago
+                try:
+                    subscribe(url, e["title"], e["note"], e["categories"], e["level"], False)
+                    err = None
                     break
-                time.sleep(waits[attempt])  # a network hiccup: wait a little, then try again
-            net_streak = net_streak + 1 if err and net else 0
+                except Exception as ex:  # noqa: BLE001
+                    err, net = str(getattr(ex, "reason", None) or ex)[:200], is_network_error(ex)
+                    if net:
+                        down_host = host
+            if not err or not net or attempt >= len(waits):
+                break
+            time.sleep(waits[attempt])  # a network hiccup: wait a little, then try again
+        return err, net
+
+    def worker():
+        while True:
             with STORE.lock:
+                if not todo or stopped():
+                    return
+                _, e = todo.pop(0)
+            err, net = one(e)
+            with STORE.lock:
+                state["streak"] = state["streak"] + 1 if err and net else 0
                 IMPORT["done"] += 1
                 if err:
                     IMPORT["failed"].append(_failure(e, err, "network" if net else "feed"))
                 else:
                     IMPORT["added"].append({"title": e["title"] or e["url"], "url": e["site"] or e["url"]})
+                if IMPORT["done"] % 10 == 0:
+                    STORE.save()  # new blogs are kept as it goes
+
+    def work():
+        pool = [threading.Thread(target=worker, daemon=True) for _ in range(min(IMPORT_WORKERS, len(entries)) or 1)]
+        for t in pool:
+            t.start()
+        for t in pool:
+            t.join()
         with STORE.lock:
+            if todo:  # stopped early: the rest were never tried
+                IMPORT["stopped"] = True
+                IMPORT["failed"] += [_failure(e, "not tried: the network stopped answering", "network") for _, e in todo]
+                IMPORT["done"] = len(entries)
+                todo.clear()
+            elif stopped():
+                IMPORT["stopped"] = True
+            STORE.save()
             IMPORT["running"] = False
     threading.Thread(target=work, daemon=True).start()
     return len(entries)

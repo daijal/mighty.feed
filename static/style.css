@@ -728,6 +728,7 @@ input, select, textarea { background: var(--surface); color: var(--ink); border-
 .fr-crop-tr { top: 4px; right: 4px; transform: scaleX(-1); }
 .fr-crop-bl { bottom: 4px; left: 4px; transform: scaleY(-1); }
 .fr-crop-br { bottom: 4px; right: 4px; transform: rotate(180deg); }
+@media (max-width: 640px) { .fr-crop.fr-crop-tl { display: none; } }   /* phones: no mark in the top-left corner, beside the logo */
 
 /* Tabs that don't fit: right-aligned with an auto margin instead of justify-content: flex-end,
    so the overflow goes to the right and stays scrollable (flex-end pushed the first tab
@@ -1010,3 +1011,26 @@ a.fr-peek-sum:hover { color: var(--ink); }
 @keyframes fr-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .fr-ptr.spin svg { animation-duration: 2.4s; } }
 html { overscroll-behavior-y: contain; }   /* our own pull-to-refresh replaces the browser's */
+
+/* dynomight: one line per post, the same on every page. The title on the left (it wraps when
+   it's long); at the right "5d ago (26 min)", and before it the read circle, bookmark, heart and
+   votes, shown while the pointer is on the line (touch screens: after tapping the date). */
+.mf-minimal .fr-min.fr-dyno { display: flex; flex-wrap: nowrap; align-items: baseline; gap: .2rem .9rem; }
+.fr-dyno > .fr-t { flex: 1 1 0; min-width: 0; }   /* shrinks and wraps beside the date, never pushes it down */
+.fr-dyno > .fr-dyno-when { flex: none; }
+.fr-dyno-acts { flex: none; align-self: center; margin-left: auto; display: flex; align-items: center; opacity: 0; visibility: hidden; transition: opacity .12s, visibility 0s linear .12s; }
+.fr-dyno-acts .fr-rate { font-size: .8rem; }
+.fr-dyno-acts .fr-rate.read { font-size: .72rem; }
+.fr-dyno-acts .fr-vsep { height: .8rem; background: color-mix(in srgb, var(--faint) 55%, transparent); }
+.fr-dyno:hover .fr-dyno-acts, .fr-dyno:focus-within .fr-dyno-acts, .fr-dyno.acts-on .fr-dyno-acts { opacity: 1; visibility: visible; transition: opacity .12s; }
+/* Touch screens: the buttons take no room until the date is tapped; then they open on a line
+   of their own under the post, at the right, below the date. */
+@media (hover: none) {
+  .fr-dyno-acts { display: none; }
+  .fr-dyno.acts-on .fr-dyno-acts { display: flex; }
+  .mf-minimal .fr-min.fr-dyno.acts-on { flex-wrap: wrap; }
+  .fr-dyno.acts-on > .fr-dyno-acts { order: 3; flex-basis: 100%; justify-content: flex-end; margin: -.2rem -.55rem -.1rem 0; }
+}
+/* A saved heart, bookmark or read circle is a quiet grey fill; only the chosen vote stands out. */
+.mf-mono .fr-dyno :is(.fr-rate.star.on, .fr-rate.later.on, .fr-rate.read.on, .fr-rate.read.part) { color: color-mix(in srgb, var(--muted) 60%, var(--faint)); }
+.fr-dyno .fr-rate.read svg.fr-pie { transform: translateY(-.12em); }
