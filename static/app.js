@@ -920,14 +920,17 @@ function viewBlogs(query = '', params = null) {
   input.addEventListener('input', render);
   const tools = blogTools(params);
   const has = Object.keys(S.feeds).length > 0;
-  fill(main, pageHead('Blogs', 'Grouped by how much you actually read them. Groups change slowly, so things stay where you left them.'),
+  const head = pageHead('Blogs', 'Grouped by how much you actually read them. Groups change slowly, so things stay where you left them.');
+  head.classList.add('fr-blogs-head');
+  head.append(tools.addBtn);
+  fill(main, head, tools.addPanel,
     has ? h('div', { class: 'fr-blogs-search' }, input, editBtn) : null, has ? list : null,
     ...tools.nodes);
   if (has) render();
+  // Opened as "add a blog" (the old Subscriptions address, a blog shared to the app), or no blogs yet: the panel is open.
+  if (!has || params?.has('add') || location.hash.startsWith('#/subs')) tools.openAdd(true);
+  else if (!narrowScreen.matches) input.focus();
   tools.after();
-  // Opened as "add a blog" (the old Subscriptions address, or a blog shared to the app): go to that box.
-  if (params?.has('add') || location.hash.startsWith('#/subs')) tools.addBox.scrollIntoView({ block: 'center' });
-  else if (has && !narrowScreen.matches) input.focus();
 }
 
 // Muse’s Pick (called Chef's choice in the design notes): not comprehensive. A few recent things the model thinks you
@@ -1205,16 +1208,22 @@ function blogTools(params) {
   } });
   const importBox = h('div', { class: 'fr-import', id: 'fr-import' });
   // Shows progress while an import runs, then which blogs couldn't be added and why.
-  const addBox = h('h2', { id: 'fr-add' }, 'Add a blog');
-  const nodes = [
-    addBox,
+  // "Add a blog" opens this panel right under the button at the top of Blogs.
+  const addPanel = h('section', { class: 'fr-addpanel', id: 'fr-add', 'aria-label': 'Add a blog', hidden: true },
     backend.device
       ? h('div', { class: 'fr-banner' }, 'Easiest way: while reading a blog in your browser, tap ', h('strong', {}, 'Share'), ', then ', h('strong', {}, 'mighty_feed'), '. It subscribes to that blog, no feed addresses needed.')
       : h('div', { class: 'fr-banner' }, 'Easiest way: drag ', h('a', { href: bm, class: 'fr-btn', onclick: e => { e.preventDefault(); toast('Drag this button to your bookmarks bar, then click it while you’re on any blog.'); } }, '+ mighty_feed'),
         ' to your bookmarks bar. Then, on any blog, click it to subscribe — no feed addresses needed.'),
     h('form', { class: 'fr-form', onsubmit: e => { e.preventDefault(); doAdd(input.value.trim()); } },
       input, h('button', { class: 'fr-btn primary' }, 'Subscribe'), status),
-    h('p', { class: 'fr-sub' }, 'Paste the blog’s normal web address; the reader finds the feed itself.'),
+    h('p', { class: 'fr-sub' }, 'Paste the blog’s normal web address; the reader finds the feed itself.'));
+  const addBtn = h('button', { class: 'fr-btn primary fr-addbtn', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'fr-add',
+    onclick: () => openAdd(addPanel.hidden) }, '+ Add a blog');
+  const openAdd = (open = true) => {
+    addPanel.hidden = !open; addBtn.setAttribute('aria-expanded', String(open)); addBtn.classList.toggle('on', open);
+    if (open) input.focus();
+  };
+  const nodes = [
     h('h2', {}, 'Import / export'),
     importBox,
     h('div', { class: 'fr-form' }, h('label', {}, 'Import OPML from another reader: ', file),
@@ -1232,7 +1241,7 @@ function blogTools(params) {
     const pre = params?.get('add');
     if (pre) { input.value = pre; history.replaceState(null, '', '#/subs'); doAdd(pre); }
   };
-  return { nodes, after, addBox };
+  return { nodes, after, addPanel, addBtn, openAdd };
 }
 
 function viewSettings() {
