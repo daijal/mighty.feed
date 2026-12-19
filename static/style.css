@@ -1012,25 +1012,33 @@ a.fr-peek-sum:hover { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .fr-ptr.spin svg { animation-duration: 2.4s; } }
 html { overscroll-behavior-y: contain; }   /* our own pull-to-refresh replaces the browser's */
 
-/* dynomight: one line per post, the same on every page. The title on the left (it wraps when
-   it's long); at the right "5d ago (26 min)", and before it the read circle, bookmark, heart and
-   votes, shown while the pointer is on the line (touch screens: after tapping the date). */
+/* dynomight: one line per post, the same on every page. The title on the left, regular weight
+   (unread ones a shade brighter), running all the way to "5d (26 min)" at the right. Pointing at
+   the line shows the read circle, bookmark, heart and votes just before the date, over the end of
+   a long title; they take no room otherwise. Touch screens: after tapping the date, on a line
+   of their own under the post. */
 .mf-minimal .fr-min.fr-dyno { display: flex; flex-wrap: nowrap; align-items: baseline; gap: .2rem .9rem; }
+.mf-minimal .fr-dyno > .fr-t, .mf-minimal .fr-dyno.seen > .fr-t { font-weight: 400; }
 .fr-dyno > .fr-t { flex: 1 1 0; min-width: 0; }   /* shrinks and wraps beside the date, never pushes it down */
-.fr-dyno > .fr-dyno-when { flex: none; }
-.fr-dyno-acts { flex: none; align-self: center; margin-left: auto; display: flex; align-items: center; opacity: 0; visibility: hidden; transition: opacity .12s, visibility 0s linear .12s; }
+.fr-dyno-end { flex: none; position: relative; display: flex; align-items: baseline; }
+.mf-minimal .fr-dyno button.fr-dyno-when { display: inline; margin: 0; line-height: 1.2; white-space: nowrap; color: var(--faint); }
+.fr-dyno-acts { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); display: flex; align-items: center;
+  padding: 0 .55rem 0 1.6rem; background: linear-gradient(to right, transparent, var(--paper) 1.3rem);
+  opacity: 0; visibility: hidden; transition: opacity .12s, visibility 0s linear .12s; }
 .fr-dyno-acts .fr-rate { font-size: .8rem; }
 .fr-dyno-acts .fr-rate.read { font-size: .72rem; }
 .fr-dyno-acts .fr-vsep { height: .8rem; background: color-mix(in srgb, var(--faint) 55%, transparent); }
 .fr-dyno:hover .fr-dyno-acts, .fr-dyno:focus-within .fr-dyno-acts, .fr-dyno.acts-on .fr-dyno-acts { opacity: 1; visibility: visible; transition: opacity .12s; }
-/* Touch screens: the buttons take no room until the date is tapped; then they open on a line
-   of their own under the post, at the right, below the date. */
 @media (hover: none) {
-  .fr-dyno-acts { display: none; }
+  .fr-dyno-end { display: contents; }
+  .fr-dyno-acts { display: none; position: static; transform: none; padding: 0; background: none; }
   .fr-dyno.acts-on .fr-dyno-acts { display: flex; }
   .mf-minimal .fr-min.fr-dyno.acts-on { flex-wrap: wrap; }
-  .fr-dyno.acts-on > .fr-dyno-acts { order: 3; flex-basis: 100%; justify-content: flex-end; margin: -.2rem -.55rem -.1rem 0; }
+  .fr-dyno.acts-on .fr-dyno-acts { order: 3; flex-basis: 100%; justify-content: flex-end; margin: -.2rem -.55rem -.1rem 0; }
 }
+/* dynomight, Today: "Last updated 12m" at the right, in the same small type as the posts' dates. */
+.mf-minimal .fr-masthead > .fr-slogan { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 1rem; }
+.mf-minimal .fr-masthead .fr-checked { margin-left: auto; font-size: .8rem; color: var(--faint); }
 /* A saved heart, bookmark or read circle is a quiet grey fill; only the chosen vote stands out. */
 .mf-mono .fr-dyno :is(.fr-rate.star.on, .fr-rate.later.on, .fr-rate.read.on, .fr-rate.read.part) { color: color-mix(in srgb, var(--muted) 60%, var(--faint)); }
 .fr-dyno .fr-rate.read svg.fr-pie { transform: translateY(-.12em); }

@@ -632,11 +632,11 @@ function dynoLine(el, p, title, rerender) {
       for (const o of document.querySelectorAll('.fr-dyno.acts-on')) if (o !== el) { o.classList.remove('acts-on'); o.querySelector('.fr-dyno-when')?.setAttribute('aria-expanded', 'false'); }
       el.classList.toggle('acts-on', on); when.setAttribute('aria-expanded', String(on));
       openActsId = on ? p.id : null;
-    } }, ago(p.date) + len);
+    } }, ago(p.date).replace(/ ago$/, '') + len);
   const acts = h('span', { class: 'fr-rates fr-dyno-acts' }, readButton(p, rerender), laterButton(p, rerender), saveButton(p, rerender),
     h('i', { class: 'fr-vsep', 'aria-hidden': 'true' }), ...rateButtons(p, rerender));
   if (openActsId === p.id) el.classList.add('acts-on');
-  el.append(title, acts, when);
+  el.append(title, h('span', { class: 'fr-dyno-end' }, acts, when));
   return el;
 }
 
@@ -816,7 +816,7 @@ function viewHome() {
       h('div', { class: 'fr-date' }, new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })),
       h('h1', {}, 'From your blogs'),
       h('p', { class: 'fr-sub fr-slogan' }, slogan(),
-        checked ? h('span', { class: 'fr-checked' }, ` Last updated ${ago(checked)}`) : null)),
+        checked ? h('span', { class: 'fr-checked', title: new Date(checked * 1000).toLocaleString() }, ` Last updated ${view === 'minimal' ? ago(checked).replace(/ ago$/, '') : ago(checked)}`) : null)),
     S.user.prefs.viewChosen ? null : viewChooser(),
     rows.length ? markAllBar(rows.flatMap(r => r.vis)) : emptyState(),
     ...rows.map(({ fid, vis, pinnedTop }) => {
