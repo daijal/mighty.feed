@@ -467,7 +467,7 @@ def main():
                         "Similar to an RSS reader or newsletter inbox.\">")
     page = page.replace('<link rel="stylesheet" href="/style.css">', f"<style>{css}\n{DEMO_CSS}</style>")
     page = page.replace('<link rel="manifest" href="/manifest.webmanifest">\n', "")
-    page = page.replace('href="/icon.svg?v=4"', f'href="{icon_uri}"').replace('src="/icon.svg"', f'src="{icon_uri}"')
+    page = page.replace('href="/icon.svg?v=5"', f'href="{icon_uri}"').replace('src="/icon.svg"', f'src="{icon_uri}"')
     page = page.replace("<body>", "<body>\n" + DEMO_BODY_TOP, 1)
     page = page.replace('<script type="module" src="/app.js"></script>',
                         f'<script type="application/json" id="mf-demo-data">{data}</script>\n'
