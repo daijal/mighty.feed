@@ -6,7 +6,7 @@
 **A calm reader for the blogs you follow.** No unread counts, no endless stream, no account.
 Everything you read stays on your own phone or computer.
 
-![Today: one card per blog, its newest post large with a picture, older posts below](screenshots/1-today.png)
+![The Menu: one card per blog, its newest post large with a picture, older posts below](screenshots/1-today.png)
 
 **Get it:** [Android](#android) · [Windows](#windows) · [Mac and Linux](#mac-and-linux) ·
 or [try the demo](https://claude.ai/artifact/S2qVYGrPxdLk6EihxsnBDg) in your browser first (one real dynomight post, otherwise invented sample blogs, nothing to install).
@@ -18,7 +18,7 @@ mighty_feed follows the ideas in dynomight's post
 [*Feed readers have colossal screaming design issues*](https://dynomight.net/feed-readers/):
 
 - **Nothing is counted.** No "247 unread". Posts you've read change colour; old ones quietly fade.
-- **Blogs, not a firehose.** *Today* shows each blog with its newest few posts, so a blog that posts ten
+- **Blogs, not a firehose.** the *Menu* shows each blog with its newest few posts, so a blog that posts ten
   times a day can't bury one that posts once a month.
 - **You decide how much room each blog gets:** *Pin* it to the top, keep it *Normal*, make it
   *Picky* (only what you'll probably like), or keep it as a *Bookmark* that never shows posts.
@@ -41,7 +41,7 @@ All versions are free. Downloads come only from this project's
 3. Open mighty_feed. It starts with one blog (dynomight.net) so you can look around.
 
 **Adding blogs:** while reading a blog in your phone's browser, tap **Share → mighty_feed**.
-You can also paste a blog's address under **Subscriptions**.
+You can also paste a blog's address under **Blogs** → *Add a blog*.
 
 The app asks only for internet access. It doesn't need Google Play.
 
@@ -97,34 +97,32 @@ Your blogs and reading history are never stored inside the program, so updating 
 
 | Page | What it shows |
 |---|---|
-| **Today** | One card per blog, newest first, each with its latest few posts. How much each post shows is up to you: you pick a view the first time, and can change it under Settings → View (see below). |
-| **Blogs** | All your blogs, grouped by how much you actually read them. Type to search. |
+| **Menu** | One card per blog, newest first, each with its latest few posts. How much each post shows is up to you: you pick a view the first time, and can change it under Settings → View (see below). |
+| **Blogs** | All your blogs, grouped by how much you actually read them. Type to search. *Adjust priorities* shows every blog with its level (Pin, Normal, Picky, Bookmark) to change on one screen, sortable (A–Z, recently added, first added, latest post, level, or your taste). Below the list: add a blog, import or export your list (OPML), and check all blogs now. |
 | **Muse's Pick** | At most seven recent posts you probably shouldn't miss, no more than two per blog. Deliberately short. |
 | **Everything** | Every recent post in one list, for when you do want the firehose. Your filters still apply. The search box at the top finds any stored post by title, summary, blog name or tag. |
 | **Saved** | Posts you saved with the heart (*Favourites*) or bookmarked (*Read later*), each with its own search box. Saved posts are kept even if you unsubscribe from the blog. |
-| **Subscriptions** | Add blogs, set each blog's level on one screen, sort the list (A–Z, recently added, first added, latest post, level, or your taste), and import or export your list (OPML). |
 | **Settings** | Your view, light or dark theme, accent colour, whether the Muse follows what you actually read or what you vote for; under *Advanced settings* a custom view, how often to check for new posts and an optional *Mark all as read* button; backups (automatic on the phone) and syncing with another device. |
 
 **A blog's own page** (click its name) lists *all* its posts, including hidden ones with the reason
 they're hidden. That's also where you add filters ("hide posts with *Open Thread* in the title"),
 change the blog's level, or write your own note about it.
 
-**Three views.** The first time you open mighty_feed, Today offers two: **Magazine** or **dynomight mode**.
+**Three views.** The first time you open mighty_feed, the Menu offers two: **Magazine** or **dynomight mode**.
 The third, **List**, is under Settings → Advanced settings, which also adds it to Settings → View.
 
 - **Magazine:** each blog's newest post large, with its summary and picture.
-- **List:** one line per post, everywhere (Today, Everything, Saved): the title, then *6d ago (7 min) ●*
-  and, at the right end, the heart, bookmark and votes (in colour, unless you picked the grey colour
+- **List:** one line per post, everywhere (Menu, Everything, Saved): the title, then *6d ago (7 min) ●*
+  and, at the right end, the bookmark, heart and votes (in colour, unless you picked the grey colour
   scheme).
-- **dynomight mode** (named after dynomight, whose request it was): titles only, each with *(7 min)* under
-  it, a blog's posts hanging from a faint vertical line, no colours. Point at a title for a moment and a
-  small card fades in under it, over the list (nothing moves): date, reading time, read circle and opening
-  lines; no picture and no buttons (the heart, bookmark and votes are on the post itself). On a phone, tap
-  a title to open it under the title, pushing the list down, and tap again to close it; tap the opening
-  lines or *Open →* to read the post. The printer's marks are gone, and Muse's Pick is called
-  **Chef's Choice** ("Fresh today. I'd start with these.").
+- **dynomight mode** (named after dynomight, whose request it was): one line per post on every page, no
+  colours, a blog's posts hanging from a faint vertical line. The title on the left (regular weight; unread
+  ones a shade brighter), *5d (26 min)* at the right. Point at the line and the read circle, bookmark,
+  heart and votes appear just before the date; on a phone, tap the date to show them. The title opens the
+  post. The Menu's *Last updated* sits at the right, the printer's marks are gone, and Muse's Pick is
+  called **Chef's Choice** ("Fresh today. I'd start with these.").
 
-**Pull to refresh:** on Today, at the top of the page, pull down further and let go (or, on a computer,
+**Pull to refresh:** on the Menu, at the top of the page, pull down further and let go (or, on a computer,
 keep scrolling up past the top). A reload symbol spins while your blogs are checked, then the page
 shows what's new.
 
@@ -156,8 +154,8 @@ each list; it asks before it marks anything, and afterwards you have a few secon
 
 **Summaries and pictures** come from the posts themselves, not from an AI.
 
-**Keyboard** (computer): `/` search · `g h` Today · `g b` Blogs · `g c` Muse's Pick · `g e` Everything ·
-`g f` Saved · `g s` Subscriptions · `Esc` back. In a post: `+` / `-` vote, `s` favourite, `l` read later,
+**Keyboard** (computer): `/` search · `g h` / `g m` Menu · `g b` Blogs · `g c` Muse's Pick · `g e` Everything ·
+`g f` Saved · `g s` Add a blog · `Esc` back. In a post: `+` / `-` vote, `s` favourite, `l` read later,
 `m` read / unread, `o` open the original.
 
 ## Your data and privacy

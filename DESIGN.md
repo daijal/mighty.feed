@@ -229,3 +229,8 @@ you mostly save things to read *later*, it slightly over-weights them.
 The logo keeps its purple whatever the accent: in dark mode a white dot and purple », in light mode a purple dot and grey ». With the grey accent the » turns grey, and in light mode the dot takes the wordmark's ink. In light mode the colour picker shows each colour as light mode uses it (the pale tone).
 
 **Dark mode background** is a soft near-black, #111015 (was #07060a), with surfaces #17161c / #201e27; the Android app and browser bar use the same colour.
+
+## Menu, and one Blogs tab (Dec 19)
+
+- Today → **Menu**, heading "On the menu". "Today" promised freshness, but the page is the post's hybrid view: every blog with its last few posts, however old. The post's phrase for what it should feel like is "a delightful menu of options", and dynomight mode already has Chef's Choice. The address stays `#/home`. Muse's Pick keeps its name for now; it should get one that fits the Menu.
+- Subscriptions joined **Blogs**: the bucketed list first; *Adjust priorities* turns it into every blog with its four levels (Pin, Normal, Picky, Bookmark), sortable, on one screen (the post: "all the levels for all subscriptions can be seen and adjusted from a single screen"). Add a blog, import/export and *Check all blogs now* sit below the list. `#/subs` still works and lands on *Add a blog*.

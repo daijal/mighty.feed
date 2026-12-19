@@ -453,11 +453,11 @@ function fetchHelp(raw) {
   const e = String(raw || ''), code = +(e.match(/\b(?:answered|HTTP Error) (\d{3})\b/) || [])[1];
   if (/switched off its feed/.test(e)) return { short: 'feed switched off', text: e };
   if (/resolve host|No address associated|Name or service not known|name resolution|getaddrinfo|nodename|connection abort|Connection reset|Connection refused|Failed to connect|unreachable|timed out|timeout|ECONN|EHOSTUNREACH|ENETUNREACH|socket|Remote end closed|EOF occurred/i.test(e))
-    return { short: 'couldn’t reach the site', text: 'Couldn’t reach the site last time. Usually that’s your connection, or the app was in the background while it checked. mighty_feed tries again on the next refresh. To try right away, tap “Check all blogs now” under Subscriptions and keep the app open until it’s done. If it keeps happening for days, open the blog’s website to see whether it still exists.' };
+    return { short: 'couldn’t reach the site', text: 'Couldn’t reach the site last time. Usually that’s your connection, or the app was in the background while it checked. mighty_feed tries again on the next refresh. To try right away, tap “Check all blogs now” at the bottom of Blogs and keep the app open until it’s done. If it keeps happening for days, open the blog’s website to see whether it still exists.' };
   if (/certificate|SSL|TLS|handshake/i.test(e))
     return { short: 'security check failed', text: 'The site’s security certificate wasn’t accepted, so mighty_feed didn’t load it. This is usually a problem on the site’s side and often fixes itself. It tries again on the next refresh.' };
   if (code === 404 || code === 410)
-    return { short: 'feed address gone', text: `The feed address no longer works (the site answered ${code}). The blog may have moved or closed. Try adding the blog’s home page again under Subscriptions; if mighty_feed finds a feed there, unsubscribe from this old one.` };
+    return { short: 'feed address gone', text: `The feed address no longer works (the site answered ${code}). The blog may have moved or closed. Try adding the blog’s home page again under Blogs; if mighty_feed finds a feed there, unsubscribe from this old one.` };
   if (code === 401 || code === 403)
     return { short: 'site refused', text: `The site refused the request (it answered ${code}). Some sites block feed readers. Open the website to check that it still exists; if this keeps happening, the site probably doesn’t want to be read this way.` };
   if (code === 429)
@@ -465,7 +465,7 @@ function fetchHelp(raw) {
   if (code >= 500)
     return { short: 'site having problems', text: `The site had a problem of its own (it answered ${code}). That’s on their side; mighty_feed tries again on the next refresh.` };
   if (/no longer returns a feed/.test(e))
-    return { short: 'no feed any more', text: 'The address now gives an ordinary web page instead of a feed. The blog may have moved its feed. Try adding the blog’s home page again under Subscriptions; if mighty_feed finds a feed there, unsubscribe from this old one.' };
+    return { short: 'no feed any more', text: 'The address now gives an ordinary web page instead of a feed. The blog may have moved its feed. Try adding the blog’s home page again under Blogs; if mighty_feed finds a feed there, unsubscribe from this old one.' };
   if (/too large/.test(e))
     return { short: 'feed too large', text: 'The feed was larger than mighty_feed accepts (it protects your phone’s memory). If it keeps happening, look on the blog’s website for another feed link (for example a summary-only feed) and subscribe to that instead.' };
   if (/own network|private/i.test(e))
@@ -814,7 +814,7 @@ function viewHome() {
   fill(main, 
     h('header', { class: 'fr-masthead' },
       h('div', { class: 'fr-date' }, new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })),
-      h('h1', {}, 'From your blogs'),
+      h('h1', {}, 'On the menu'),
       h('p', { class: 'fr-sub fr-slogan' }, slogan(),
         checked ? h('span', { class: 'fr-checked', title: new Date(checked * 1000).toLocaleString() }, ` Last updated ${view === 'minimal' ? ago(checked).replace(/ ago$/, '') : ago(checked)}`) : null)),
     S.user.prefs.viewChosen ? null : viewChooser(),
@@ -858,12 +858,32 @@ function viewChooser() {
 }
 
 // Blogs: bucketed by how much you read them, alphabetical inside, plus search.
-function viewBlogs(query = '') {
+let blogsEdit = false;   // "Adjust priorities" switched on (kept while the app runs)
+function viewBlogs(query = '', params = null) {
   setNav('blogs');
   const input = h('input', { class: 'fr-search', type: 'search', placeholder: 'Search your blogs…', value: query,
     'aria-label': 'Search your blogs', autocomplete: 'off' });
   const list = h('div');
+  // "Adjust priorities": every blog with its four levels (Pin, Normal, Picky, Bookmark), sortable.
+  const renderPriorities = () => {
+    const q = input.value.trim().toLowerCase();
+    const sortBy = SUB_SORTS[S.user.prefs.subsSort] ? S.user.prefs.subsSort : 'az';
+    const feeds = sortSubs(Object.values(S.feeds), sortBy)
+      .filter(f => !q || f.title.toLowerCase().includes(q) || (f.site || f.url).toLowerCase().includes(q));
+    const sortPick = h('select', { 'aria-label': 'Sort blogs', onchange: e => { patchUser(['prefs', 'subsSort'], e.target.value); render(); } },
+      Object.entries(SUB_SORTS).map(([k, v]) => h('option', { value: k, selected: k === sortBy ? '' : null }, v)));
+    fill(list,
+      h('dl', { class: 'fr-levels fr-card' }, Object.entries(LEVEL_NAMES).flatMap(([k, v]) => [h('dt', {}, v), h('dd', {}, LEVEL_HELP[k])])),
+      feeds.length > 1 ? h('div', { class: 'fr-list-head fr-sort' }, h('label', {}, 'Sort: ', sortPick)) : null,
+      feeds.length ? h('div', { class: 'fr-card fr-list' }, feeds.map(f => h('div', { class: 'fr-subrow' },
+        avatar(f.id, 'sm'),
+        h('a', { class: 'fr-grow', href: '#/feed/' + f.id }, f.title, f.lastError ? h('span', { class: 'fr-err', title: fetchHelp(f.lastError).text }, ' · ' + fetchHelp(f.lastError).short) : null),
+        levelSeg(f.id)))) : h('p', { class: 'fr-sub' }, 'Nothing matches'));
+  };
+  const editBtn = h('button', { class: 'fr-btn' + (blogsEdit ? ' on' : ''), type: 'button', 'aria-pressed': String(blogsEdit),
+    onclick: () => { blogsEdit = !blogsEdit; editBtn.classList.toggle('on', blogsEdit); editBtn.setAttribute('aria-pressed', String(blogsEdit)); render(); } }, 'Adjust priorities');
   const render = () => {
+    if (blogsEdit) return renderPriorities();
     const q = input.value.trim().toLowerCase();
     const feeds = Object.values(S.feeds);
     let groups;
@@ -898,10 +918,16 @@ function viewBlogs(query = '') {
       })) : null)));
   };
   input.addEventListener('input', render);
+  const tools = blogTools(params);
+  const has = Object.keys(S.feeds).length > 0;
   fill(main, pageHead('Blogs', 'Grouped by how much you actually read them. Groups change slowly, so things stay where you left them.'),
-    input, Object.keys(S.feeds).length ? list : emptyState());
-  render();
-  input.focus();
+    has ? h('div', { class: 'fr-blogs-search' }, input, editBtn) : null, has ? list : null,
+    ...tools.nodes);
+  if (has) render();
+  tools.after();
+  // Opened as "add a blog" (the old Subscriptions address, or a blog shared to the app): go to that box.
+  if (params?.has('add') || location.hash.startsWith('#/subs')) tools.addBox.scrollIntoView({ block: 'center' });
+  else if (has && !narrowScreen.matches) input.focus();
 }
 
 // Muse’s Pick (called Chef's choice in the design notes): not comprehensive. A few recent things the model thinks you
@@ -1011,7 +1037,7 @@ function viewAll() {
   let t;
   input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(render, 150); });
   fill(main,
-    pageHead('Everything', 'Every visible post from the last 30 days, newest first. Filters and blog settings still apply; for a calmer view, use Today. The search covers every stored post, hidden ones too.'),
+    pageHead('Everything', 'Every visible post from the last 30 days, newest first. Filters and blog settings still apply; for a calmer view, use the Menu. The search covers every stored post, hidden ones too.'),
     h('div', { class: 'fr-searchbar' }, input),
     body,
   );
@@ -1130,7 +1156,7 @@ function sortSubs(feeds, how) {
 
 const LEVEL_NAMES = { pin: 'Pin', normal: 'Normal', picky: 'Picky', bookmark: 'Bookmark' };
 const LEVEL_HELP = {
-  pin: 'Show everything, and keep the blog at the top of Home until you’ve finished its recent posts.',
+  pin: 'Show everything, and keep the blog at the top of the Menu until you’ve finished its recent posts.',
   normal: 'Show new posts; they gently fade with age. If you stop reading the blog, the reader starts quietly skipping posts it’s confident you won’t want.',
   picky: 'Only show posts the reader thinks you’ll like. Everything is still listed on the blog’s own page.',
   bookmark: 'Never put posts anywhere. The blog stays in your list and search, one click away.',
@@ -1150,9 +1176,8 @@ function levelSeg(fid, after) {
   return seg;
 }
 
-// Subscriptions: add a blog, and see/adjust every blog's level on one screen.
-function viewSubs(params) {
-  setNav('subs');
+// Under the Blogs list: add a blog, import / export, check all blogs. (This was the Subscriptions tab.)
+function blogTools(params) {
   const input = h('input', { type: 'text', placeholder: 'A blog’s address, e.g. dynomight.net', 'aria-label': 'Blog address' });
   const status = h('span', { class: 'fr-sub' });
   const doAdd = async (url) => {
@@ -1167,10 +1192,6 @@ function viewSubs(params) {
     } catch (e) { status.textContent = ''; toast('Couldn’t subscribe: ' + e.message); }
   };
   const bm = `javascript:location.href='${location.origin}/add?url='+encodeURIComponent(location.href)`;
-  const sortBy = SUB_SORTS[S.user.prefs.subsSort] ? S.user.prefs.subsSort : 'az';
-  const feeds = sortSubs(Object.values(S.feeds), sortBy);
-  const sortPick = h('select', { 'aria-label': 'Sort blogs', onchange: e => { patchUser(['prefs', 'subsSort'], e.target.value); viewSubs(); } },
-    Object.entries(SUB_SORTS).map(([k, v]) => h('option', { value: k, selected: k === sortBy ? '' : null }, v)));
   // Android's file picker filters by file type, and OPML files rarely have one it knows: allow any file there.
   const file = h('input', { type: 'file', accept: backend.device ? null : '.opml,.xml,text/xml', 'aria-label': 'OPML file', onchange: async () => {
     if (!file.files[0]) return;
@@ -1184,8 +1205,9 @@ function viewSubs(params) {
   } });
   const importBox = h('div', { class: 'fr-import', id: 'fr-import' });
   // Shows progress while an import runs, then which blogs couldn't be added and why.
-  fill(main, 
-    pageHead('Subscriptions'),
+  const addBox = h('h2', { id: 'fr-add' }, 'Add a blog');
+  const nodes = [
+    addBox,
     backend.device
       ? h('div', { class: 'fr-banner' }, 'Easiest way: while reading a blog in your browser, tap ', h('strong', {}, 'Share'), ', then ', h('strong', {}, 'mighty_feed'), '. It subscribes to that blog, no feed addresses needed.')
       : h('div', { class: 'fr-banner' }, 'Easiest way: drag ', h('a', { href: bm, class: 'fr-btn', onclick: e => { e.preventDefault(); toast('Drag this button to your bookmarks bar, then click it while you’re on any blog.'); } }, '+ mighty_feed'),
@@ -1193,13 +1215,6 @@ function viewSubs(params) {
     h('form', { class: 'fr-form', onsubmit: e => { e.preventDefault(); doAdd(input.value.trim()); } },
       input, h('button', { class: 'fr-btn primary' }, 'Subscribe'), status),
     h('p', { class: 'fr-sub' }, 'Paste the blog’s normal web address; the reader finds the feed itself.'),
-    h('h2', {}, 'How much of each blog to show'),
-    h('dl', { class: 'fr-levels fr-card' }, Object.entries(LEVEL_NAMES).flatMap(([k, v]) => [h('dt', {}, v), h('dd', {}, LEVEL_HELP[k])])),
-    feeds.length > 1 ? h('div', { class: 'fr-list-head fr-sort' }, h('label', {}, 'Sort: ', sortPick)) : null,
-    feeds.length ? h('div', { class: 'fr-card fr-list' }, feeds.map(f => h('div', { class: 'fr-subrow' },
-      avatar(f.id, 'sm'),
-      h('a', { class: 'fr-grow', href: '#/feed/' + f.id }, f.title, f.lastError ? h('span', { class: 'fr-err', title: fetchHelp(f.lastError).text }, ' · ' + fetchHelp(f.lastError).short) : null),
-      levelSeg(f.id)))) : emptyState(),
     h('h2', {}, 'Import / export'),
     importBox,
     h('div', { class: 'fr-form' }, h('label', {}, 'Import OPML from another reader: ', file),
@@ -1208,13 +1223,16 @@ function viewSubs(params) {
         : h('a', { class: 'fr-btn', href: '/api/opml', download: 'subscriptions.opml' }, 'Export OPML')),
     h('div', { class: 'fr-form' }, h('button', { class: 'fr-btn', onclick: async (e) => {
       e.target.disabled = true; e.target.textContent = 'Checking all blogs…';
-      try { const r = await api('POST', '/api/refresh', {}); await load(); toast(r.new ? `${r.new} new post${r.new > 1 ? 's' : ''}.` : 'Nothing new.'); viewSubs(); }
+      try { const r = await api('POST', '/api/refresh', {}); await load(); toast(r.new ? `${r.new} new post${r.new > 1 ? 's' : ''}.` : 'Nothing new.'); route(); }
       catch (err) { toast(err.message); e.target.disabled = false; }
     } }, 'Check all blogs now')),
-  );
-  watchImport();
-  const pre = params?.get('add');
-  if (pre) { input.value = pre; history.replaceState(null, '', '#/subs'); doAdd(pre); }
+  ];
+  const after = () => {
+    watchImport();
+    const pre = params?.get('add');
+    if (pre) { input.value = pre; history.replaceState(null, '', '#/subs'); doAdd(pre); }
+  };
+  return { nodes, after, addBox };
 }
 
 function viewSettings() {
@@ -1328,7 +1346,7 @@ function advancedSettings() {
       h('div', { class: 'fr-field' }, h('strong', {}, 'Around the posts'),
         h('div', { class: 'fr-checks' }, box('logos', 'Blog logos'), box('pictures', 'Pictures'),
           box('peek', 'Preview card when pointing at a title (List and dynomight)'),
-          box('colors', 'Coloured symbols (pink heart, green up-vote…)'), box('updated', '“Last updated” on Today'),
+          box('colors', 'Coloured symbols (pink heart, green up-vote…)'), box('updated', '“Last updated” on the Menu'),
           box('print', 'Printer’s marks'))),
       h('label', { class: 'fr-field' }, h('strong', {}, 'Lines of summary '), lines),
       markAllSetting()),
@@ -1403,7 +1421,7 @@ async function watchImport() {
   let st;
   try { st = await api('GET', '/api/import'); } catch { return; }
   const box = document.getElementById('fr-import');
-  if (!st.total || !box) return;   // nothing to show, or not on Subscriptions (it starts again there)
+  if (!st.total || !box) return;   // nothing to show, or not on Blogs (it starts again there)
   const net = st.failed.filter(x => x.kind === 'network'), nofeed = st.failed.filter(x => x.kind !== 'network');
   const list = xs => h('ul', { class: 'fr-failed' }, xs.map(x => h('li', {},
     h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer' }, x.title), h('span', { class: 'fr-err' }, ' — ' + x.error))));
@@ -1716,7 +1734,7 @@ async function unsubscribe(fid) {
   if (!confirm(`Unsubscribe from ${feedTitle(fid)}? Its stored posts, filters and reading history go too. (Consider “Bookmark” instead: it keeps the blog but never shows posts.)`)) return;
   await api('POST', '/api/feeds/' + fid, { delete: true });
   await load();
-  location.hash = '#/subs';
+  location.hash = '#/blogs';
 }
 
 // ---------- routing & keys ----------
@@ -1753,11 +1771,11 @@ function route() {
   lastRoute = path; lastFull = full;
   const shown = (() => {
     switch (view) {
-      case 'blogs': return viewBlogs(params.get('q') || '');
+      case 'blogs': return viewBlogs(params.get('q') || '', params);
       case 'chef': return viewChef();
       case 'all': return viewAll();
       case 'saved': return viewSaved(params);
-      case 'subs': return viewSubs(params);
+      case 'subs': setNav('blogs'); return viewBlogs('', params);   // the old Subscriptions tab: now part of Blogs
       case 'settings': return viewSettings();
       case 'feed': return viewFeed(arg);
       case 'post': return viewPost(arg);
@@ -1791,7 +1809,7 @@ addEventListener('keydown', e => {
   const inPost = location.hash.startsWith('#/post/');
   if (gPending) {
     gPending = false;
-    const to = { h: '#/home', b: '#/blogs', c: '#/chef', e: '#/all', s: '#/subs', f: '#/saved' }[e.key];
+    const to = { h: '#/home', m: '#/home', b: '#/blogs', c: '#/chef', e: '#/all', s: '#/subs', f: '#/saved' }[e.key];
     if (to) { location.hash = to; e.preventDefault(); }
     return;
   }
@@ -1817,7 +1835,7 @@ document.addEventListener('visibilitychange', async () => {
 addEventListener('mf-updated', async () => {
   try { await load(); } catch { return; }
   const busy = document.activeElement?.closest?.('input, textarea, select');
-  if (!busy && scrollY < 80 && !location.hash.startsWith('#/post/') && !location.hash.startsWith('#/subs')) route();
+  if (!busy && scrollY < 80 && !location.hash.startsWith('#/post/') && !location.hash.startsWith('#/subs') && !location.hash.startsWith('#/blogs')) route();
 });
 
 // Pull to refresh on Today, as in phone apps: at the top of the page, pull further down and let go,

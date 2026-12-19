@@ -1042,3 +1042,10 @@ html { overscroll-behavior-y: contain; }   /* our own pull-to-refresh replaces t
 /* A saved heart, bookmark or read circle is a quiet grey fill; only the chosen vote stands out. */
 .mf-mono .fr-dyno :is(.fr-rate.star.on, .fr-rate.later.on, .fr-rate.read.on, .fr-rate.read.part) { color: color-mix(in srgb, var(--muted) 60%, var(--faint)); }
 .fr-dyno .fr-rate.read svg.fr-pie { transform: translateY(-.12em); }
+
+/* Blogs: the search box with "Adjust priorities" beside it (under it on narrow phones). */
+.fr-blogs-search { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: 1rem; }
+.fr-blogs-search > .fr-search { flex: 1 1 16rem; width: auto; margin: 0; }
+.fr-blogs-search > .fr-btn { flex: none; }
+.fr-blogs-search > .fr-btn.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+#fr-add { margin-top: 2.4rem; }
